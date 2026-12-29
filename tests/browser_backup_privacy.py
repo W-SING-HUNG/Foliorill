@@ -50,7 +50,12 @@ def verify(browser,origin):
 
 if __name__=="__main__":
     with isolated_server() as origin,sync_playwright() as pw:
-        exe=os.environ.get("CHROMIUM_EXECUTABLE")
-        browser=pw.chromium.launch(headless=True,**({"executable_path":exe} if exe else {}))
+        engine=os.environ.get("FOLIORILL_BROWSER_ENGINE","chromium")
+        if engine not in ("chromium","webkit"):
+            raise ValueError(f"Unsupported backup privacy browser: {engine}")
+        exe=os.environ.get({"chromium":"CHROMIUM_EXECUTABLE","webkit":"WEBKIT_EXECUTABLE"}[engine])
+        browser=getattr(pw,engine).launch(headless=True,**({"executable_path":exe} if exe else {}))
+        assert browser.browser_type.name==engine, (engine,browser.browser_type.name)
+        print(f"Backup privacy: {browser.browser_type.name} {browser.version}",flush=True)
         try:verify(browser,origin)
         finally:browser.close()

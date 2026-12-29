@@ -102,6 +102,32 @@ def assert_unverified(page,*,checkpoint):
         expect(page.locator("#resume-note")).to_be_hidden()
 
 
+# The interactive target must remain usable even as the page enters or the
+# button is held. Measure its rendered bounds, not just CSS min-height.
+FIRST_RETRY_FRAME = """requestAnimationFrame(function sample(){
+  const el=document.getElementById('retry-inventory');
+  if(!el || el.disabled || !el.getClientRects().length) return requestAnimationFrame(sample);
+  const {width,height}=el.getBoundingClientRect();
+  window.firstRetryFrame={width,height,layout:el.offsetHeight};
+})"""
+
+def check_retry_target(page,retry,label):
+    frames=retry.evaluate("""el => new Promise(resolve=>{
+        el.scrollIntoView({block:'center',behavior:'instant'});
+        const frames=[];
+        function sample(){
+          const r=el.getBoundingClientRect(), x=r.x+r.width/2, y=r.y+r.height/2;
+          const hit=(x,y)=>el.contains(document.elementFromPoint(x,y));
+          frames.push({width:r.width,height:r.height,pressed:el.matches(':active'),
+              hit:hit(x,y)&&hit(x,y-21.5)&&hit(x,y+21.5)&&hit(x-21.5,y)&&hit(x+21.5,y)});
+          if(frames.length===12) resolve(frames); else requestAnimationFrame(sample);
+        }
+        sample();
+    })""")
+    assert all(v["width"]>=44 and v["height"]>=44 and v["hit"] for v in frames),(label,frames)
+    print(f"PASS · retry {label}: min rendered {min(v['width'] for v in frames):.2f} × "
+          f"{min(v['height'] for v in frames):.2f}px, center and edge hit tests",flush=True)
+
 def check(browser,origin,temp,slow_gate=None):
     ctx,page=account(browser,origin,"source@example.test");meta=seed(ctx,origin)
     page.reload();expect(page.locator("#archive-count")).to_have_text("1")
@@ -133,17 +159,49 @@ def check(browser,origin,temp,slow_gate=None):
     def fail_inventory(route):
         failed_reads.append(route.request.method);route.abort("failed")
     page.route("**/api/items",fail_inventory)
+    page.add_init_script(FIRST_RETRY_FRAME)
     page.reload()
     assert_unverified(page,checkpoint=False)
+    first=page.wait_for_function("()=>window.firstRetryFrame").json_value()
+    assert first["width"]>=44 and first["height"]>=44,first
+    print(f"PASS · first enabled retry frame: {first}",flush=True)
     assert failed_reads and all(method=="GET" for method in failed_reads),failed_reads
     retry=page.locator("#retry-inventory")
     for width,height in [(320,568),(390,844),(820,1180),(1440,900)]:
         page.set_viewport_size({"width":width,"height":height})
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),width
-        assert retry.bounding_box()["height"]>=44
+        check_retry_target(page,retry,f"{width}px")
+        if width==390:
+            box=retry.bounding_box()
+            page.mouse.move(box["x"]+box["width"]/2,box["y"]+box["height"]/2)
+            page.mouse.down()
+            try:
+                assert retry.evaluate("el=>el.matches(':active')")
+                check_retry_target(page,retry,"pressed")
+            finally:
+                page.mouse.move(0,0);page.mouse.up()
+            retry.focus();expect(retry).to_be_focused()
+            check_retry_target(page,retry,"focused")
+            with page.expect_request(lambda q:q.url==origin+"/api/items" and q.method=="GET"):
+                page.keyboard.press("Enter")
+            assert_unverified(page,checkpoint=False)
         if os.environ.get("FOLIORILL_TEST_ARTIFACTS"):
             dest=Path(os.environ["FOLIORILL_TEST_ARTIFACTS"]);dest.mkdir(parents=True,exist_ok=True)
             page.screenshot(path=dest/f"backup-network-{width}.png",full_page=True,animations="disabled")
+    touch=browser.new_context(viewport={"width":390,"height":844},has_touch=True,
+                              storage_state=new.storage_state())
+    try:
+        phone=touch.new_page()
+        phone.route("**/api/items",lambda r:r.abort("failed"))
+        phone.goto(origin+"/backup")
+        assert_unverified(phone,checkpoint=False)
+        touch_retry=phone.locator("#retry-inventory")
+        check_retry_target(phone,touch_retry,"touch")
+        with phone.expect_request(lambda q:q.url==origin+"/api/items" and q.method=="GET"):
+            touch_retry.tap()
+        assert_unverified(phone,checkpoint=False)
+    finally:
+        touch.close()
     page.set_viewport_size({"width":390,"height":844})
     page.unroute("**/api/items",fail_inventory)
     # The disposable ASGI test server sends real response headers and one

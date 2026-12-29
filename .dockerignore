@@ -1,0 +1,14 @@
+*
+!requirements.txt
+!constraints.txt
+!LICENSE
+!THIRD_PARTY.md
+!app
+!app/*.py
+!app/service_kit_layout.json
+!web
+!web/**
+!scripts
+!scripts/backup.py
+**/__pycache__/
+**/*.pyc

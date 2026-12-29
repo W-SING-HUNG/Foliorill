@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f6f5f0"><meta name="description" content="体验一台便携相机从购买、维修到交接的物品档案。"><title>体验样例 · 物续笺 Foliorill</title><link rel="icon" href="/assets/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/design.css"><link rel="stylesheet" href="/assets/landing.css"><link rel="stylesheet" href="/assets/demo.css"><script type="module" src="/assets/demo.js"></script><script src="/assets/public-nav.js" defer></script><link rel="stylesheet" href="/assets/public-motion.css"><link rel="stylesheet" href="/assets/demo-journey.css"><link rel="stylesheet" href="/assets/public-header.css">
+</head>
+<body class="demo-body"><a class="skip" href="#demo-main">跳到示例档案</a>
+<header class="topbar"><div class="nav-inner">
+  <a class="brandmark" href="/" aria-label="物续笺 Foliorill 首页"><img src="/assets/mark.svg" width="36" height="36" alt=""><strong>物续笺</strong><span lang="en">Foliorill</span></a>
+  <nav aria-label="主导航">
+    <a class="wide-nav" href="/#how">产品功能</a>
+    <a class="wide-nav" href="/demo" aria-current="page">体验样例</a>
+    <a class="wide-nav" href="/guide">使用指南</a>
+    <details class="overview-menu">
+      <summary aria-label="打开产品导航"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></summary>
+      <div class="overview-menu-panel"><a href="/#how">产品功能</a><a href="/demo" aria-current="page">体验样例</a><a href="/guide">使用指南</a><a href="/guide#privacy">资料与隐私</a></div>
+    </details>
+    <a class="login-link" href="/login"><span data-session-label="账户">登录</span></a>
+    <a class="nav-cta" href="/register"><span data-session-label="我的物品">创建账户</span><span aria-hidden="true">↗</span></a>
+  </nav>
+</div></header>
+<main id="demo-main" class="demo-wrap">
+<nav class="crumbs" aria-label="当前位置"><a href="/">首页</a><span aria-hidden="true">/</span><span>体验样例</span></nav>
+<div class="demo-heading"><div><p class="kicker"><span class="line"></span>可交互样例</p><h1>亲手体验用品档案</h1><p>选一个场景，试着查收据、记维修、整理售后资料或制作交接卡。相机和资料都是虚构的，修改保留在本次页面。</p></div><button type="button" id="reset" class="quiet-btn" aria-describedby="reset-description">重置样例</button><span class="sr-only" id="reset-description">将示例的修改还原到最初状态</span></div>
+<div class="demo-grid">
+<aside class="demo-item" aria-label="示例物品"><div class="photo-plate"><span>ARCHIVE / 035</span><img src="/assets/showcase/camera.svg" width="660" height="446" alt="银绿色 Field 35 便携相机插画"></div>
+<div class="aside-content"><div class="item-chip"><span></span>示例物品</div><h2>Field 35 便携相机</h2><p class="model">拾光 · F35-S</p><dl class="sidebar-facts"><div><dt>分类</dt><dd>数码电子</dd></div><div><dt>购买日期</dt><dd>2026.09.12</dd></div><div><dt>已存凭证</dt><dd>1 份</dd></div><div><dt>使用记录</dt><dd id="event-count">2 条</dd></div></dl><button type="button" class="full-export" id="download-pack">完整样例资料包 <span aria-hidden="true">↓</span></button><p class="file-hint">ZIP · 含档案、凭证与维修记录</p></div></aside>
+<div class="workspace"><div class="workspace-tabs" id="service-kit" role="tablist" aria-label="样例视图">
+<button role="tab" id="tab-record" data-view="record" aria-selected="true" aria-controls="panel-record"><span>01</span> 购买档案</button><button role="tab" id="tab-history" data-view="history" aria-selected="false" aria-controls="panel-history" tabindex="-1"><span>02</span> 维修记录</button><button role="tab" id="tab-service-kit" data-view="service-kit" aria-selected="false" aria-controls="panel-service-kit" tabindex="-1"><span>03</span> 售后资料</button><button role="tab" id="tab-handoff" data-view="handoff" aria-selected="false" aria-controls="panel-handoff" tabindex="-1"><span>04</span> 物品交接</button></div>
+<section class="workspace-panel" id="panel-record" role="tabpanel" aria-labelledby="tab-record" tabindex="0">
+<div class="panel-eyebrow">01 / 购买档案</div><h2>购买与保修</h2><p class="panel-desc">查找购买信息、退货和保修日期，以及最初保存的收据。</p>
+<dl class="detail-grid"><div><dt>购买商家</dt><dd>山间器物店</dd></div><div><dt>实付金额</dt><dd>¥ 2,680.00</dd></div><div><dt>退货截止</dt><dd>2026.09.26</dd></div><div><dt>保修截止</dt><dd>2028.09.11</dd></div><div><dt>序列号 <span class="private-badge">私密</span></dt><dd>FIELD-SAMPLE-035</dd></div><div><dt>备注 <span class="private-badge">私密</span></dt><dd>原盒和腕带一同收好。</dd></div></dl>
+<h3 class="subhead">购买凭证</h3><button type="button" id="receipt-toggle" aria-expanded="false" aria-controls="receipt" class="receipt-button"><span class="receipt-icon" aria-hidden="true">▧</span><span><b>Field 35 购买收据</b><small>图片凭证 · 虚构样例</small></span><strong id="receipt-verb">查看 ↓</strong></button>
+<div class="receipt-body" id="receipt" hidden><img src="/assets/showcase/field35-receipt.png" alt="虚构收据：山间器物店，Field 35 相机，2026 年 9 月 12 日，实付人民币 2680 元" width="780" height="600" loading="lazy"><p>山间器物店 · 示例收据</p><dl><div><dt>品名</dt><dd>Field 35 便携相机</dd></div><div><dt>日期</dt><dd>2026-09-12</dd></div><div><dt>合计</dt><dd>CNY 2,680.00</dd></div></dl><button type="button" class="text-btn" id="save-receipt">下载示例收据（PNG）↓</button></div>
+<button class="next-view" type="button" data-open="history">下一步：记一次维修 <span aria-hidden="true">→</span></button></section>
+<section class="workspace-panel" id="panel-history" role="tabpanel" aria-labelledby="tab-history" tabindex="0" hidden>
+<div class="panel-eyebrow">02 / 维修记录</div><h2>维修与使用记录</h2><p class="panel-desc">每次保养和维修的日期都有迹可查。试着添加一笔新的记录。</p>
+<div class="history-toolbar"><h3 class="subhead">使用与维修时间线</h3><button class="small-solid" type="button" id="event-toggle" aria-expanded="false" aria-controls="event-form">＋ 添加记录</button></div>
+<form id="event-form" class="event-form" hidden><div class="two-fields"><label>记录类型<select id="event-kind"><option>维修</option><option>保养</option><option>联系商家</option><option>退换</option><option>其他</option></select></label><label>发生日期<input required type="date" id="event-date" min="1900-01-01" max="2200-12-31"></label></div><label>标题<input required type="text" maxlength="80" autocomplete="off" id="event-title" placeholder="例如：更换快门按键"></label><label>备注 <span>选填</span><textarea maxlength="500" rows="2" id="event-notes" placeholder="记下处理结果或约定事项"></textarea></label><div class="form-foot"><button type="submit" class="small-solid">保存记录</button><button class="quiet-btn" type="button" id="cancel-event">取消</button></div></form>
+<ol class="timeline" id="timeline" aria-label="按日期从近到远排列"></ol><button class="next-view" type="button" data-open="service-kit">下一步：准备售后资料 <span aria-hidden="true">→</span></button></section>
+<section class="workspace-panel sample-service" id="panel-service-kit" role="tabpanel" aria-labelledby="tab-service-kit" tabindex="0" hidden>
+<div class="panel-eyebrow">03 / 售后资料</div><h2>制作售后资料单</h2><p class="panel-desc">填写问题，挑出需要发送的物品信息和原始文件，再核对最终说明。</p><div class="sample-preview-jump"><span><i aria-hidden="true"></i><span id="sample-preview-summary">已选 2 项</span></span><button type="button" id="show-sample-preview">查看资料单 ↓</button></div>
+<div class="sample-kit-grid">
+<form id="sample-kit-form" aria-label="示例售后资料">
+  <label class="kit-label" for="sample-kit-note">问题描述</label><textarea id="sample-kit-note" rows="3" maxlength="2000">按下快门后，照片偶尔无法保存。请检查快门组件并提供维修报价。</textarea>
+  <fieldset><legend>物品资料</legend><label><input type="checkbox" name="kit-field" value="model" checked> 型号</label><label><input type="checkbox" name="kit-field" value="purchased_on" checked> 购买日期</label><label><input type="checkbox" name="kit-field" value="warranty_until"> 保修截止</label><label><input type="checkbox" name="kit-field" value="serial"> 序列号</label></fieldset>
+  <fieldset><legend>使用记录</legend><div id="sample-kit-events"></div></fieldset>
+  <fieldset><legend>随附原件</legend><label><input id="sample-kit-receipt" type="checkbox"> 购买收据（PNG）</label><p>原图上有实付金额。需要发送给对方时再勾选。</p></fieldset>
+</form>
+<article class="sample-sheet" id="sample-sheet-preview" tabindex="-1" aria-label="示例售后资料单预览"><div class="sample-sheet-meta"><span>FOLIORILL</span><span>示例 · 维修</span></div>
+<h3>售后资料单</h3><p class="sample-sheet-item">Field 35 便携相机</p><div id="sample-kit-content"></div>
+<div class="sample-sheet-foot"><span>交付内容</span><strong id="sample-kit-count" role="status" aria-live="polite" aria-atomic="true" aria-label="交付内容">说明单</strong></div></article>
+</div>
+<div class="sample-kit-actions"><button class="small-solid" type="button" id="download-sample-kit">下载示例售后资料单 ↓</button><button class="quiet-btn" type="button" id="copy-sample-kit">复制说明</button><button class="quiet-btn" type="button" id="print-sample-kit">打印说明单</button></div><p class="action-note">直接复制给客服，或打印成纸单。需要附上文件时，可下载含所选原件的 ZIP。</p><textarea id="sample-copy-text" aria-label="可手动复制的示例说明" rows="5" readonly hidden></textarea>
+<button class="next-view" type="button" data-open="handoff">另一个场景：物品交接 <span aria-hidden="true">→</span></button></section>
+<section class="workspace-panel" id="panel-handoff" role="tabpanel" aria-labelledby="tab-handoff" tabindex="0" hidden>
+<div class="panel-eyebrow">04 / 物品交接</div><h2>请选择交接资料</h2><p class="panel-desc">卡片会随选择更新。凭证、金额、序列号和备注留在原档案中。</p>
+<div class="pass-builder"><fieldset class="field-choice"><legend>交接信息</legend><p>物品名称始终显示</p><label><input type="checkbox" value="category" checked> 分类</label><label><input type="checkbox" value="brand" checked> 品牌</label><label><input type="checkbox" value="model" checked> 型号</label><label><input type="checkbox" value="purchased_on"> 购买日期</label><label><input type="checkbox" value="warranty_until"> 保修截止</label></fieldset>
+<div class="handoff-preview" aria-label="选中资料的交接卡预览"><div class="preview-crest"><div class="preview-edition"><span>FOLIORILL / 035</span><span class="preview-badge"><i></i>样例</span></div><div class="preview-title"><div><small>物品交接卡</small><h3>Field 35 便携相机</h3><p>所选物品资料</p></div><svg class="preview-mark" viewBox="0 0 68 68" aria-hidden="true"><circle cx="34" cy="34" r="29" fill="none" stroke="#a8c9ba" stroke-opacity=".45"/><rect x="26" y="13" width="27" height="37" rx="4" fill="#8eb39b" stroke="#bed5b5"/><rect x="15" y="19" width="29" height="37" rx="4" fill="#e5efd0"/><path d="M22 29h13m-13 7h16m-16 8h10" stroke="#466653" stroke-width="1.8" stroke-linecap="round"/><circle cx="42" cy="49" r="8" fill="#d9ee92" stroke="#355c49"/><path d="m38 49 3 3 5-6" fill="none" stroke="#254738" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div><div class="preview-body"><div class="preview-fields-heading"><b>物品资料</b><span id="selected-count" aria-live="polite">已选择 3 项</span></div><dl id="pass-fields"></dl><p id="preview-name-only" hidden>此次交接仅包含物品名称。</p><div class="ticket-foot"><span>名称始终保留</span><span>独立资料副本</span></div></div></div></div>
+<div class="card-export"><button class="small-solid" type="button" id="pass-download">下载所选交接卡 ↓</button><span>HTML · 可离线打开</span></div><p class="action-note">下载的文件可自行发送。自己的物品档案还可以生成有期限、可撤销的分享链接。</p></section>
+</div></div>
+<div role="status" aria-live="polite" id="toast" class="demo-toast"></div>
+<section class="demo-end"><div><p class="mini-label">准备好了？</p><h2>从你的第一件物品开始。</h2></div><a href="/register" class="primary-link"><span data-session-label="查看自己的档案">创建自己的档案</span> <span aria-hidden="true">↗</span></a></section>
+</main><footer class="footer demo-wrap"><a class="brandmark" href="/"><img width="26" height="26" src="/assets/mark.svg" alt=""><strong>物续笺</strong><span>Foliorill</span></a><nav aria-label="页脚"><a href="/guide">使用指南</a><a href="/">产品首页</a><a href="/login"><span data-session-label="账户">登录</span></a></nav></footer>
+<dialog id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-help"><h2 id="reset-title">重置这份样例？</h2><p id="reset-help">本页添加的记录、售后资料单和交接字段将还原，已下载的文件不受影响。</p><div class="form-foot"><button type="button" id="cancel-reset" class="quiet-btn">保留修改</button><button type="button" id="perform-reset" class="small-solid">重置样例</button></div></dialog>
+<noscript><p class="demo-wrap">互动样例需要浏览器开启 JavaScript，<a href="/">返回产品首页</a>。</p></noscript></body></html>

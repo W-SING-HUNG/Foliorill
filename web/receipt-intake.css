@@ -1,0 +1,49 @@
+/* Originals are staged locally until the owner saves the selection. */
+#dialog.receipt-intake-dialog {width:min(560px,calc(100vw - 32px));}
+.receipt-intake {--intake-line:#d5dbd1;min-width:0;color:#233b30;}
+.receipt-intake .intake-intro {margin:0 0 14px;color:#43574b;font-size:.94rem;line-height:1.55;}
+.intake-drop {position:relative;display:flex;min-height:84px;box-sizing:border-box;align-items:center;gap:15px;padding:14px 18px;border:1.5px dashed #94a797;border-radius:12px;background:#f3f7ef;cursor:pointer;transition:border-color .15s,background-color .15s;}
+.intake-drop:hover,.intake-drop.is-over {border-color:#3e7052;background:#e8f2e5;}
+.intake-drop:focus-within {outline:3px solid #3e746b;outline-offset:3px;}
+.intake-drop[data-full=true] {border-color:var(--intake-line);background:#f2f3ee;color:#586158;cursor:default;}
+.intake-folder {display:grid;place-items:center;flex:0 0 44px;height:44px;background:#e0ebda;border:1px solid #c4d8c0;border-radius:10px;color:#32593e;}
+.intake-folder svg {height:26px;width:26px;}
+.intake-drop-copy {display:grid;min-width:0;gap:3px;}
+.intake-drop-copy strong {font-size:.96rem;}
+.intake-drop-copy small,.intake-hint {color:#506456;font-size:.79rem;line-height:1.5;}
+.intake-drop input[type=file] {position:absolute;inset:0;width:100%;height:100%;max-width:none;padding:0;margin:0;opacity:0;cursor:inherit;}
+.receipt-intake .intake-hint {margin:8px 0 20px;}
+.intake-ledger {border-top:1px solid var(--intake-line);}
+.intake-legend {display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:13px 0 8px;}
+.intake-legend strong {font-size:.88rem;}
+.intake-legend span {font-size:.77rem;color:#526358;font-variant-numeric:tabular-nums;}
+.intake-list {list-style:none;padding:0;margin:0;}
+.intake-row {display:grid;grid-template-columns:33px minmax(0,1fr) auto 44px;align-items:center;gap:8px;border-bottom:1px solid #e0e4d9;min-height:58px;padding:3px 0;}
+.intake-mark {width:32px;height:38px;display:grid;place-items:center;border-radius:5px;color:#667867;background:#f0f1e8;}
+.intake-file {min-width:0;display:grid;gap:2px;padding:6px 0;}
+.intake-file strong {font-size:.87rem;line-height:1.45;overflow-wrap:anywhere;unicode-bidi:plaintext;}
+.intake-file small,.intake-status {font-size:.735rem;color:#566558;line-height:1.45;}
+.intake-status {white-space:nowrap;}
+.intake-row[data-state=saved] .intake-status,.intake-row[data-state=saved] .intake-mark {color:#2b6342;}
+.intake-row[data-state=saved] .intake-mark {background:#e3efe1;}
+.intake-row[data-state=error] .intake-status,.intake-row[data-state=gone] .intake-status,.intake-row[data-state=uncertain] .intake-status,.intake-reason,.intake-message[data-tone=issue] {color:#914427;}
+.intake-reason {font-size:.785rem;line-height:1.5;overflow-wrap:anywhere;}
+.intake-remove {min-height:44px;min-width:44px;display:grid;place-items:center;border:0;background:transparent;border-radius:8px;color:#4b5f52;cursor:pointer;}
+.intake-remove:hover {background:#edf0e9;}
+.intake-remove:focus-visible {outline:2px solid #326a5f;outline-offset:-2px;}
+.intake-remove:disabled {opacity:.48;}
+.receipt-intake [hidden] {display:none !important;}
+.intake-ledger [data-intake-empty],.intake-message {color:#526257;font-size:.815rem;line-height:1.6;}
+.intake-ledger [data-intake-empty] {margin:6px 0 0;}
+.intake-message {overflow-wrap:anywhere;margin:10px 0 0;}
+.intake-message:empty {margin:0;}
+@media (pointer:coarse),(max-width:600px){.intake-pointer{display:none;}}
+@media (max-width:420px){#dialog.receipt-intake-dialog{width:calc(100vw - 18px);}.intake-drop{gap:10px;padding:12px;}.intake-row{grid-template-columns:26px minmax(0,1fr) auto 44px;gap:5px;}.intake-mark{width:26px;}}
+@media (prefers-reduced-motion:reduce){.intake-drop{transition:none;}}
+
+/* Preserve single-line actions at narrow widths, including classic scrollbars. */
+@media (max-width:420px){
+  .workspace-shell #dialog.receipt-intake-dialog {max-width:calc(100% - 16px);}
+  .workspace-shell #dialog.receipt-intake-dialog :is(.dhead,.dbody,.dfoot) {padding-inline:14px;scrollbar-gutter:auto;}
+  .workspace-shell #dialog.receipt-intake-dialog .dfoot .btn {white-space:nowrap;padding-inline:13px;}
+}

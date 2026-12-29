@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS calendar_links(
+  owner_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  digest TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL, tz_offset INTEGER NOT NULL
+);

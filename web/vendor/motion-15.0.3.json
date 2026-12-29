@@ -1,0 +1,47 @@
+{
+  "name": "Motion",
+  "version": "15.0.3",
+  "homepage": "https://motion.dev/",
+  "repository": "https://github.com/motiondivision/motion",
+  "exports": [
+    "spring",
+    "stagger"
+  ],
+  "license": "MIT",
+  "packages": [
+    {
+      "name": "motion",
+      "version": "15.0.3",
+      "integrity": "sha512-TNEN/ALprlMM/uhPSZyTnf3volbuE383YZ2U54Vs46KMahPt6nUu6uE5/d/S3IkGgkFiF4Eo/x4bbgjP/8JBgQ==",
+      "url": "https://registry.npmjs.org/motion/-/motion-15.0.3.tgz",
+      "license": "MIT",
+      "bundled": false
+    },
+    {
+      "name": "framer-motion",
+      "version": "15.0.3",
+      "integrity": "sha512-JTZdDOaGU8bSoBSuZfgd6ChDjS69q3ikNblzl0BCzYAT54thl14AO3/l8vzJDZljazP1/Kf7AviquG89TkpJVA==",
+      "url": "https://registry.npmjs.org/framer-motion/-/framer-motion-15.0.3.tgz",
+      "license": "MIT",
+      "bundled": false
+    },
+    {
+      "name": "motion-dom",
+      "version": "15.0.3",
+      "integrity": "sha512-eqM+FHP/Xs49ZkeDbb6FTUeq/XETWiUgKESk5eMRhPYU2F0rg9plGEjMDw9q6+5GNSHjtl8VeOVJdCfHF5qsRQ==",
+      "url": "https://registry.npmjs.org/motion-dom/-/motion-dom-15.0.3.tgz",
+      "license": "MIT",
+      "bundled": true
+    },
+    {
+      "name": "motion-utils",
+      "version": "15.0.0",
+      "integrity": "sha512-n1UOgSR8ec3XouH9/QG9JCPYgnzzETEAYtbb1CzMHgm2n2hz+udAY30PzyecDOsSBd8Mh7ZdOq3VwyqQieAnFg==",
+      "url": "https://registry.npmjs.org/motion-utils/-/motion-utils-15.0.0.tgz",
+      "license": "MIT",
+      "bundled": true
+    }
+  ],
+  "bytes": 7609,
+  "sha256": "9961e964391dc74c71c6aba0d91d1797be483442e5b5c3f06d3c66ce1c6c3141"
+}

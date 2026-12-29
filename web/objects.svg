@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg"><defs>
+  <symbol id="headphones" viewBox="0 0 128 100">
+    <ellipse cx="64" cy="88" rx="43" ry="4" fill="currentColor" opacity=".1"/>
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M22 58V44C22 22 40 9 64 9s42 13 42 35v14h-9V46c0-18-14-29-33-29S31 28 31 46v12Z" fill="currentColor" fill-opacity=".36"/>
+      <path d="M29 38C36 17 54 14 64 14s28 3 35 24" stroke="#fff" opacity=".56"/>
+      <path d="m26 50 6-4 12 30-7 7c-11 3-18-5-18-16 0-8 2-13 7-17Z" fill="currentColor" fill-opacity=".48"/>
+      <path d="m102 50-6-4-12 30 7 7c11 3 18-5 18-16 0-8-2-13-7-17Z" fill="currentColor" fill-opacity=".48"/>
+      <rect x="33" y="45" width="10" height="38" rx="5" transform="rotate(-12 38 64)" fill="#fff" fill-opacity=".45"/>
+      <rect x="85" y="45" width="10" height="38" rx="5" transform="rotate(12 90 64)" fill="#fff" fill-opacity=".45"/>
+      <path d="M23 61v9m3 2 3 4m76-15v9m-3 2-3 4"/>
+    </g>
+  </symbol>
+  <symbol id="camera" viewBox="0 0 128 100">
+    <ellipse cx="64" cy="89" rx="50" ry="4" fill="currentColor" opacity=".1"/>
+    <g stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path fill="currentColor" fill-opacity=".45" d="M17 29h88l9 7v48H17c-5 0-7-4-7-7V36c0-4 3-7 7-7Z"/>
+      <path fill="#fff" fill-opacity=".58" d="M17 29h88l9 7v7H10v-7c0-4 3-7 7-7Z"/>
+      <path fill="#fff" fill-opacity=".19" d="M17 43h93v34H14V46Z"/>
+      <path fill="#fff" fill-opacity=".57" d="M42 29 48 18h26l12 11M91 27h13v-4H91ZM23 29v-6h13v6"/>
+      <rect x="96" y="33" width="12" height="7" rx="1.2" fill="currentColor" fill-opacity=".68"/>
+      <path d="M20 51v23m4-23v23m4-23v23m4-23v23" stroke="#fff" opacity=".32"/>
+      <circle cx="65" cy="57" r="26" fill="currentColor" fill-opacity=".47"/>
+      <circle cx="65" cy="57" r="21.7" fill="#fff" fill-opacity=".34"/>
+      <circle cx="65" cy="57" r="17" fill="currentColor" fill-opacity=".38"/>
+      <circle cx="65" cy="57" r="11" fill="currentColor" fill-opacity=".68"/>
+      <path d="M57 55c2-5 5-7 9-8" fill="none" stroke="#fff" stroke-width="2.6" opacity=".7"/>
+      <ellipse cx="70" cy="62" rx="3.4" ry="2.2" stroke="none" fill="#fff" opacity=".36"/>
+      <path d="m49 20 20 0" stroke="#fff" opacity=".8"/>
+      <path d="M42 82H25m76 0h7" fill="none" stroke="#fff" opacity=".54"/>
+    </g>
+  </symbol>
+  <symbol id="appliance" viewBox="0 0 128 100">
+    <ellipse cx="65" cy="89" rx="39" ry="4" fill="currentColor" opacity=".1"/>
+    <g stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" fill="none">
+      <path d="M34 18c0-4 3-7 8-7h44l9 7v62l-12 7H34Z" fill="currentColor" fill-opacity=".30"/>
+      <path d="M34 18h49v62H34Z" fill="#fff" fill-opacity=".36"/>
+      <path d="M34 18h49l12 0-9-7H42c-5 0-8 3-8 7Z" fill="#fff" fill-opacity=".65"/>
+      <path d="M83 18 95 18v62l-12 7v-7Z" fill="currentColor" fill-opacity=".27"/>
+      <path d="M40 25h36v16H40Z" fill="currentColor" fill-opacity=".33"/>
+      <circle cx="70" cy="33" r="3" fill="#fff" fill-opacity=".72"/>
+      <path d="M45 33h13M43 46h35v25H43Z" fill="currentColor" fill-opacity=".28"/>
+      <path fill="#fff" fill-opacity=".75" d="M51 54h16l-1 11c0 3-3 5-7 5s-7-2-7-5Zm16 0h5v7h-5"/>
+      <path fill="#fff" fill-opacity=".53" d="M40 74h39v6H40Z"/>
+      <path d="M37 84h45M47 15h31" stroke="#fff" opacity=".66"/>
+    </g>
+  </symbol>
+  <symbol id="lamp" viewBox="0 0 128 100">
+    <ellipse cx="47" cy="89" rx="31" ry="3.4" fill="currentColor" opacity=".12"/>
+    <g stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M25 80c0-4 8-7 23-7s25 3 27 7v4c-4 3-16 4-27 4-12 0-23-2-23-4Z" fill="currentColor" fill-opacity=".32"/>
+      <ellipse cx="49" cy="79" rx="25" ry="5" fill="#fff" fill-opacity=".45"/>
+      <path d="m45 74 13-29-19-25 6-6 22 31-15 32Z" fill="#fff" fill-opacity=".55"/>
+      <path d="m43 14 35 12-3 8-35-12Z" fill="currentColor" fill-opacity=".32"/>
+      <circle cx="43" cy="18" r="6" fill="currentColor" fill-opacity=".37"/>
+      <circle cx="62" cy="45" r="5" fill="currentColor" fill-opacity=".54"/>
+      <path d="M70 32 86 14l24 22-26 23Z" fill="currentColor" fill-opacity=".41"/>
+      <path d="M70 32 86 14l5 4-15 19Z" fill="#fff" fill-opacity=".38"/>
+      <ellipse cx="97" cy="48" rx="17" ry="6" transform="rotate(-43 97 48)" fill="#fff" fill-opacity=".63"/>
+      <path d="m91 51 4 2 5-3 2-5" fill="none"/>
+    </g>
+  </symbol>
+  <symbol id="tool" viewBox="0 0 128 100">
+    <ellipse cx="60" cy="89" rx="44" ry="4" fill="currentColor" opacity=".1"/>
+    <g stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="currentColor" fill-opacity=".32" d="M19 21h52l10 7v24H53l-9 25H28l10-27-18-5c-3-1-5-3-5-7V27c0-3 2-6 4-6Z"/>
+      <path fill="#fff" fill-opacity=".48" d="M20 24h49l6 5v6H18v-5c0-4 0-6 2-6Z"/>
+      <path fill="currentColor" fill-opacity=".37" d="M75 29h16v19H75Zm16 3h12v13H91Z"/>
+      <path d="M104 37h18" fill="none" stroke-width="2.7"/>
+      <path fill="currentColor" fill-opacity=".43" d="M28 68h18l10 9v8H20v-8Z"/>
+      <path d="M31 72h14m-25 9h36M40 51h12l-4 7H37Zm24-11h7m-7 4h7" fill="none"/>
+      <path d="m26 29 24 0" stroke="#fff" opacity=".7"/>
+    </g>
+  </symbol>
+  <symbol id="device" viewBox="0 0 128 100">
+    <ellipse cx="64" cy="88" rx="47" ry="4" fill="currentColor" opacity=".1"/>
+    <g stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M20 14h86c4 0 7 2 7 6v57H13V20c0-4 3-6 7-6Z" fill="currentColor" fill-opacity=".42"/>
+      <rect x="18" y="19" width="90" height="52" rx="2" fill="#fff" fill-opacity=".6"/>
+      <path d="M21 66V22h84v16c-17-14-30-6-41 9C52 64 38 56 21 66Z" fill="currentColor" opacity=".12" stroke="none"/>
+      <path d="M13 77h100l10 7-4 4H9l-4-4Z" fill="#fff" fill-opacity=".46"/>
+      <path d="M49 78h28l4 5H44Z" fill="currentColor" fill-opacity=".23"/>
+      <path d="M37 56 48 42l9 7 13-17 12 11 7-7" fill="none"/>
+      <circle cx="63" cy="17" r=".8" fill="currentColor"/>
+    </g>
+  </symbol>
+  <symbol id="package" viewBox="0 0 128 100">
+    <ellipse cx="64" cy="92" rx="42" ry="3.5" fill="currentColor" opacity=".1"/>
+    <g stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+      <path d="m64 10 45 24-45 22-45-22Z" fill="#fff" fill-opacity=".55"/>
+      <path d="m19 34 45 22v36L19 70Z" fill="currentColor" fill-opacity=".18"/>
+      <path d="m64 56 45-22v36L64 92Z" fill="currentColor" fill-opacity=".37"/>
+      <path d="m36 25 44 22v15l12-6V41L48 19Z" fill="#fff" fill-opacity=".68"/>
+      <path d="m27 57 17 8v9l-17-8Z" fill="#fff" fill-opacity=".55"/>
+      <path d="m30 61 10 5m-4 1 4 2m36 10 11-5" fill="none"/>
+    </g>
+  </symbol>
+  <symbol id="bike" viewBox="0 0 128 100">
+    <ellipse cx="64" cy="91" rx="56" ry="3.5" fill="currentColor" opacity=".1"/>
+    <g stroke="currentColor" fill="none" stroke-linejoin="round" stroke-linecap="round">
+      <g stroke-width="3.6" opacity=".78"><circle cx="28" cy="67" r="21"/><circle cx="101" cy="67" r="21"/></g>
+      <g stroke-width=".9" opacity=".43"><path d="M28 47v40M8 67h40M14 53l28 28M42 53 14 81M101 47v40M81 67h40M87 53l28 28m0-28L87 81"/></g>
+      <path d="m28 67 18-34 19 34Zm37 0 22-35H46m41-7 14 42" stroke-width="3.5" fill="currentColor" fill-opacity=".04"/>
+      <path d="M46 33 43 23h-7m-2 0h16m35 2h12l2 4m-31 43-5-5m-3 7 8 0" stroke-width="2"/>
+      <circle cx="65" cy="67" r="5" stroke-width="1.5" fill="#fff" fill-opacity=".58"/>
+      <circle cx="28" cy="67" r="2" stroke-width="1.4" fill="#fff" fill-opacity=".6"/>
+      <circle cx="101" cy="67" r="2" stroke-width="1.4" fill="#fff" fill-opacity=".6"/>
+    </g>
+  </symbol>
+</defs></svg>

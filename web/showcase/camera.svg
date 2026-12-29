@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 446" fill="none">
+ <title>一台银绿色的 Field 35 便携相机</title>
+ <defs>
+ <linearGradient id="case" x1=".05" x2=".92" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#eef4d6"/><stop offset=".28" stop-color="#bfd1b3"/><stop offset=".55" stop-color="#92aa99"/><stop offset="1" stop-color="#49665b"/></linearGradient>
+ <linearGradient id="metal" x2=".9" y2=".8"><stop stop-color="#fbfce6"/><stop offset=".17" stop-color="#c4d2b9"/><stop offset=".43" stop-color="#8ca395"/><stop offset=".64" stop-color="#d2dac6"/><stop offset="1" stop-color="#6b8175"/></linearGradient>
+ <linearGradient id="grip" x2=".8" y2="1"><stop stop-color="#304b42"/><stop offset=".48" stop-color="#233b34"/><stop offset="1" stop-color="#122823"/></linearGradient>
+ <linearGradient id="top" x2=".2" y2=".9"><stop stop-color="#dfebce"/><stop offset="1" stop-color="#9bac99"/></linearGradient>
+ <radialGradient id="glass" cx=".36" cy=".33" r=".8"><stop stop-color="#152b36"/><stop offset=".17" stop-color="#476d65"/><stop offset=".32" stop-color="#203b3e"/><stop offset=".54" stop-color="#1e3c37"/><stop offset=".69" stop-color="#497467"/><stop offset=".73" stop-color="#869b74"/><stop offset=".78" stop-color="#38554f"/><stop offset="1" stop-color="#162e2c"/></radialGradient>
+ <radialGradient id="lens-lit" cx=".24" cy=".14" r=".94"><stop stop-color="#9ba898"/><stop offset=".34" stop-color="#54675c"/><stop offset=".52" stop-color="#263a32"/><stop offset=".77" stop-color="#1a2923"/><stop offset="1" stop-color="#788b79"/></radialGradient>
+ <linearGradient id="spec" x2=".5" y2="1"><stop stop-color="#d7efbf" stop-opacity=".85"/><stop offset="1" stop-color="#76bdc0" stop-opacity="0"/></linearGradient>
+ <pattern id="weave" width="4" height="5" patternUnits="userSpaceOnUse"><path d="m0 2 1-1 1 1-1 1zm2 2 1-1 1 1-1 1z" fill="#819785" opacity=".31"/><path d="m0 3 1-1m1 3 1-1" stroke="#0c211b" stroke-width=".5"/></pattern>
+ <pattern id="mill" width="3.1" height="6" patternUnits="userSpaceOnUse"><path d="M1 0v6" stroke="#63796c" stroke-width="1"/></pattern>
+ <filter id="shadow" x="-.3" y="-1" width="1.6" height="3"><feGaussianBlur stdDeviation="9"/></filter>
+ <path id="letters" d="M230 266a98 98 0 1 1 196 0a98 98 0 1 1-196 0"/>
+ </defs>
+ <ellipse cx="338" cy="381" rx="224" ry="16" fill="#071d18" opacity=".58" filter="url(#shadow)"/>
+ <g transform="rotate(-5 332 238)">
+ <path d="M80 161q0-14 12-20l17-9 427 2q22 1 28 16l6 152q1 20-17 33l-18 10-431-12q-19-1-22-19z" fill="url(#case)" stroke="#1b3229" stroke-width="3"/>
+ <path d="m543 152 13-5q8 1 9 12l6 134q1 13-8 18l-15 8z" fill="#526e62"/>
+ <rect x="79" y="149" width="475" height="192" rx="17" fill="url(#metal)" stroke="#9fb5a4" stroke-width="2"/>
+ <path d="M81 199h470v115q0 12-14 15H96q-15 0-15-14z" fill="url(#grip)"/>
+ <path d="M81 199h470v115q0 12-14 15H96q-15 0-15-14z" fill="url(#weave)"/>
+ <path d="m92 147 15-9 412-4 27 13-11 9H103z" fill="url(#top)" stroke="#c8d8bc" stroke-width="1.5"/>
+ <path d="M99 150h438M93 194h443" stroke="#e2eed4" stroke-width="1.6" opacity=".7"/>
+ <path d="m96 334 431 1 15-3" stroke="#5d7768" stroke-width="1.2"/>
+ <path d="M481 203q3 0 5 6l7 97q0 6-4 7h-23q-5 0-5-5l-5-99q0-6 5-6z" fill="#142d24" opacity=".6"/>
+ <path d="M101 206q7-9 19-8h30q8 0 9 8l-4 113q-1 9-9 11h-33q-10-1-11-9z" fill="#172e25"/><path d="M102 205h55v116h-54z" fill="url(#weave)"/>
+ <g fill="#2e473b"><circle cx="102" cy="169" r="2.5"/><circle cx="539" cy="170" r="2.5"/><circle cx="97" cy="321" r="2"/><circle cx="539" cy="318" r="2"/></g>
+ <g stroke="#c0d1bd" stroke-width="1"><path d="m100 170 4-2m433 3 4-2M95 322l4-2m438 19 2-1"/></g>
+ <path d="M111 142v-11c0-9 67-10 68-2v13c0 9-67 10-68 0z" fill="#899d8b" stroke="#627b6c"/><path d="M112 140v-11h66v14z" fill="url(#mill)"/><ellipse cx="145" cy="130" rx="34" ry="5.8" fill="url(#top)" stroke="#d7e2c6"/>
+ <ellipse cx="146" cy="129" rx="17" ry="3" fill="#8fa894"/><path d="m146 127 6 3-13 1" stroke="#627e6d"/>
+ <path d="M384 137v-9c0-6 45-7 46-1v11c0 6-46 6-46-1z" fill="#718777"/><path d="M384 128h46v11h-46z" fill="url(#mill)"/><ellipse cx="407" cy="127" rx="23" ry="4.5" fill="#c5d5bb"/>
+ <ellipse cx="469" cy="136" rx="15" ry="4" fill="#6b8474"/><path d="M456 134v-7c0-4 26-5 26 0v7" fill="url(#metal)"/><ellipse cx="469" cy="126.5" rx="13" ry="3.5" fill="#d9e5c9"/>
+ <g><rect x="449" y="158" width="70" height="30" rx="5" fill="#506354"/><rect x="453" y="161" width="62" height="23" rx="3" fill="#183528"/><rect x="458" y="164" width="48" height="16" rx="2" fill="#597c6b"/><path d="m459 164 27 1-14 13-13 1z" fill="#b7d0b1"/><path d="m498 165 7 1-14 12h-5z" fill="#8cae9e"/></g>
+ <rect x="414" y="163" width="15" height="15" rx="7.5" fill="#829c88"/><circle cx="421.5" cy="170.5" r="4.4" fill="#395a4b"/><circle cx="420" cy="169" r="1.2" fill="#ccd8ba"/>
+ <text x="117" y="180" font-family="Arial, sans-serif" font-weight="700" letter-spacing="2" font-size="16" fill="#294337">FIELD 35</text>
+ <path d="M83 213q-15-6-13 10l3 12h10m474-41q16-8 17 5l-2 12-14 3" stroke="#748f7d" stroke-width="5" fill="none"/>
+ <ellipse cx="331" cy="250" rx="113" ry="107" fill="#142b21" opacity=".7"/><ellipse cx="328" cy="251" rx="108" ry="103" fill="url(#metal)" stroke="#c9d7bf" stroke-width="2"/>
+ <ellipse cx="324" cy="254" rx="102" ry="98" fill="#4a5f50" stroke="#263f31" stroke-width="3"/>
+ <ellipse cx="322" cy="255" rx="100" ry="96" fill="none" stroke="#acb9a3" stroke-width="4" stroke-dasharray="1.2 3"/>
+ <g transform="translate(-2 -8)">
+ <circle cx="318" cy="266" r="95" fill="url(#lens-lit)" stroke="#20372b" stroke-width="3"/>
+ <circle cx="318" cy="266" r="91.7" fill="none" stroke="#6e7b68"/><circle cx="318" cy="266" r="84.1" fill="#26392e" stroke="#172b20" stroke-width="2"/>
+ <circle cx="318" cy="266" r="79.5" fill="#202f25" stroke="#7e8b75" stroke-width="1"/>
+ <circle cx="318" cy="266" r="74" fill="none" stroke="#61715e"/><circle cx="318" cy="266" r="71.5" fill="none" stroke="#41503e"/>
+ <circle cx="318" cy="266" r="64.5" fill="url(#glass)" stroke="#727f67" stroke-width="3"/>
+ <circle cx="318" cy="266" r="52" fill="none" stroke="#9cb096" opacity=".55"/>
+ <path d="M271 247q13-35 50-38 14 0 22 5-29 1-48 33z" fill="url(#spec)"/>
+ <g opacity=".38" fill="#acc5a6"><path d="m329 224 21 13 4 21-12-18z"/><path d="m361 281-17 23-25 7 21-19z"/><path d="m284 279 14 14-8-20z"/></g>
+ <path d="m303 252 15-8 17 7 5 17-10 14-15 5-17-12z" fill="#0d2321" opacity=".76"/><circle cx="316" cy="263" r="14" fill="#112e2b"/><circle cx="307" cy="253" r="5" fill="#a1bac0" opacity=".7"/><ellipse cx="333" cy="277" rx="8" ry="3" fill="#748c71" opacity=".5"/>
+ <g stroke="#c0ccb3" opacity=".72"><path d="M317 178v5m25-1-1 4m22 4-3 4m-64-14 1 4m-21 3 2 4"/></g>
+ <text x="313" y="332" text-anchor="middle" font-family="monospace" font-weight="bold" letter-spacing="2" font-size="6" fill="#b4bfaa">35 MM · F 2.8</text>
+ </g>
+ <path d="M451 300h60m-60 4h46" stroke="#899c85" opacity=".62" stroke-width="1.3"/>
+ </g>
+</svg>

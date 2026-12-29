@@ -1,0 +1,59 @@
+name: 问题反馈 / Bug report
+description: 报告可以复现的软件问题 / Report a reproducible issue
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢提供反馈。请用虚构物品或脱敏资料复现。安全漏洞请通过仓库 Security 页的私密报告入口提交（启用后）。
+        Thank you for the report. Use synthetic or anonymized records. Report vulnerabilities through the repository's private security reporting entry when enabled.
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / Version
+      description: 发行版号或提交编号 / Release version or commit
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: 运行方式 / Deployment
+      options:
+        - 自托管 / Self-hosted
+        - 边缘运行 / Edge
+        - 公开样例 / Public example
+        - 其他 / Other
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: 操作系统和浏览器 / OS and browser
+      placeholder: Windows 11, Chrome 版本
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: 实际表现 / What happened
+      description: 描述可见的问题 / Describe what you observed.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期表现 / Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      description: 从可访问的页面开始逐步说明 / Start from an accessible page.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 截图或脱敏日志 / Screenshots or sanitized logs
+      description: 如适用请附虚构或脱敏资料 / Include relevant sanitized evidence.

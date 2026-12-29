@@ -1,0 +1,227 @@
+name: Quality checks
+
+"on":
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  python:
+    name: Python 3.12 · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Check public source manifest and package
+        run: python scripts/package_release.py --check-tracked "../foliorill-release"
+      - name: Install declared dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Validate dependency constraints
+        run: python -m pip check
+      - name: Run isolated API, storage and migration tests
+        run: python scripts/check.py
+      - name: Verify first installation and offline restart
+        run: python tests/install_smoke.py
+
+  browser:
+    name: Chromium application journeys
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install isolated browser test environment
+        run: |
+          python -m pip install -r requirements-browser.txt
+          python -m pip check
+          python -m playwright install --with-deps chromium
+      - name: Exercise the actual application
+        run: |
+          python tests/browser_workspace.py
+          python tests/browser_public.py
+          python tests/browser_service_kit.py
+          python tests/browser_service_privacy.py
+          python tests/browser_recovery_privacy.py
+          python tests/browser_session_privacy.py
+          python tests/browser_inventory_lifecycle.py
+          python tests/browser_import_lifecycle.py
+          python tests/browser_workbench.py
+          python tests/browser_transfer_polish.py
+          python tests/browser_email_recovery.py
+          python tests/browser_backup.py
+          python tests/browser_backup_privacy.py
+          python tests/browser_public_devices.py
+          python tests/browser_public_alignment.py
+          python tests/browser_demo_layout.py
+          python tests/browser_component_bounds.py
+          python tests/browser_motion_runtime.py
+          python tests/browser_motion_journey.py
+          python tests/browser_public_motion.py
+          python tests/browser_receipt_motion.py
+          python tests/browser_receipt_intake.py
+          python tests/browser_receipt_session.py
+          python tests/browser_folio_stages.py
+          python tests/browser_device_journey.py
+          python tests/browser_device_utilities.py
+          python tests/browser_tablet.py
+
+  webkit:
+    name: WebKit tablet and touch journeys
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      FOLIORILL_BROWSER_ENGINE: webkit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install isolated WebKit test environment
+        run: |
+          python -m pip install -r requirements-browser.txt
+          python -m playwright install --with-deps webkit
+      - name: Exercise tablet split-view and touch utilities
+        run: |
+          python tests/browser_tablet.py
+          python tests/browser_device_utilities.py
+          python tests/browser_public_devices.py
+          python tests/browser_public_alignment.py
+          python tests/browser_demo_layout.py
+          python tests/browser_component_bounds.py
+          python tests/browser_motion_runtime.py
+          python tests/browser_motion_journey.py
+          python tests/browser_public_motion.py
+          python tests/browser_receipt_motion.py
+          python tests/browser_receipt_intake.py
+          python tests/browser_receipt_session.py
+          python tests/browser_folio_stages.py
+
+  worker:
+    name: Node 24 · Worker, D1 and R2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the locked development tools
+        run: npm ci
+      - name: Verify reproducible local browser motion asset
+        run: |
+          npm run check:motion
+          npm run check:shapes
+      - name: Build the Worker and public assets
+        run: npm run build:worker
+      - name: Run browser-independent JavaScript tests
+        run: node --test tests/*.test.mjs
+      - name: Exercise the native Worker runtime and local bindings
+        run: npm run test:runtime
+
+  https:
+    name: Native HTTPS reverse proxy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install declared dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Obtain checksum-pinned Caddy test binary
+        run: |
+          mkdir -p "$RUNNER_TEMP/foliorill-caddy"
+          curl --fail --silent --show-error --location --retry 2 --max-time 120 https://github.com/caddyserver/caddy/releases/download/v2.11.7/caddy_2.11.7_linux_amd64.tar.gz -o "$RUNNER_TEMP/foliorill-caddy/caddy.tar.gz"
+          echo 'a7a433a1b133efc3c8d10eb0b99d52a24b5ef5c322dc77f5282182b1c0402139ab83f3a99f0c52409df77d20123fb0b523edad8a66d8f5e49136197bf61ef0e7  caddy.tar.gz' | (cd "$RUNNER_TEMP/foliorill-caddy" && sha512sum -c)
+          tar -xzf "$RUNNER_TEMP/foliorill-caddy/caddy.tar.gz" -C "$RUNNER_TEMP/foliorill-caddy" caddy
+      - name: Verify real TLS, account cookies and proxy privacy
+        run: CADDY_EXECUTABLE="$RUNNER_TEMP/foliorill-caddy/caddy" python tests/https_proxy_smoke.py
+
+  container:
+    name: Docker Compose · restart and backup recovery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: foliorill-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      FOLIORILL_PORT: "18080"
+      FOLIORILL_CONTAINER_SMOKE: "1"
+    steps:
+      - name: Select an isolated restore directory
+        run: echo "FOLIORILL_RESTORED_DATA=$RUNNER_TEMP/foliorill-restored" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate and start a new local Compose project
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          docker compose up --build --detach --wait --wait-timeout 180
+          docker compose exec -T web python -c "import json, pathlib; assert json.loads(pathlib.Path('app/service_kit_layout.json').read_text())"
+          docker compose exec -T web python -c "import os; assert os.getuid() == 10001; assert os.access('/data', os.W_OK); assert os.access('/spool', os.W_OK)"
+      - name: Create synthetic account and receipt
+        run: python3 tests/container_smoke.py initial --origin http://127.0.0.1:18080 --state "$RUNNER_TEMP/foliorill-container-smoke.json"
+      - name: Restart and verify persistent data
+        run: |
+          docker compose restart web
+          python3 tests/container_smoke.py verify --origin http://127.0.0.1:18080 --state "$RUNNER_TEMP/foliorill-container-smoke.json" --keep-state
+      - name: Restore stopped container data to a separate instance
+        run: |
+          docker compose stop web
+          mkdir -m 700 "$RUNNER_TEMP/foliorill-instance-copy"
+          docker compose cp web:/data/. "$RUNNER_TEMP/foliorill-instance-copy/"
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/foliorill-instance-copy"
+          python3 scripts/backup.py create "$RUNNER_TEMP/foliorill-instance-copy" "$RUNNER_TEMP/foliorill-backup.zip" --service-stopped
+          python3 scripts/backup.py verify "$RUNNER_TEMP/foliorill-backup.zip"
+          python3 scripts/backup.py restore "$RUNNER_TEMP/foliorill-backup.zip" "$FOLIORILL_RESTORED_DATA"
+          sudo chown -R 10001:10001 "$FOLIORILL_RESTORED_DATA"
+          FOLIORILL_PORT=18081 docker compose -p "$COMPOSE_PROJECT_NAME-restore" -f compose.yaml -f deploy/compose.restore.example.yaml up --build --detach --wait --wait-timeout 180
+          python3 tests/container_smoke.py verify --origin http://127.0.0.1:18081 --state "$RUNNER_TEMP/foliorill-container-smoke.json"
+      - name: Show container diagnostics if a check fails
+        if: ${{ failure() }}
+        run: |
+          docker compose ps
+          docker compose logs --tail=80 web
+          if test -d "$FOLIORILL_RESTORED_DATA"; then
+            FOLIORILL_PORT=18081 docker compose -p "$COMPOSE_PROJECT_NAME-restore" -f compose.yaml -f deploy/compose.restore.example.yaml logs --tail=80 web
+          fi
+      - name: Remove the temporary CI Compose project
+        if: ${{ always() }}
+        run: |
+          if test -d "$FOLIORILL_RESTORED_DATA"; then
+            FOLIORILL_PORT=18081 docker compose -p "$COMPOSE_PROJECT_NAME-restore" -f compose.yaml -f deploy/compose.restore.example.yaml down --volumes --remove-orphans
+          fi
+          docker compose down --volumes --remove-orphans

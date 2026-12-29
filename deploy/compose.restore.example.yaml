@@ -1,0 +1,9 @@
+# Use only with a separately restored, inspected data directory.
+services:
+  web:
+    volumes:
+      - type: bind
+        source: ${FOLIORILL_RESTORED_DATA:?Set the absolute restored data directory}
+        target: /data
+        bind:
+          create_host_path: false

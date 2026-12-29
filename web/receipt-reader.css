@@ -1,0 +1,89 @@
+/* A stable, bounded reading surface for original receipts and service attachments. */
+.workspace-shell #dialog.receipt-reader-dialog {
+  width: min(860px, calc(100vw - 24px));
+}
+.workspace-shell .receipt-image.reader-host,
+.workspace-shell .case-image-frame.reader-host {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  min-height:0;
+  padding:0;
+  gap:0;
+  overflow:hidden;
+}
+.reader-toolbar {
+  flex:none;
+  padding:10px 15px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px 12px;
+  flex-wrap:wrap;
+  background:#f4f5ee;
+  border-bottom:1px solid var(--line);
+}
+.reader-meta {
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:.78rem;font-weight:620;color:#41594b;
+}
+.reader-dot {width:7px;height:7px;flex:none;border-radius:50%;background:#648468}
+.reader-controls {display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.reader-controls .btn {
+  padding:4px 10px;min-width:36px;min-height:36px;
+  font-size:.78rem;justify-content:center;white-space:nowrap;
+  color:var(--brand);background:var(--surface);border-color:var(--control-line,#768778);
+}
+.reader-controls .reader-step {font-size:1.1rem;font-weight:600}
+.reader-controls output {display:inline-grid;place-items:center;min-inline-size:4.5ch;font-size:.79rem;font-weight:670;font-variant-numeric:tabular-nums}
+.reader-stage {
+  position:relative;
+  min-height:120px;
+  height:clamp(220px,58dvh,570px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+  background:#e3e8df;
+  background-image:linear-gradient(135deg,#f3f4ed,#e1e7dc);
+  flex:1 1 auto;
+}
+.reader-stage:focus-visible {outline:2px solid #267580;outline-offset:-3px}
+.reader-canvas {
+  display:grid;place-items:center;position:relative;
+  min-inline-size:100%;min-block-size:100%;overflow:clip;
+}
+.workspace-shell .reader-canvas img {
+  display:block;max-inline-size:none;max-block-size:none;
+  margin:0;object-fit:contain;user-select:none;
+  -webkit-user-drag:none;
+  box-shadow:0 6px 18px #263c3025;
+  background:#fffefa;
+}
+.reader-placeholder {margin:16px;max-inline-size:35ch;text-align:center;color:#41584a;font-size:.86rem}
+@media (any-pointer:fine) {
+  .reader-magnified {cursor:grab}
+  .reader-magnified.reader-dragging {cursor:grabbing}
+}
+@media screen and (any-pointer:coarse) {
+  .reader-controls .btn {min-inline-size:48px;min-block-size:48px}
+}
+@media(max-width:540px) {
+  .reader-toolbar {padding:8px 10px;gap:5px}
+  .reader-controls {gap:5px}
+  .reader-stage {height:clamp(190px,47dvh,450px)}
+}
+@media(max-height:650px) {
+  .reader-stage {height:clamp(110px,44dvh,360px)}
+}
+@media(max-height:410px) {
+  .reader-stage {height:clamp(100px,40dvh,260px)}
+}
+@media(prefers-reduced-motion:reduce) {
+  .workspace-shell .item-card:hover,
+  .workspace-shell .item-card:hover .item-art .object {transform:none}
+}
+
+/* A document is centered on the toolbar's full reading axis, not a one-sided
+   gutter inherited from scrollable forms. Preserve its own zoom scrollbars. */
+.workspace-shell .receipt-image.reader-host {scrollbar-gutter:auto;}
+.reader-stage {scrollbar-gutter:stable both-edges;}

@@ -1,0 +1,29 @@
+{
+  "name": "foliorill",
+  "version": "1.6.0",
+  "private": true,
+  "description": "Private records for purchased items, warranty dates and selective handoff.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build:worker": "node scripts/build-worker.mjs",
+    "test:runtime": "node scripts/test-runtime.mjs",
+    "vendor:motion": "node scripts/build-motion.mjs",
+    "check:motion": "node scripts/build-motion.mjs --check",
+    "check:shapes": "node scripts/build-folio-shapes.mjs --check",
+    "vendor:shapes": "node scripts/build-folio-shapes.mjs"
+  },
+  "devDependencies": {
+    "d3-interpolate-path": "2.3.0",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261217.1",
+    "motion": "15.0.3"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "翁成航 (Chenghang Weng)",
+    "url": "https://github.com/W-SING-HUNG"
+  }
+}

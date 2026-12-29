@@ -1,0 +1,28 @@
+name: 功能建议 / Feature request
+description: 提出具体使用需求或界面改进 / Suggest a feature or interface improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: 使用场景 / Use case
+      description: 你希望完成什么实际任务 / What are you trying to accomplish?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 改进设想 / Proposed improvement
+      description: 希望产品如何改善 / Describe the improvement you would like.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 目前的做法或替代方案 / Alternative approach
+      description: 目前如何解决这一需求 / How do you handle it today?
+  - type: textarea
+    id: scope
+    attributes:
+      label: 适用范围 / Scope
+      description: 可能涉及的页面或部署方式 / Pages or deployment modes involved.

@@ -1,0 +1,19 @@
+# Standalone host Caddy configuration, not an application-container configuration.
+# FOLIORILL_DOMAIN: your DNS name, for example items.example.com.
+# FOLIORILL_PORT: the application's loopback-only port (default 8000).
+{
+	log {
+		format filter {
+			wrap json
+			fields {
+				request delete
+			}
+		}
+	}
+}
+
+{$FOLIORILL_DOMAIN} {
+	# Caddy's default reverse proxy ignores untrusted incoming forwarded headers.
+	# The application enforces its request and attachment limits independently.
+	reverse_proxy 127.0.0.1:{$FOLIORILL_PORT:8000}
+}

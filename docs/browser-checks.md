@@ -1,0 +1,80 @@
+# 浏览器验收
+
+这套测试从官网创建一个临时账户，操作实际页面与本地数据库。测试只监听本机随机端口；结束时清理临时数据库，不读取已有账户或文件。
+
+先按 README 安装项目依赖。再在同一 Python 环境内安装可选测试工具：
+
+```bash
+python -m pip install -r requirements-browser.txt
+python -m playwright install chromium
+python tests/browser_workspace.py
+python tests/browser_public.py
+python tests/browser_service_kit.py
+python tests/browser_service_privacy.py
+python tests/browser_recovery_privacy.py
+python tests/browser_session_privacy.py
+python tests/browser_receipt_session.py
+python tests/browser_receipt_intake.py
+python tests/browser_folio_stages.py
+python tests/browser_inventory_lifecycle.py
+python tests/browser_import_lifecycle.py
+python tests/browser_workbench.py
+python tests/browser_transfer_polish.py
+python tests/browser_email_recovery.py
+python tests/browser_backup.py
+python tests/browser_backup_privacy.py
+python tests/browser_public_devices.py
+python tests/browser_public_alignment.py
+python tests/browser_demo_layout.py
+python tests/browser_component_bounds.py
+python tests/browser_motion_runtime.py
+python tests/browser_motion_journey.py
+python tests/browser_public_motion.py
+python tests/browser_receipt_motion.py
+python tests/browser_device_journey.py
+python tests/browser_device_utilities.py
+python tests/browser_tablet.py
+```
+
+在 Linux 上，如提示缺少浏览器系统库，请参考 [Playwright 安装说明](https://playwright.dev/python/docs/browsers#install-system-dependencies)。已有兼容 Chromium 的环境可设置 `CHROMIUM_EXECUTABLE` 指向其可执行文件。浏览器与 Playwright 不属于网站的运行依赖。
+
+工作台脚本检查：注册、会话、物品及使用记录、上传与导出原件、独立匿名窗口查看交接卡、撤销、搜索、日历、五种屏宽、键盘关闭、未保存编辑保护、两个页面修改同一档案时的差异核对以及删除。所有名称、价格、凭证都由测试生成。公开页面脚本检查官网及其阶段切换、真实示例的交接字段选择和维修条目、ZIP 下载内容、使用指南搜索与展开、五种屏宽的元素边界以及减少动效模式。通过后逐项打印结果；任何一步失败即以非零状态退出。
+
+如需保存测试截图，可设置 `FOLIORILL_TEST_ARTIFACTS` 为输出目录，脚本将保存官网、登录、注册、空/有记录的物品库、日历、交接和桌面及手机尺寸下的物品详情；不会保存显示恢复密钥的页面。这是自动化复核，不代替在实际手机浏览器和辅助设备上体验。
+
+售后资料单脚本从物品档案进入，核对预览、所选资料与附件输出。恢复密钥脚本检查多标签页退出、切换账户和换新密钥后，其他页面及时隐藏旧密钥；临时账户及密钥不写入截图。
+
+多标签隐私脚本检查另一个标签页退出或切换账户时，旧工作台与清单导入中的私有内容及时关闭。物品库与导入生命周期脚本验证搜索、分类、多种屏宽、归档与恢复、原件与历史保留、旧新版表格导入以及到期提醒。
+
+工作台共用导航与焦点脚本检查私人页面切换、列表首屏、共享物品过渡、移动端、键盘及归档版本冲突。导入与交接流程核对字段折叠、登录后的正确回跳、交接保存及过期状态。邮件找回脚本使用本机测试邮件服务，检查验证码、重设通知和旧设备失效；不向外部邮箱发信。个人备份流程检查 ZIP 读取、恢复确认、CLI 格式兼容、暂停续传及账户隔离，并验证旧会话的下载及预览在跨页退出时失效。
+
+## 电脑、手机和平板专项
+
+设备流程使用 Chromium 桌面鼠标键盘和移动触控上下文。平板切换横竖屏及分屏宽度时不刷新现有页面，检查已填写资料、选中的 JPG 原件、预览、复制与 ZIP 内容在同一会话中保持一致；移动端还检查表单与短高视窗、导航、文件选择及完整备份恢复；实际聚焦密码输入后旋转并缩短视窗，验证仍可见，并模拟较慢的备份读取，确认手机可看见进度且暂停真正生效。可设置 `FOLIORILL_TEST_ARTIFACTS` 保存虚构资料的界面截图。文件选择由浏览器测试工具提供样例文件，不能代替真实系统文件选择器或软键盘验收。体验样例的组件布局专项核对图录、名称、元数据、重置按钮和下载控件的真实矩形及相邻元素，避免根布局正常但内容彼此碰撞。工作台部件专项覆盖卡片、清单、详情、长名称与型号、不同输入方式及悬停，测量图形真正的绘制范围、标签、邻近图文区域及控件内容。
+
+WebKit 引擎专项（使用官方 Playwright 浏览器，不是物理 iPad/Safari）：
+
+```bash
+python -m playwright install webkit
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_folio_stages.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_receipt_intake.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_receipt_session.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_tablet.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_device_utilities.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_public_devices.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_public_alignment.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_demo_layout.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_component_bounds.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_motion_runtime.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_motion_journey.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_public_motion.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_receipt_motion.py
+```
+
+在 Windows PowerShell 中可设置 `$env:FOLIORILL_BROWSER_ENGINE="webkit"` 后运行对应脚本。真实手机、电脑和实体平板的设备及系统输入行为仍应在实际目标设备上核对。
+
+## 动效与本地资源
+
+动效模块测试验证弹簧曲线、多个元素有序过渡、快速重复操作取消旧动画、偏好改变或离开页面时清除动画，并检查正常及缺失本地模块时的回退行为。页面流程另在电脑、手机与平板的实际浏览器上下文中快速操作样例、填写和输出资料单 ZIP，检查档案搜索、详情、表单焦点与减少动效；通过拦截非同源请求验证没有外部动效脚本请求。帧间隔记录反映本次运行浏览器的回调节奏，并非物理设备屏幕刷新率保证。
+
+四阶段档案示例检查键盘、触摸和减少动态效果；凭证收集检查多选、在途结果及重试；跨页账户检查原生广播、存储回退以及同一浏览器内各页可用能力不同时的退出清理。Chromium 和 WebKit 的窗口、触摸和媒体设置用于复现不同布局；这些结果不替代物理手机、平板和桌面系统的兼容性实测。

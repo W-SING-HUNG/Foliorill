@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f6f5f0"><title>备份与迁移 · 物续笺 Foliorill</title><link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/design.css"><link rel="stylesheet" href="/assets/workspace-shell.css"><link rel="stylesheet" href="/assets/backup.css"></head>
+<body class="workspace-shell"><a class="skip-link" href="#main">跳到主要内容</a>
+<header class="backup-top"><nav class="backup-frame" aria-label="主导航">
+  <a href="/" class="backup-brand"><img src="/assets/mark.svg" width="32" height="32" alt="">物续笺 <span lang="en">Foliorill</span></a>
+  <a href="/app">我的物品</a><a href="/account">账户设置</a>
+</nav></header>
+<main id="main" class="backup-frame" tabindex="-1">
+  <div class="backup-loading" id="loading" role="status"><span class="backup-dot"></span>正在加载账户资料…</div>
+  <div id="backup-page" hidden>
+    <header class="backup-head"><div><span class="eyebrow">DATA MANAGEMENT / 私有档案</span><h1>备份与迁移</h1><p>把凭证和物品记录带走，在新账户或新服务器完整恢复。</p></div><a class="btn" href="/app">返回物品库 ↗</a></header>
+    <div class="backup-content">
+    <section class="backup-summary" aria-label="当前账户的资料">
+      <div class="backup-identity"><span class="backup-avatar" aria-hidden="true">物</span><div><strong id="owner-name"></strong><span id="owner-email"></span></div><span class="backup-badge">当前账户</span></div>
+      <dl class="backup-metrics"><div><dt>在用物品</dt><dd id="active-count">—</dd></div><div><dt>已归档</dt><dd id="archive-count">—</dd></div><div><dt>相关记录</dt><dd id="event-count">—</dd></div><div><dt>凭证原件</dt><dd id="doc-count">—</dd></div></dl>
+    </section>
+    <div class="backup-grid">
+      <section class="backup-panel" aria-labelledby="export-title">
+        <div class="backup-panel-head"><span class="backup-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v4h16v-4M12 3v12m-5-5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><span class="eyebrow">01 / EXPORT</span><h2 id="export-title">下载完整备份</h2></div></div>
+        <p>将当前账户在用和已归档的物品、购买资料、售后记录及原件整理为一个 ZIP 文件。</p>
+        <ul class="backup-checklist"><li>所有物品字段与归档状态</li><li>相关记录与凭证原件</li><li>逐项内容校验，可重新导入</li></ul>
+        <p class="backup-note">备份是私密原始资料，请妥善存放。账户密码、恢复密钥、交接链接和日历订阅不随物品备份转移。</p>
+        <div class="backup-actions"><button id="export-button" class="btn btn-primary" type="button">整理完整备份</button><a id="save-backup" class="btn" hidden>下载 ZIP</a></div>
+        <div class="backup-completed" id="export-result" hidden aria-live="polite"><strong>备份文件已准备好</strong><span id="export-summary"></span></div>
+      </section>
+      <section class="backup-panel" aria-labelledby="restore-title">
+        <div class="backup-panel-head"><span class="backup-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v4h16v-4M12 3v12m-5-7 5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><span class="eyebrow">02 / RESTORE</span><h2 id="restore-title">恢复个人档案</h2></div></div>
+        <p>选择此前从物续笺导出的个人备份。先核对完整性和内容规模，再恢复到没有物品的账户。</p>
+        <ol class="backup-checklist backup-steps"><li>选择此前导出的 ZIP 文件</li><li>核对物品、记录及原件数量</li><li>确认恢复到空白的当前账户</li></ol>
+        <p class="backup-note">如网络中断，请保留原备份文件，在同一浏览器登录相同账户，重新选择该文件继续。不会覆盖现有档案。</p>
+        <label class="backup-select" for="backup-file"><span><strong>选择个人备份 ZIP</strong><small id="selected-file">支持物续笺个人归档 v1 和 v2</small></span><span class="btn">选择文件</span></label>
+        <input id="backup-file" type="file" accept=".zip,application/zip" class="sr-only" aria-label="选择个人备份 ZIP">
+        <div id="restore-preview" class="backup-preview" hidden>
+          <h3>归档内容已核对</h3><dl class="backup-preview-metrics"><div><dt>物品</dt><dd id="preview-items"></dd></div><div><dt>已归档</dt><dd id="preview-archived"></dd></div><div><dt>记录</dt><dd id="preview-events"></dd></div><div><dt>原件</dt><dd id="preview-docs"></dd></div></dl>
+          <p id="target-info"></p><label class="backup-confirm"><input type="checkbox" id="confirm-restore"><span>确认将已核对的资料恢复到当前账户。</span></label><button id="restore-button" class="btn btn-primary" disabled>恢复到当前账户</button>
+        </div>
+        <p id="resume-note" class="backup-note" hidden></p><button id="discard-checkpoint" class="btn btn-quiet" type="button" hidden>放弃未开始的恢复</button>
+
+      </section>
+    </div>
+    </div>
+    <section id="operation" class="backup-operation" hidden aria-label="资料处理状态"><div><span id="operation-label" role="status"></span><strong id="operation-count"></strong></div><progress id="operation-progress" aria-labelledby="operation-label" aria-describedby="operation-count" max="1" value="0"></progress><button class="btn btn-quiet" id="cancel-operation" type="button">暂停</button></section>
+    <p class="backup-message" id="backup-message" role="status" aria-live="polite"></p>
+    <details class="backup-help"><summary>备份包含什么？哪些内容不会迁移？</summary><p>个人备份保留物品、凭证、关联记录和归档状态。恢复后的物品属于目标账户，拥有新的记录编号。站点账号、密码、设备会话、已发布的交接链接以及日历订阅地址分别由所属站点管理，不会复制。</p><p>如果你的浏览器不支持必要的文件功能，也可以使用开源发行包随附的个人归档命令行工具。</p></details>
+  </div>
+</main><script type="module" src="/assets/backup.js"></script></body></html>

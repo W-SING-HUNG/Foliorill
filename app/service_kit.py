@@ -1,0 +1,141 @@
+"""A private, selectively assembled document for a service counter."""
+import json
+import os
+import re
+import shutil
+import tempfile
+import unicodedata
+import zipfile
+from contextlib import ExitStack, closing
+from datetime import datetime, timedelta, timezone
+from html import escape
+from pathlib import Path
+from typing import Annotated, Literal
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from . import db, items
+from .auth import require_user
+from .passport import _ExportResponse, _finish_export, _reserve_export, safe_leaf
+
+router = APIRouter()
+LAYOUT = json.loads(Path(__file__).with_name("service_kit_layout.json").read_text("utf-8"))
+FIELDS = LAYOUT["fields"]
+ID = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
+PURPOSE = Literal["repair", "return", "exchange", "other"]
+_CHANGED = "档案或所选资料已更新，请重新核对后生成。"
+_MISSING = "所选凭证原件暂不可用，请检查后重试。"
+
+
+class Selection(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    purpose: PURPOSE
+    description: str = Field(max_length=2000)
+    request: str = Field(max_length=1000)
+    fields: list[str] = Field(max_length=len(FIELDS))
+    event_ids: list[ID] = Field(max_length=items.MAX_EVENTS)
+    attachment_ids: list[ID] = Field(max_length=items.MAX_DOCUMENTS)
+    expected_updated_at: str = Field(min_length=1, max_length=64)
+    tz_offset: int = Field(default=0, ge=-840, le=840)
+
+    @field_validator("description", "request")
+    @classmethod
+    def prose(cls, value):
+        value = unicodedata.normalize("NFC", value.replace("\r\n", "\n").replace("\r", "\n")).strip()
+        if re.search(r"[\x00-\x08\x0b-\x1f\x7f]", value):
+            raise ValueError("不支持的控制字符")
+        return value
+
+    @field_validator("fields", "event_ids", "attachment_ids")
+    @classmethod
+    def unique(cls, value, info):
+        if len(set(value)) != len(value) or (info.field_name == "fields" and any(k not in FIELDS for k in value)):
+            raise ValueError("所选资料无效")
+        return value
+
+
+def _rows(c, table, cols, selected, iid, uid):
+    if not selected:
+        return []
+    # Identifiers and projections are constants; user choices are bound values.
+    rows = c.execute(f"""SELECT {cols} FROM {table} WHERE item_id IN (
+        SELECT id FROM items WHERE id=? AND owner_id=?
+        ) AND id IN (SELECT value FROM json_each(?))""", (iid, uid, json.dumps(selected)))
+    found = {r["id"]: r for r in rows}
+    if len(found) != len(selected):
+        raise HTTPException(409, _CHANGED)
+    return [found[k] for k in selected]
+
+
+def _documents(name, selection, pairs, events, entries):
+    e = lambda value: escape(str(value), quote=True)
+    stamp = (datetime.now(timezone.utc) + timedelta(minutes=selection.tz_offset)).date().isoformat()
+    purpose = LAYOUT["purposes"][selection.purpose]
+    lines = ["售后资料单 · " + purpose, name, "整理日期：" + stamp]
+    sections = []
+    def section(title, body, text):
+        sections.append("<section><h2>" + e(title) + "</h2>" + body + "</section>")
+        lines.extend(["", title, *text])
+    for title, value in [("情况说明", selection.description), ("希望的处理方式", selection.request)]:
+        if value:
+            section(title, "<p>" + e(value) + "</p>", [value])
+    if pairs:
+        section("物品资料", "<dl>" + "".join("<div><dt>"+e(k)+"</dt><dd>"+e(v)+"</dd></div>" for k,v in pairs) + "</dl>",
+                [k+"："+v for k,v in pairs])
+    if events:
+        event_lines = [" · ".join([r["date"], r["kind"], r["title"]]) for r in events]
+        section("相关记录", "<ol>" + "".join("<li>"+e(s)+"</li>" for s in event_lines) + "</ol>", event_lines)
+    if entries:
+        section("随附原件", "<ul>" + "".join('<li><a href="'+e(quote(p,safe="/"))+'">'+e(n)+'</a></li>' for p,n in entries) + "</ul>",
+                [n for _,n in entries])
+    replacements={"date":e(stamp),"name":e(name),"purpose":e(purpose),"sections":"".join(sections)}
+    html = re.sub(r"\{\{(date|name|purpose|sections)\}\}", lambda m: replacements[m[1]], LAYOUT["html"])
+    return html, "\n".join(lines)+"\n"
+
+
+@router.post("/api/items/{item_id}/service-kit.zip")
+def service_kit(item_id: str, selection: Selection, user=Depends(require_user)):
+    uid = user["id"]
+    _reserve_export(uid)
+    handle = None
+    try:
+        with ExitStack() as opened:
+            with closing(db.connection()) as c, c:
+                c.execute("BEGIN")
+                cols = ["name","updated_at",*selection.fields]
+                if "price" in selection.fields:
+                    cols.append("currency")
+                row = c.execute(f"SELECT {','.join(cols)} FROM items WHERE id=? AND owner_id=?", (item_id,uid)).fetchone()
+                if row is None:
+                    raise HTTPException(404, "没有找到这件物品。")
+                if row["updated_at"] != selection.expected_updated_at:
+                    raise HTTPException(409, _CHANGED)
+                pairs = [(FIELDS[k], str(row[k]) + (" " + row["currency"] if k=="price" else "")) for k in selection.fields if row[k] not in ("", None)]
+                events = _rows(c,"item_events","id,date,kind,title",selection.event_ids,item_id,uid)
+                files = _rows(c,"item_attachments","id,name,size",selection.attachment_ids,item_id,uid)
+                root = items._storage_root(c)
+                # Pin immutable originals before producing the archive. A concurrent removal
+                # either fails the request here or leaves an already-opened file intact.
+                docs = []
+                for i, f in enumerate(files, 1):
+                    try:
+                        source = opened.enter_context((root/(f["id"]+".bin")).open("rb"))
+                    except FileNotFoundError:
+                        raise HTTPException(410,_MISSING) from None
+                    if os.fstat(source.fileno()).st_size != f["size"]:
+                        raise HTTPException(410,_MISSING)
+                    docs.append((f"files/{i:02d}-"+safe_leaf(f["name"]), f["name"], source))
+            html, plain = _documents(row["name"],selection,pairs,events,[(p,n) for p,n,_ in docs])
+            handle = tempfile.TemporaryFile(mode="w+b")
+            with zipfile.ZipFile(handle,"w",compression=zipfile.ZIP_STORED) as archive:
+                archive.writestr("index.html",html)
+                archive.writestr("request.txt",plain)
+                for path,_,source in docs:
+                    with archive.open(path,"w") as member:
+                        shutil.copyfileobj(source,member,256*1024)
+        return _ExportResponse(handle,uid,filename="Foliorill-service-kit.zip")
+    except BaseException:
+        _finish_export(uid,handle)
+        raise

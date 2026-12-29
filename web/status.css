@@ -1,0 +1,37 @@
+/* Empty and unavailable page */
+.status-page{--status-gutter:48px;min-height:100vh;min-height:100svh;display:grid;grid-template-rows:auto 1fr auto}
+.status-nav,.status-main,.status-footer{width:min(calc(100% - 2 * var(--status-gutter)),1352px);margin-inline:auto}
+.status-nav{min-height:72px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:var(--space-4)}
+.status-brand{display:flex;align-items:center;gap:var(--space-2);min-height:var(--target-compact);text-decoration:none;font-size:21px;color:var(--ink);min-width:0}
+.status-brand img{display:block;flex:none}.status-brand strong,.status-brand span{white-space:nowrap}.status-brand strong{font-size:21px;font-weight:750;letter-spacing:-.055em;line-height:1.2}
+.status-brand span{font-size:14px;letter-spacing:-.03em;font-weight:560;color:var(--muted)}
+.status-help,.status-sample{display:inline-flex;align-items:center;min-height:var(--target-compact);font-weight:650;text-decoration:none}
+.status-help span,.status-sample span{display:inline-block;margin-left:4px;transition:transform 220ms cubic-bezier(.2,.8,.2,1)}
+.status-help:hover span,.status-sample:hover span{transform:translate(3px,-2px)}
+.status-main{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,.88fr);gap:clamp(32px,6vw,96px);align-items:center;align-content:center;padding-block:clamp(48px,8vh,96px)}
+.status-art{min-width:0;position:relative;isolation:isolate;overflow:hidden;border-radius:20px;border:1px solid #214b3e;color:#e8edda;background:radial-gradient(ellipse at 73% 32%,#356450,#173c33 72%);box-shadow:0 34px 60px -35px #1a382a80}
+.status-art-head,.status-art-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 21px;font:600 11px/1.2 var(--font);letter-spacing:.12em;color:#d4e5c5}
+.status-art-head{border-bottom:1px solid #8ca6953b}
+.status-art-foot{border-top:1px solid #8ca6953b}
+.status-art-head i{display:inline-block;width:7px;height:7px;margin-right:7px;background:#d9ee92;transform:rotate(45deg)}
+.status-diagram{width:100%;height:auto;display:block}
+.status-slot{animation:status-slot 440ms 100ms cubic-bezier(.2,.8,.2,1) both}
+.status-file{animation:status-file 760ms 150ms cubic-bezier(.17,.79,.26,1) both;transform-origin:60% 49%}
+.status-copy{min-width:0;animation:status-copy 520ms 100ms cubic-bezier(.2,.8,.2,1) both}
+.status-rule{width:26px;height:2px;background:var(--brand);display:inline-block}
+.status-copy h1{font:700 clamp(2.3rem,5vw,4.5rem)/1.12 "Noto Serif CJK SC","Songti SC",STSong,SimSun,Georgia,serif;letter-spacing:-.06em;margin:var(--space-4) 0 var(--space-6)}
+.status-copy>.eyebrow{margin:0}.status-copy>p:not(.eyebrow){font-size:1.03rem;color:var(--muted);line-height:1.8;max-width:30em;margin:0}
+.status-actions{display:flex;flex-wrap:wrap;gap:var(--space-3);margin:var(--space-6) 0 var(--space-2)}
+.status-actions .btn{min-height:var(--target-action)}
+.status-actions .btn-primary span{margin-left:8px}
+
+.status-footer{display:flex;gap:var(--space-4);justify-content:space-between;color:var(--muted);padding-block:var(--space-5);border-top:1px solid var(--line);font-size:13px}
+@keyframes status-file{from{transform:translate(-60px,-12px) rotate(-12deg);opacity:.55}to{transform:none;opacity:1}}
+@keyframes status-slot{from{opacity:.15}to{opacity:1}}
+@keyframes status-copy{from{transform:translateY(14px);opacity:.55}to{transform:none;opacity:1}}
+@media(max-width:1199px){.status-page{--status-gutter:24px}}
+@media(max-width:959px){.status-main{grid-template-columns:minmax(0,576px);justify-content:center;gap:var(--space-8);padding-block:var(--space-8)}.status-copy{order:-1}.status-copy h1{letter-spacing:-.025em}.status-art{width:100%}}
+@media(max-width:599px){.status-page{--status-gutter:16px}.status-nav{min-height:64px}.status-brand{font-size:18px;gap:7px}.status-brand strong{font-size:18px}.status-brand img{width:30px;height:30px}.status-brand span{display:none}.status-main{gap:var(--space-6);padding-block:var(--space-6)}.status-art-head,.status-art-foot{font-size:10px;padding:var(--space-3)}.status-copy h1{font-size:2.3rem;margin:var(--space-4) 0}.status-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}.status-actions .btn{padding-inline:var(--space-2)}.status-art{border-radius:var(--radius)}.status-footer{font-size:12px;gap:var(--space-3);padding-block:var(--space-4)}}
+@media(max-width:359px){.status-page{--status-gutter:12px}.status-brand{gap:4px}.status-brand img{width:28px;height:28px}.status-actions .btn-primary span{margin-left:0}}
+@media(max-height:540px){.status-nav{min-height:64px}}
+@media(prefers-reduced-motion:reduce){.status-slot,.status-file,.status-copy{animation:none}.status-help span,.status-sample span{transition:none}}

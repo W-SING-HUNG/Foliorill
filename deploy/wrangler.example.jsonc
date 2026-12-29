@@ -1,0 +1,12 @@
+{
+  "name": "foliorill",
+  "main": "dist/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "triggers": {"crons":["15 * * * *"]},
+  "d1_databases": [
+    { "binding": "DB", "database_name": "foliorill", "database_id": "replace-with-your-database-id", "migrations_dir": "edge/migrations" }
+  ],
+  "r2_buckets": [
+    { "binding": "BUCKET", "bucket_name": "foliorill-documents" }
+  ]
+}

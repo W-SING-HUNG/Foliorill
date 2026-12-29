@@ -1,0 +1,177 @@
+# 部署与数据管理
+
+| 使用方式 | 推荐入口 |
+| --- | --- |
+| 自己体验或使用 | [本机启动](../README.md#本机运行)，一条命令启动私人档案。 |
+| 单机长期部署 | Docker Compose 或 Python 服务，持久数据目录、HTTPS 与恢复演练。 |
+| 边缘运行 | [Worker、D1 和 R2](#边缘运行)，使用自有资源。 |
+
+## 配置自检
+
+使用 Python 3.12 在源码目录执行。检查器只核对设置格式、相互依赖关系及当前进程的数据目录访问权限，不创建目录、不启动服务器、不连接 SMTP 或其他网络服务，也不输出邮箱凭据。
+
+```bash
+# 本机默认配置
+python scripts/doctor.py
+# Compose：示例本机配置
+python scripts/doctor.py --compose --env-file .env.example
+# 配置好生产 .env 后
+python scripts/doctor.py --compose --production --env-file .env
+docker compose --env-file .env config --quiet
+```
+
+输出 `PASS` 为该项格式检查通过，`WARNING` 提示进一步核对，`ERROR` 为需要修正的配置，`INFO` 为说明。命令有错误时返回非零状态，可添加 `--json` 供运维工具读取。普通 `.env` 设置直接读取，复杂变量展开或多行值请由 Compose 自身核验；当前进程环境优先。格式通过不意味着域名、TLS、邮件投递、真实磁盘读写或部署后的运行状态已验证，下面的上线检查仍需实际执行。
+
+## 单机部署
+
+推荐一台带持久磁盘的 Linux 服务器；先用 Python 3.12 跑通，再接入 HTTPS 域名。SQLite 库与原始凭证必须一起持久保存。不要把同一个库挂到多个互不协调的服务器上。需要多人高并发时，先在预期机器上验证吞吐和恢复能力。
+
+若已安装 Docker Engine 与 Compose：
+
+```bash
+cp .env.example .env
+docker compose up --build --detach --wait --wait-timeout 180
+docker compose ps
+curl -fsS http://127.0.0.1:8000/api/health
+```
+
+健康接口核对必需的数据表与文件存储配置，正常时返回 `{"status":"ok"}`。Compose 仅绑定本机端口，应用以普通用户运行，应用文件系统只读。服务数据保存在 `foliorill-data` 挂载卷，临时导出使用另一个磁盘卷 `foliorill-spool`。本机使用可运行 [启动脚本](../README.md#本机运行)；需要长期对外提供服务时，按照部署配置手动管理 Python 服务或使用 Compose。
+
+### 接入外部访问
+
+1. 在反向代理上终止 TLS，将请求转发至本机的 8000 端口；代理应覆盖来自客户端的转发标头，将 `FOLIORILL_TRUSTED_PROXY_IPS` 设为应用实际看到的反代地址（容器桥接时通常不是回环地址）。不要填 `*`。直接运行 Uvicorn 时对应选项为 `--forwarded-allow-ips`。如未设对，来源限速可能把多个用户当成同一人。
+2. 将 `FOLIORILL_PUBLIC_ORIGIN` 设为完整且准确的外部源（如 `https://items.example.com`），设置 `FOLIORILL_SECURE_COOKIES=1`。运行 `docker compose up -d` 使配置生效。修改 DNS 或证书前先验证新域名。
+3. 在代理放行单次 13 MiB 上传请求，设置合理的连接速率、超时和并发限制。发布后检查登录、上传、下载及活动分享卡。
+4. 默认关闭应用访问日志。反向代理及 CDN 的访问日志、追踪和错误上报也应对交接卡和日历订阅地址隐藏令牌；不要记录原始的 `/p/`、`/api/public/` 和 `/calendar/` 地址、Cookie 或表单正文。
+5. 面向公众提供注册时，把运营主体、用户支持联系方式、数据删除方式和备份保留期填到自己的服务说明；先验证邮件投递与恢复演练，再开放访问。
+
+### 主机反向代理示例：Caddy
+
+如果 Caddy 直接接收用户的 HTTPS 请求（不经过其他代理），可使用随附的 [Caddy 配置示例](../deploy/Caddyfile.example)。它将应用放在回环端口之后，使用 Caddy 的默认可信转发头规则，并对运行时日志过滤请求对象；应用继续执行单次上传大小限制。示例不启用访问日志，也不分发 Caddy 二进制。
+
+先按 [Caddy 官方安装文档](https://caddyserver.com/docs/install) 在主机安装 Caddy，然后核对域名 DNS、TLS 所需端口以及后台服务。将 `FOLIORILL_DOMAIN` 设为自有真实域名，并使代理与应用使用同一 `FOLIORILL_PORT`。样例 `Caddyfile` 为独立完整配置；现有 Caddy 配置请合并站点块及全局日志设置，避免重复配置全局部分。
+
+```bash
+FOLIORILL_DOMAIN=items.example.com FOLIORILL_PORT=8000 \
+  caddy validate --config deploy/Caddyfile.example --adapter caddyfile
+```
+
+替换示例域名后，将两项环境变量和验证后的配置交给自己的 Caddy 服务管理方式。后台应用同时设置 `FOLIORILL_PUBLIC_ORIGIN=https://items.example.com`、`FOLIORILL_SECURE_COOKIES=1`。原生主机应用设置 `FORWARDED_ALLOW_IPS=127.0.0.1`；Compose 中先核对应用看到的实际代理地址，常见桥接网关可通过 `docker inspect` 查看，再设置 `FOLIORILL_TRUSTED_PROXY_IPS`。
+
+```bash
+docker inspect "$(docker compose ps -q web)" --format '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}'
+```
+
+如果前面还有 CDN 或其他反代，请依据 [Caddy 反向代理文档](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy) 配置实际可信的上一跳，并核对来源限速与 TLS。避免在其他日志收集器恢复完整请求路径和请求头。上线前从真实 HTTPS 域名测试创建账户、凭证上传下载及交接。开发者可使用 `CADDY_EXECUTABLE=/path/to/caddy python tests/https_proxy_smoke.py` 运行独立回环 TLS 验收，测试不会修改系统证书或对外开放服务。
+
+### 账户与日历
+
+`FOLIORILL_VERIFY_EMAIL=1` 启用注册邮箱验证，并为已验证邮箱启用密码找回；邮件服务参数与测试见[账户说明](accounts.md)。不开启时邮箱是登录名，凭一次性恢复密钥找回。日历快照可直接下载；自托管若还需动态订阅，将 `FOLIORILL_CALENDAR_SUBSCRIPTIONS=1` 与有效的 HTTPS `FOLIORILL_PUBLIC_ORIGIN` 一起配置。外部日历服务需能访问该部署；私有门禁下宜使用下载。刷新频率由订阅方决定。订阅地址等同读取期限的凭证，可以主动轮换或撤销；本地既有快照不会随撤销删除。
+
+### 容量
+
+每个账户最多 1,000 件物品，凭证原件最多共 128 MiB；每件最多 12 份文件，单份最多 12 MiB。可上传 PDF、PNG、JPEG、WebP。每件物品最多 500 条售后记录，账户内总计最多 5,000 条。已归档物品及其中的凭证、记录仍占用这些配额。导入批次回执会随账户保存，以便网络中断后重复请求不会新增相同物品；在数据库的容量规划中计入回执，不单独删除其内容。单件 ZIP 含附件原件，服务器应按同时进行的导出数为临时磁盘预留空间，另计数据库、归档和备份空间。示例：如需同时做 4 份接近上限的导出，至少为临时磁盘留 1 GiB 余量。用完即清的专用临时卷不要与备份目录混放；服务中断后，检查临时卷用量，确认空间随下载进程退出而释放。对磁盘余量、响应错误、延迟和备份失败设置告警。
+
+## 在两个部署间迁移自己的完整资料
+
+**浏览器方式。** 登录源账户，在「备份与迁移」页面选择整理完整备份并下载 ZIP。保存好该文件，在目标部署创建空账户，进入同一页面选择 ZIP，核对资料数量和目标账户后恢复。若中途暂停或网络中断，保留原 ZIP，并在同一浏览器、同一站点及账户重新选择源文件。首次恢复提交会同时核对目标账户为空；恢复期间请暂停该账户的其他编辑。若恢复尚未写入任何物品，可在空账户中放弃本机尚未开始的恢复进度。浏览器需具备安全上下文的文件校验和 Web Locks 功能，远程请使用 HTTPS，本机可使用回环 HTTP。若浏览器不支持所需能力，使用下面的命令行方式。个人备份保留在用及已归档物品、售后记录与原件；不会转移密码、设备、恢复密钥、旧交接链接或日历订阅。
+
+**命令行方式。** 对于需要在桌面运行或浏览器文件能力不足的用户，可使用 `scripts/personal_archive.py`，不需要服务器磁盘或管理员权限。完整归档包含本账户全部物品（含已归档的物品）、维修记录、凭证原件和文件索引，需私密存储。它不迁移登录密码、恢复密钥、设备会话、日历订阅或已有交接链接。
+
+```bash
+python scripts/personal_archive.py export https://old.example.com ../my-items.zip
+python scripts/personal_archive.py inspect ../my-items.zip
+python scripts/personal_archive.py restore https://new.example.com ../my-items.zip
+```
+
+归档放在源码仓库以外的私人目录。把两个示例地址替换为自己可登录的站点源，按终端提示输入对应账户；密码输入不回显。源账户不会被修改。目标应为新建且为空的账户；工具先验证归档并给出预览，只有输入 `RESTORE` 后才开始写入。中断时保留归档旁的 `my-items.zip.restore.json`，用相同目标与归档再运行；也可通过 `--state` 指定进度文件的位置。工具会接着恢复，不会回滚或删除已写入的资料。归档和进度文件均含私人资料，请保密。恢复后物品获得新的编号。新版个人归档格式为 `foliorill.personal/2`，保留归档状态；旧 `foliorill.personal/1` 中的物品按活跃物品恢复。若归档内含已归档物品，目标服务先升级至 1.3.0；旧工具不会读取新版归档。新版工具可向兼容旧服务恢复全部处于活跃状态的资料。账户密码、会话、交接卡链接及日历订阅地址不会迁移。读写期间暂不编辑两端资料，完成后逐项核对。1.4.0 及之后的目标服务在首次恢复批次提交时同时核对目标账户是否为空，避免其他设备同时写入后混入恢复资料。较早的兼容服务使用恢复前的账户检查，没有这项跨设备原子保护；请在恢复期间暂停其他导入和编辑。远程部署使用 HTTPS，本机开发可用回环 HTTP。需先通过平台外层身份认证的站点，终端不一定能直达产品 API；此工具用于能访问产品 API 的自有部署。
+
+## 自托管整站备份和恢复
+
+配置 `FOLIORILL_DATA` 可更改数据目录；默认是项目内的 `data/`，含 `foliorill.sqlite3` 和 `item-files/`。已有目录先核验系统访问权限，数据目录可设为 0700，运行进程采用 umask 077；备份仅允许维护者读取。备份包包含全部账户和凭证原件，必须私密保存、加密备份介质，且只在可信设备恢复。它与用户可下载的单件物品 ZIP 是两种格式。
+
+1. 停止所有写入这份数据的服务。容器部署可先 `docker compose stop web`，在仓库外新建空目录（例如 `mkdir ../instance-copy`），再用 `docker compose cp web:/data/. ../instance-copy/` 从已停止的容器复制一致的数据目录；复制完整后即可重启服务。已有目录请另选新名称，避免混合不同备份。源代码部署直接使用停服后的实际数据路径。
+2. 在项目目录运行（将 `../instance-copy` 改成仓库之外的实际路径，文件名每次取新值）：
+
+   ```bash
+   python scripts/backup.py create ../instance-copy ../backups/foliorill-2026-12-28.zip --service-stopped
+   python scripts/backup.py verify ../backups/foliorill-2026-12-28.zip
+   python scripts/backup.py restore ../backups/foliorill-2026-12-28.zip ../restored-data
+   ```
+
+3. 备份创建时对数据库做完整性、数据引用及每份在册原件的长度检查，缺失原件时退出并保留现有资料。`verify` 在私有临时目录演练相同的恢复检查，校验 ZIP 内所有文件的长度和 SHA-256，结束时自动清理临时副本；空间不足时用 `--scratch-dir` 指定已存在且可写的私人目录。备份不收录未提交上传或已失效的孤立原件；早期整站备份内的这些额外文件会校验但不会在恢复时重新落盘。备份记录的是归档时存在的字节，若原件此前已损坏且长度未变，仍需对照原始凭证核验。
+4. 恢复命令只接受尚不存在的目标目录，使用同样的完整性与文件核对。用新目录启动一个独立本机实例，登录测试账户，逐个检查物品、原件和导出；验证后再切换服务数据路径。容器还需确认卷内目录仅允许 UID 10001 等实际运行身份读写。备份所在文件系统需要支持硬链接（如常见 Linux 文件系统或 NTFS），以便完整归档完成后原子保存且不覆盖旧包。
+5. 每次大版本升级前保留可恢复的成套备份，记录恢复用时。不要对使用中的服务执行 `docker compose down -v`，它会删除 Compose 管理的数据卷。
+
+### 用 Compose 验证恢复副本
+
+下列命令以 Linux 为例。先按上一节恢复到一个新的真实目录。在这份恢复副本上检查运行权限，确保容器用户 UID/GID 10001 对其可读写，其他用户无访问权限；不要更改原始数据卷。将 `FOLIORILL_RESTORED_DATA` 设置为该目录的绝对路径。示例保留原服务的数据卷，并以独立项目和端口运行恢复副本。
+
+```bash
+FOLIORILL_RESTORED_DATA=/srv/foliorill/restored-data \
+FOLIORILL_PORT=18000 FOLIORILL_PUBLIC_ORIGIN= FOLIORILL_SECURE_COOKIES=0 \
+FOLIORILL_VERIFY_EMAIL=0 FOLIORILL_CALENDAR_SUBSCRIPTIONS=0 \
+docker compose -p foliorill-restore -f compose.yaml -f deploy/compose.restore.example.yaml up --build -d --wait
+curl -fsS http://127.0.0.1:18000/api/health
+```
+
+仅在本机回环地址打开 18000 端口，使用授权账户验证恢复结果：原物品、维修记录、原件下载字节、旧交接链接和账户恢复方式。这里临时关闭外部邮件与日历订阅，不向真实服务发信或暴露链接。检查完后停止该独立项目：
+
+```bash
+FOLIORILL_RESTORED_DATA=/srv/foliorill/restored-data \
+docker compose -p foliorill-restore -f compose.yaml -f deploy/compose.restore.example.yaml down
+```
+
+正式切换前保留原数据卷。停稳原服务后，采用同样的绑定目录覆盖文件和原 HTTPS 配置启动恢复结果；保留原项目名称、端口与反向代理配置。绑定目录参数不存在时，示例拒绝自动创建空目录。
+
+## 从旧版本升级
+
+### 自托管 1.x → 1.6.0
+
+1. 保留旧版源码、运行配置及数据位置。安排短暂维护窗口，停止写入；依照整站备份章节制作一份带时间戳的完整备份，不把备份或 `.env` 放入源码仓库。
+2. 将 1.6.0 源码解压到新的目录，勿覆盖旧目录与 `data/`。使用新的 Python 3.12 虚拟环境执行 `python -m pip install -r requirements.txt`，先在新恢复目录上试运行：
+
+   ```bash
+   FOLIORILL_DATA=/srv/foliorill/restored-data \
+   FOLIORILL_PUBLIC_ORIGIN= FOLIORILL_SECURE_COOKIES=0 \
+   FOLIORILL_VERIFY_EMAIL=0 FOLIORILL_CALENDAR_SUBSCRIPTIONS=0 \
+   python -m uvicorn app.main:app --host 127.0.0.1 --port 18000 --no-access-log
+   ```
+
+   Docker 部署可改用上一节的独立 Compose 恢复副本。使用已有账户在恢复副本上登录，资料单可从原有档案直接制作。首次启动会自动补齐数据库结构。1.6.0 新建与原始附件分开的上传标记表，让同一次上传可安全重试；不改写旧版附件或原件。早期版本还会补齐归档状态与邮箱找回记录；无需重新建立账户或上传原件。1.3.0 已有的归档状态保持不变；更早版物品默认为活跃。验证真实的旧账号登录、物品和凭证，以及曾创建的交接链接。测试动作为授权的维护演练，不对正式账号新增或删除记录。
+3. 核对通过后执行正式切换。原服务若曾恢复写入，应再次停稳并制作最终备份。让新应用指向原来的持久目录；Compose 使用原项目名称及卷名、原 HTTPS/代理配置和端口，再执行 `docker compose up -d --build --wait`。检查健康接口、原件下载和关键用户路径，确认后恢复访问。
+4. 若未开放新写入，回退时停止新版、以旧版本搭配升级前的验证备份恢复。若升级后已有新增或修改资料，先备份当前状态并制定迁移方案；直接回到旧备份会丢失这部分更改。不要把旧数据文件覆盖最新副本。旧应用仍可读取新增列之后的数据库；回退至 1.2.0 或更早版本时，旧应用不会区分归档状态，可能把已归档物品重新显示到期限清单；恢复旧服务后应重新核对提醒。回退至 1.3.0 时不能使用 1.4.0 邮箱找回入口，但离线恢复密钥仍可继续使用。
+
+
+## 边缘运行
+
+同一份网页也可部署到 Cloudflare Workers：D1 绑定名为 `DB`，私有 R2 桶绑定名为 `BUCKET`。先创建独立的空库和非公开桶，备份旧资源，使用自己的账号和额度。源码不包含任何资源 ID 或部署令牌。
+
+1. 安装 Node.js 24 和本项目开发依赖：`npm ci`。复制 `deploy/wrangler.example.jsonc` 到项目根目录，命名为 `wrangler.jsonc`，替换库名、实际数据库 ID、桶名和 Worker 名。
+2. 执行 `npm run check:motion`、`npm run build:worker` 和 `npm run test:runtime`。依次核对随项目分发的本地浏览器动效模块、将同一套网页资源编入 Worker、在本机临时的原生 Workers 运行时中创建独立的 D1/R2 并走完整业务流程。
+3. Wrangler 是单独的可选部署工具。以下命令固定使用官方 [4.176.1](https://github.com/cloudflare/workers-sdk/releases/tag/wrangler@4.176.1)，从 npm 官方软件包取得，不修改本站依赖锁文件：
+
+   ```bash
+   npm exec --yes --package=wrangler@4.176.1 -- wrangler --version
+   npm exec --yes --package=wrangler@4.176.1 -- wrangler d1 migrations apply DB --local
+   npm exec --yes --package=wrangler@4.176.1 -- wrangler dev
+   ```
+
+   检查注册、资料上传、交接与撤回后，核对 Cloudflare 账号、Worker 名称、D1 数据库 ID 和私有 R2 桶名称。准备正式部署时，在自己的账号中完成 Wrangler 认证，然后对**确认的目标库**执行下列命令；它们会改变远端服务：
+
+   ```bash
+   npm exec --yes --package=wrangler@4.176.1 -- wrangler d1 migrations apply DB --remote
+   npm exec --yes --package=wrangler@4.176.1 -- wrangler deploy
+   ```
+
+   按文件名依次应用 `edge/migrations/`，不要改写已经执行的迁移。
+4. 生产 D1 和 R2 使用同一套绑定；备份和恢复要保留两者的对应关系。D1 的历史恢复不会一并恢复 R2 原件。配置示例已包含每小时一次的计划任务：它会重试失败的对象删除或回收中断上传；访问权限和有效下载地址先撤销，物理对象可能稍后被清理。管理员可用 `SELECT count(*) FROM item_discard_queue` 检查积压。若宿主不运行定时任务，请安排人工维护与告警。定期测试对象存储清理、备份副本和配额。Workers 和自托管采用不同数据布局，不能直接互换数据库文件；物品元数据可通过产品 CSV 转移。
+5. 不给 R2 开公共 URL。边缘版本提供站点自有账户及离线恢复，但不发送验证邮件。实时日历需要宿主明确配置并允许匿名访问订阅地址，否则使用一次性日历文件。执行付费或扩容前在所选平台核对费用与配额。
+
+### 边缘部署升级
+
+1. 记录原 Worker 版本、数据绑定和迁移状态，安排维护窗口暂停写入。使用 [D1 的时间旅行及导出机制](https://developers.cloudflare.com/d1/reference/time-travel/) 保留一致的数据库恢复点，并以私有方式保存相应 R2 对象副本。数据库恢复点不会同步恢复 R2；只有两边对应时才能恢复凭证。
+2. 先在独立的测试 D1/R2 上跑通 1.6.0，按编号应用所有尚未执行的迁移。1.5.1 升级时新增 [`0008_receipt_uploads.sql`](../edge/migrations/0008_receipt_uploads.sql)，用于同一次凭证上传的重试。更早的版本还需依次完成先前的迁移。正式部署时先迁移 D1，再切换 Worker；保留既有 D1 和私有 R2 绑定，原件无需重新上传。
+3. 正式更新前再次核对备份、目标账号和绑定，部署新 Worker 后核验原账户登录、原件下载、已有交接卡/订阅以及新页面。升级失败时先保留当前数据，再考虑旧 Worker 版本回退；不要直接还原生产 D1 的历史状态或覆盖 R2 对象，也不要在接受新写入后用旧备份覆盖新资料。回退 Worker 不会还原数据库新增列；1.2.0 或更早版本可读取既有资料，但不会理解归档状态，活跃清单及日历可能重新包含这些物品。重新部署支持归档的版本后会继续识别保留的归档状态。
+
+官方参考：[Worker 配置](https://developers.cloudflare.com/workers/wrangler/configuration/) · [D1 迁移](https://developers.cloudflare.com/d1/reference/migrations/) · [R2 绑定](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)

@@ -1,0 +1,158 @@
+/* Task-led public sample. Preview shortcut keeps the exported result within reach on small screens. */
+.demo-body .photo-plate img{position:absolute;inset:0;margin:auto;max-inline-size:100%;max-block-size:100%;object-fit:contain}
+.demo-body .photo-plate>span{z-index:1}
+.demo-body .demo-heading>div{min-inline-size:0;flex:1 1 auto;overflow-wrap:anywhere}
+.demo-body .demo-heading #reset{flex:0 0 auto;min-inline-size:max-content}
+.demo-body .demo-heading h1{font-family:var(--font);font-weight:760;font-size:clamp(27px,3.2vw,44px);letter-spacing:-.045em;color:#1b4236}
+.demo-body .workspace-panel>h2{font-family:var(--font);font-weight:720;letter-spacing:-.035em;font-size:clamp(23px,2.35vw,35px)}
+.demo-body .full-export{background:#ecefe3;color:#305840;box-shadow:none;border:1px solid #cbd6c5}
+.demo-body .full-export:hover{background:#dae7cf;color:#204631}
+.sample-preview-jump{display:none}
+#sample-sheet-preview{scroll-margin-block-start:12px}
+#sample-sheet-preview:focus{outline:2px solid #507c62;outline-offset:4px}
+@media(max-width:760px){
+ .sample-preview-jump{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 13px;padding:7px 9px;border:1px solid #c9d8c2;border-radius:5px;background:#eef3e5;color:#3d6249;font-size:12px}
+ .sample-preview-jump>span{display:flex;align-items:center;gap:5px}
+ .sample-preview-jump i{width:6px;height:6px;display:inline-block;border-radius:50%;background:#6c9561}
+ .sample-preview-jump button{padding:5px 7px;color:#365b43;background:#fffef7;border:1px solid #c4d1bc;border-radius:4px;font-size:12px;font-weight:640}
+}
+@media(max-width:620px){
+ .demo-body .demo-heading{margin:10px 0 12px}
+ .demo-body .demo-heading h1{font-size:clamp(26px,7vw,32px)}
+ .demo-body .demo-heading .kicker{margin-bottom:5px}
+ .demo-body .demo-heading p:not(.kicker){line-height:1.6;font-size:13px;margin:6px 0 0}
+ .demo-body .demo-item{grid-template-columns:72px minmax(0,1fr);gap:10px;padding:8px}
+ .demo-body .photo-plate{inline-size:100%;min-inline-size:0;block-size:auto;aspect-ratio:1;border-radius:5px}
+ .demo-body .photo-plate img{inline-size:100%;max-inline-size:100%;block-size:100%;object-fit:contain}
+ .demo-body .aside-content{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 5px;align-items:center;min-width:0}
+ .demo-body .aside-content .item-chip{grid-column:1/-1;margin:0}
+ .demo-body .aside-content h2{grid-column:1/-1;font-size:15px;margin:0}
+ .demo-body .aside-content .model{font-size:11px;grid-column:1;margin:0}
+ .demo-body .full-export{grid-column:2;margin:0;padding:4px 5px;font-size:10px;min-height:28px;gap:4px;white-space:normal;text-align:left}
+ .demo-body .workspace-tabs button{font-size:12px}
+ .demo-body .workspace-panel>h2{font-size:23px}
+}
+@media(max-width:350px){.demo-body .aside-content h2{font-size:14px}.demo-body .full-export{font-size:10px;padding:4px}}
+@media print{.demo-body .sample-preview-jump{display:none!important}#sample-sheet-preview:focus{outline:0!important}}
+
+/* Keep the entire visible row/label operable with a finger, not merely its icon. */
+@media screen and (any-pointer:coarse){
+ .demo-body :is(.nav-inner .nav-cta,.nav-inner .login-link,.quiet-btn,.small-solid,.workspace-tabs button,.full-export,.receipt-button,.text-btn,.next-view,.sample-preview-jump button,.demo-end .primary-link,.sample-kit-actions button){min-height:44px;min-width:44px;touch-action:manipulation}
+ .demo-body .nav-inner .login-link{display:inline-flex;align-items:center;justify-content:center}
+ .demo-body :is(.quiet-btn,.small-solid,.text-btn,.full-export,.sample-preview-jump button){align-content:center}
+ .demo-body :is(.pass-builder .field-choice label,#sample-kit-form label:not(.kit-label)){min-height:44px;display:flex;align-items:center;padding-block:7px}
+ .demo-body #sample-kit-form input[type=checkbox]{align-self:center;margin-top:0;width:18px;height:18px}
+ .demo-body .pass-builder .field-choice input[type=checkbox]{width:18px;height:18px}
+ .demo-body :is(.event-form input:not([type=checkbox]),.event-form select,#sample-kit-form textarea){font-size:16px;min-height:44px}
+}
+@media screen and (any-pointer:coarse) and (max-width:620px){
+ .demo-body .aside-content{grid-template-columns:minmax(0,1fr) auto}
+ .demo-body .full-export{min-height:44px;padding:5px 7px;font-size:11px}
+}
+
+/* Tablet is neither scaled desktop nor a large phone. A compact object
+   context gives the editing and document-preview panes the whole width. */
+@media screen and (any-pointer:coarse) and (min-width:621px) and (max-width:1100px){
+ .demo-body .demo-grid{grid-template-columns:minmax(0,1fr);gap:16px}
+ .demo-body .demo-item{display:grid;grid-template-columns:102px minmax(0,1fr);align-items:center;gap:16px;padding:12px}
+ .demo-body .photo-plate{inline-size:100%;min-inline-size:0;block-size:auto;aspect-ratio:102/92;border-radius:8px}
+ .demo-body .photo-plate img{inline-size:100%;max-inline-size:100%;block-size:100%;object-fit:contain}
+ .demo-body .aside-content{padding:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(125px,.44fr);gap:3px 12px;align-items:center}
+ .demo-body .aside-content .item-chip{grid-column:1;margin:0}
+ .demo-body .aside-content h2{grid-column:1;margin:0;font-size:21px}
+ .demo-body .aside-content .model{grid-column:1;margin:0}
+ .demo-body .sidebar-facts,.demo-body .file-hint{display:none}
+ .demo-body .full-export{grid-column:2;grid-row:1/span 3;width:auto;justify-content:space-between;font-size:12px}
+ .demo-body .sample-kit-grid{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:19px}
+ .demo-body .sample-preview-jump{display:none}
+ .demo-body .workspace-tabs button{min-height:49px}
+}
+
+/* Text metadata is still information; form edges must identify input regions. */
+.demo-body .aside-content :is(h2,.model){min-inline-size:0;overflow-wrap:anywhere}
+.demo-body .aside-content .model,.demo-body .receipt-button small,.demo-body .demo-end .mini-label,
+.demo-body .timeline .kind,.demo-body .ticket-foot span{color:#4b6856}
+.demo-body .event-form :is(input,textarea,select),.demo-body #sample-kit-note,.demo-body #sample-copy-text{border-color:var(--control-line,#768778)}
+.demo-body :is(input,textarea)::placeholder{color:#52685b;opacity:1}
+
+/* A non-interactive confirmation must not intercept the next touch action. */
+.demo-body .demo-toast{pointer-events:none}
+
+/* Selected materials travel through the real empty column gutter, never over text. */
+.demo-body .sample-kit-grid{position:relative}
+.demo-body .material-transfer{display:block;position:absolute;pointer-events:none;z-index:1;overflow:hidden}
+.demo-body .material-route{position:absolute;inset:0;display:block;stroke:#6e9e6d;pointer-events:none}
+.demo-body .material-token{display:block;position:absolute;width:11px;height:11px;border-radius:3px;background:#53865b;border:1px solid #376047;box-shadow:0 0 0 2px #a6c39842;pointer-events:none;transform-origin:center;z-index:1}
+.demo-body .material-token:after{content:"";position:absolute;inset:2px 3px;border-block:1px solid #f7f9ec}
+.demo-body #sample-kit-content [data-material-row]{border-radius:2px}
+.demo-body #sample-kit-count{display:inline-block;transform-origin:right center}
+.demo-body #sample-kit-form label:not(.kit-label){border-radius:3px}
+.demo-body #sample-preview-summary{display:inline-block;overflow-wrap:anywhere}
+@media(max-width:760px){
+ .demo-body .sample-preview-jump{position:sticky;top:8px;z-index:2}
+ .demo-body .sample-preview-jump>span{min-width:0}
+ .demo-body .sample-preview-jump>span>i{flex:none}
+ .demo-body .sample-preview-jump button{flex:none}
+ .demo-body #sample-kit-form :is(input,textarea){scroll-margin-block-start:84px}
+ .demo-body #sample-sheet-preview{scroll-margin-block-start:82px}
+}
+@media print{.demo-body .material-transfer{display:none!important}}
+.demo-body #selected-count,.demo-body .timeline>li time,.demo-body .handoff-preview dd{display:inline-block;transform-origin:left center}
+@supports(overflow:clip){
+ /* Clip the outer card without creating a hidden scroll container, so the
+    preview control tracks the actual page scroll instead of disappearing. */
+ @media(max-width:760px){.demo-body .workspace:has(#panel-service-kit:not([hidden])){overflow:clip}}
+}
+
+/* A segmented work surface uses the entire rail, not a partial row of tabs. */
+@media screen {
+  .demo-body .workspace-tabs{
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding-inline:0;
+  }
+  .demo-body .workspace-tabs button{
+    min-width:0;min-height:var(--target-action,48px);padding-inline:6px;
+    display:flex;align-items:center;justify-content:center;gap:6px;
+  }
+  .demo-body .workspace-tabs button span{margin-right:0}
+  @media(max-width:1199px){
+    .demo-body .demo-wrap{width:calc(100% - 48px)}
+  }
+  @media(max-width:620px){
+    .demo-body .demo-item{
+      grid-template-columns:76px minmax(0,1fr);
+      align-items:start;padding:12px;gap:12px;
+    }
+    .demo-body .photo-plate{align-self:start}
+    .demo-body .aside-content{
+      min-width:0;grid-template-columns:minmax(0,1fr);align-content:start;gap:4px;
+    }
+    .demo-body .aside-content :is(.item-chip,h2,.model,.full-export){grid-column:1}
+    .demo-body .aside-content h2{font-size:16px;line-height:1.35}
+    .demo-body .aside-content .model{font-size:12px}
+    .demo-body .full-export{
+      width:100%;justify-content:space-between;padding:8px 12px;min-height:44px;
+      margin-top:4px;font-size:12px;
+    }
+  }
+  @media(max-width:599px){
+    .demo-body .demo-wrap{width:calc(100% - 32px)}
+    .demo-body .demo-heading{align-items:flex-start;gap:8px;margin:12px 0 16px}
+    .demo-body .demo-heading h1{font-size:clamp(24px,6.4vw,32px);text-wrap:pretty}
+    .demo-body .workspace-tabs button{font-size:12px;gap:0;padding-inline:3px}
+  }
+  @media(max-width:359px){
+    .demo-body .demo-wrap{width:calc(100% - 24px)}
+    .demo-body .demo-item{grid-template-columns:64px minmax(0,1fr);padding:8px;gap:8px}
+    .demo-body .full-export{padding-inline:8px;font-size:11px}
+  }
+}
+
+/* At narrow widths the reset action shares the title row; explanatory text owns the full measure. */
+@media screen and (max-width:599px) {
+  .demo-body .demo-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px}
+  .demo-body .demo-heading>div{display:contents}
+  .demo-body .demo-heading .kicker{grid-column:1/-1;grid-row:1;margin:0}
+  .demo-body .demo-heading h1{grid-column:1;grid-row:2}
+  .demo-body .demo-heading #reset{grid-column:2;grid-row:2}
+  .demo-body .demo-heading p:not(.kicker){grid-column:1/-1;grid-row:3;margin:4px 0 0}
+}

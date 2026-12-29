@@ -1,0 +1,32 @@
+name: foliorill
+services:
+  web:
+    build: .
+    init: true
+    restart: unless-stopped
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    environment:
+      FOLIORILL_DATA: /data
+      FORWARDED_ALLOW_IPS: "${FOLIORILL_TRUSTED_PROXY_IPS:-127.0.0.1}"
+      FOLIORILL_SECURE_COOKIES: "${FOLIORILL_SECURE_COOKIES:-0}"
+      FOLIORILL_PUBLIC_ORIGIN: "${FOLIORILL_PUBLIC_ORIGIN:-}"
+      FOLIORILL_CALENDAR_SUBSCRIPTIONS: "${FOLIORILL_CALENDAR_SUBSCRIPTIONS:-0}"
+      FOLIORILL_VERIFY_EMAIL: "${FOLIORILL_VERIFY_EMAIL:-0}"
+      FOLIORILL_SMTP_HOST: "${FOLIORILL_SMTP_HOST:-}"
+      FOLIORILL_SMTP_PORT: "${FOLIORILL_SMTP_PORT:-}"
+      FOLIORILL_SMTP_MODE: "${FOLIORILL_SMTP_MODE:-starttls}"
+      FOLIORILL_SMTP_FROM: "${FOLIORILL_SMTP_FROM:-}"
+      FOLIORILL_SMTP_USER: "${FOLIORILL_SMTP_USER:-}"
+      FOLIORILL_SMTP_PASSWORD: "${FOLIORILL_SMTP_PASSWORD:-}"
+    ports:
+      - "127.0.0.1:${FOLIORILL_PORT:-8000}:8000"
+    volumes:
+      - foliorill-data:/data
+      - foliorill-spool:/spool
+volumes:
+  foliorill-data:
+  foliorill-spool:

@@ -1,0 +1,120 @@
+import {itemDetail,getAttachment} from "./items.mjs";
+import {zipStream} from "./archive.mjs";
+import {serviceKit} from "./service-kit.mjs";
+const fieldLabels={category:"类别",brand:"品牌",model:"型号",purchased_on:"购入日期",warranty_until:"保修截止日"};
+const metaLabels={...fieldLabels,return_until:"退换截止日",merchant:"购买渠道",serial:"序列号",price:"购入金额",currency:"币种",notes:"备注",archived_at:"归档时间"};
+function json(o,s=200){return Response.json(o,{status:s});}
+function err(code,detail){throw json({detail},code)}
+function token(){const bytes=crypto.getRandomValues(new Uint8Array(24));return btoa(String.fromCharCode(...bytes)).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");}
+const passInfo=r=>({id:r.id,url:"/p/"+r.token,fields:JSON.parse(r.fields),created_at:r.created_at,expires_at:r.expires_at});
+const esc=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+function fileName(value){
+  const name=String(value||"attachment").replace(/[\u0000-\u001f\u007f/\\:*?"<>|\u202a-\u202e\u2066-\u2069]/gu,"_").replace(/^[. ]+|[. ]+$/g,"");
+  const slash=name.lastIndexOf("."),ext=(slash>0&&enc.encode(name.slice(slash)).length<=12)?name.slice(slash):"";
+  const stem=ext?name.slice(0,slash):name;let result="",used=0,limit=120-enc.encode(ext).length;
+  for(const ch of stem){const bytes=enc.encode(ch).length;if(used+bytes>limit)break;used+=bytes;result+=ch;}
+  return (result.replace(/[. ]+$/g,"")||"attachment")+ext;
+}
+const cell=s=>{s=String(s??"");return /^[=+@-]/.test(s.trimStart())||/^[\r\n\t]/.test(s)?"'"+s:s;};
+const csv=rows=>"\uFEFF"+rows.map(row=>row.map(val=>'"'+cell(val).replaceAll('"','""')+'"').join(",")).join("\r\n")+"\r\n";
+const icSafe=s=>String(s||"").replaceAll("\\","\\\\").replace(/\r\n|\r|\n/g,"\\n").replaceAll(",","\\,").replaceAll(";","\\;");
+const enc=new TextEncoder();
+function fold(s){let bytes=0,chunk="",out=[];for(const ch of s){let n=enc.encode(ch).length;if(bytes+n>75){out.push(chunk);chunk=" ";bytes=1;}chunk+=ch;bytes+=n;}return out.concat(chunk).join("\r\n");}
+function report(i,entries){
+  const m=Object.entries(metaLabels).filter(([k])=>i[k]!==null&&i[k]!==undefined&&i[k]!=="").map(([k,v])=>"<div><dt>"+esc(v)+"</dt><dd>"+esc(i[k])+"</dd></div>").join("");
+  const events=i.events.map(e=>"<li><time>"+esc(e.date)+"</time><b>"+esc(e.title)+"</b><p>"+esc(e.notes)+"</p></li>").join("")||"<li>尚未记录售后事件</li>";
+  const files=entries.map(x=>'<li><a href="'+esc(x.path.split("/").map(encodeURIComponent).join("/"))+'">'+esc(x.name)+'</a></li>').join("")||"<li>尚无凭证</li>";
+  return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; base-uri &#39;none&#39;"><title>售后资料 · 物续笺</title><style>*{box-sizing:border-box}body{max-width:900px;margin:0 auto;padding:clamp(20px,6vw,64px);font:16px/1.6 system-ui;color:#1b3a30;background:#faf9f3}h1{line-height:1.15;font-size:clamp(30px,5vw,52px);overflow-wrap:anywhere}dt,time,small{color:#51615a}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}dl>div,li{padding:10px 0;border-bottom:1px solid #d5dbd0}dd,p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}ul{list-style:none;padding:0}b{display:block}a{color:#244b30}@media print{body{background:white;padding:0}}</style><header><small>FOLIORILL / 物续笺</small><h1>'+esc(i.name)+'</h1><p>售后资料 · 整理于 '+new Date().toISOString().slice(0,10)+'</p></header><h2>物品档案</h2><dl>'+m+'</dl><h2>售后记录</h2><ul>'+events+'</ul><h2>随附凭证</h2><ul>'+files+'</ul></html>';
+}
+function subsOrigin(env){
+  if(String(env.FOLIORILL_CALENDAR_SUBSCRIPTIONS||"")!=="1")return "";
+  try{const u=new URL(env.FOLIORILL_PUBLIC_ORIGIN);return u.protocol==="https:"&&!u.username&&!u.password&&!u.search&&!u.hash&&u.pathname==="/"?u.origin:"";}catch{return "";}
+}
+async function tokenDigest(t){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(t))),b=>b.toString(16).padStart(2,"0")).join("");}
+function feedToken(){return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");}
+async function calendarFor(env,uid,offset,subscribed=false){
+    const data=await env.DB.prepare("SELECT id,name,return_until,warranty_until,updated_at FROM items WHERE owner_id=? AND archived_at IS NULL ORDER BY id").bind(uid).all();
+    const now=new Date().toISOString();
+    const today=new Date(Date.now()+Number(offset)*60000).toISOString().slice(0,10),v=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Foliorill//Calendar//ZH-CN","CALSCALE:GREGORIAN","METHOD:PUBLISH","X-WR-CALNAME:物续笺 · 到期日历"];
+    if(subscribed)v.push("REFRESH-INTERVAL;VALUE=DURATION:PT12H","X-PUBLISHED-TTL:PT12H");
+    for(const row of data.results){const changed=new Date(row.updated_at).toISOString().replace(/[-:]/g,"").replace(/\.\d+Z$/,"Z");for(const [key,lab] of [["return_until","退换截止"],["warranty_until","保修截止"]]){const d=row[key];if(!d||d<today)continue;const next=new Date(d+"T00:00:00.000Z");next.setUTCDate(next.getUTCDate()+1);v.push("BEGIN:VEVENT","UID:"+row.id+"-"+key+"@foliorill.local","DTSTAMP:"+changed,"LAST-MODIFIED:"+changed,"DTSTART;VALUE=DATE:"+d.replaceAll("-",""),"DTEND;VALUE=DATE:"+next.toISOString().slice(0,10).replaceAll("-",""),"SUMMARY:"+icSafe(row.name+" · "+lab),"TRANSP:TRANSPARENT","BEGIN:VALARM","ACTION:DISPLAY","TRIGGER:-P3D","DESCRIPTION:"+icSafe(row.name+" · "+lab),"END:VALARM","END:VEVENT");}}
+    v.push("END:VCALENDAR");return new Response(v.map(fold).join("\r\n")+"\r\n",{headers:{"Content-Type":"text/calendar; charset=utf-8","Content-Disposition":(subscribed?'inline':'attachment')+'; filename="foliorill-dates.ics"',"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow, noarchive"}});
+}
+function method(){err(405,"不支持此操作。")}
+export async function shareRoute(req,env,path,user){
+  const db=env.DB,m=req.method,now=new Date().toISOString();
+  if(path.startsWith("/api/public/")){
+    if(path.endsWith("/save")){
+      if(m!=="POST")method();
+      const key=path.slice(12,-5);
+      if(!user||!(/^[A-Za-z0-9_-]{32}$/.test(key)))err(404,"此交接卡链接已失效。");
+      const row=await db.prepare("SELECT p.*,i.owner_id FROM passports p JOIN items i ON p.item_id=i.id WHERE p.token=? AND p.expires_at>?").bind(key,now).first();
+      if(!row)err(404,"此交接卡链接已失效。");
+      if(row.owner_id===user.id)return json({item_id:row.item_id,created:false});
+      const value=JSON.parse(row.snapshot),copy=crypto.randomUUID().replaceAll("-","");
+      const res=await db.batch([
+        db.prepare("INSERT INTO items(id,owner_id,name,category,brand,model,purchased_on,warranty_until,created_at,updated_at) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM passports WHERE id=? AND expires_at>?) AND NOT EXISTS(SELECT 1 FROM pass_receipts WHERE pass_id=? AND user_id=?) AND (SELECT COUNT(*) FROM items WHERE owner_id=?)<1000").bind(copy,user.id,value.name,value.category||"",value.brand||"",value.model||"",value.purchased_on||null,value.warranty_until||null,now,now,row.id,now,row.id,user.id,user.id),
+        db.prepare("INSERT INTO pass_receipts(pass_id,user_id,copy_id) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM items WHERE id=? AND owner_id=?)").bind(row.id,user.id,copy,copy,user.id),
+        db.prepare("SELECT copy_id FROM pass_receipts WHERE pass_id=? AND user_id=?").bind(row.id,user.id)
+      ]);
+      if(!res[2].results.length)err(409,"未能保存，请检查链接及档案数量。");
+      return json({item_id:res[2].results[0].copy_id,created:!!res[0].meta.changes});
+    }
+    if(m!=="GET")method();
+    const token=path.slice(12);
+    const row=/^[A-Za-z0-9_-]{32}$/.test(token)&&await db.prepare("SELECT created_at,expires_at,snapshot FROM passports WHERE token=? AND expires_at>?").bind(token,now).first();
+    if(!row)err(404,"此交接卡链接已失效。");
+    return json({item:JSON.parse(row.snapshot),created_at:row.created_at,expires_at:row.expires_at});
+  }
+  if(path.startsWith("/calendar/")){
+    if(m!=="GET"&&m!=="HEAD")method();
+    const t=/^\/calendar\/([A-Za-z0-9_-]{43})\.ics$/.exec(path);
+    const x=t&&subsOrigin(env)&&await db.prepare("SELECT owner_id,tz_offset FROM calendar_links WHERE digest=?").bind(await tokenDigest(t[1])).first();
+    if(!x)err(404,"订阅地址已失效。");
+    const r=await calendarFor(env,x.owner_id,x.tz_offset,true);
+    return m==="HEAD"?new Response(null,{headers:r.headers}):r;
+  }
+  if(path==="/api/calendar/subscription"){
+    const origin=subsOrigin(env),uid=user.id;
+    if(m==="GET"){const row=await db.prepare("SELECT created_at FROM calendar_links WHERE owner_id=?").bind(uid).first();return json({available:!!origin,active:!!row,created_at:row?.created_at??null});}
+    if(m==="DELETE"){await db.prepare("DELETE FROM calendar_links WHERE owner_id=?").bind(uid).run();return new Response(null,{status:204});}
+    if(m!=="POST")method();if(!origin)err(409,"本站尚未开放日历订阅。");
+    const o=await req.json().catch(()=>null);if(!o||typeof o!=="object"||Array.isArray(o)||Object.keys(o).some(k=>k!=="tz_offset"))err(422,"请检查日历设置。");
+    const n=o.tz_offset===undefined?0:o.tz_offset;if(!Number.isInteger(n)||Math.abs(n)>840)err(422,"时区无效。");
+    const t=feedToken();await db.prepare("INSERT INTO calendar_links(owner_id,digest,created_at,tz_offset) VALUES(?,?,?,?) ON CONFLICT(owner_id) DO UPDATE SET digest=excluded.digest,created_at=excluded.created_at,tz_offset=excluded.tz_offset").bind(uid,await tokenDigest(t),now,n).run();
+    return json({url:origin+"/calendar/"+t+".ics",created_at:now},201);
+  }
+  if(path==="/api/calendar.ics"){
+    if(m!=="GET")method();
+    const offset=new URL(req.url).searchParams.get("tz_offset")??"0";if(!/^[+-]?\d{1,3}$/.test(offset)||Math.abs(Number(offset))>840)err(422,"时区无效。");
+    return await calendarFor(env,user.id,Number(offset));
+  }
+  const kit=/^\/api\/items\/([a-f0-9]{32})\/service-kit\.zip$/.exec(path);
+  if(kit)return serviceKit(req,env,kit[1],user.id,fileName);
+  const match=/^\/api\/items\/([a-f0-9]{32})\/(passes(?:\/([a-zA-Z0-9_-]+))?|export\.zip)$/.exec(path);
+  if(!match)return null;
+  const [,id,kind,pid]=match;
+  if(kind==="export.zip"){
+    if(m!=="GET")method();
+    const i=await itemDetail(env,user.id,id),entries=(i.attachments||[]).map((f,j)=>({...f,path:"files/"+String(j+1).padStart(2,"0")+"-"+fileName(f.name)}));
+    const files=[{name:"index.html",read:()=>report(i,entries)},{name:"inventory.json",read:()=>JSON.stringify({format:"foliorill.inventory.v1",exported_at:now,item:i},null,2)},{name:"item.csv",read:()=>csv([["项目","内容"],["物品",i.name],...Object.entries(metaLabels).map(([k,l])=>[l,i[k]])])},{name:"timeline.csv",read:()=>csv([["日期","类型","标题","记录"],...i.events.map(e=>[e.date,e.kind,e.title,e.notes])])},...entries.map(f=>({name:f.path,read:async()=>(await getAttachment(env,user.id,id,f.id)).body}))];
+    return new Response(zipStream(files),{headers:{"Content-Type":"application/zip","Content-Disposition":'attachment; filename="Foliorill-'+id.slice(0,8)+'.zip"'}});
+  }
+  const item=await db.prepare("SELECT * FROM items WHERE id=? AND owner_id=?").bind(id,user.id).first();
+  if(!item)err(404,"找不到这件物品。");
+  if(!pid && m==="GET"){
+    const rs=await db.prepare("SELECT id,token,fields,created_at,expires_at FROM passports WHERE item_id=? AND expires_at>? ORDER BY created_at DESC,rowid DESC").bind(id,now).all();
+    return json({passes:rs.results.map(passInfo)});
+  }
+  if(!pid&&m==="POST"){
+    const b=await req.json().catch(()=>null);if(!b||typeof b!=="object"||Array.isArray(b)||Object.keys(b).some(k=>!["fields","expires_days"].includes(k)))err(422,"请检查分享选项。");
+    const names=b.fields===undefined?[]:b.fields,days=b.expires_days===undefined?7:b.expires_days;
+    if(!Array.isArray(names)||names.length>5||names.some(k=>typeof k!=="string"||!Object.hasOwn(fieldLabels,k))||!Number.isInteger(days)||days<1||days>90)err(422,"所选公开字段或有效期无效。");
+    const keys=[...new Set(names)],snap={name:item.name};for(const k of keys)if(item[k])snap[k]=item[k];
+    const p={id:crypto.randomUUID().replaceAll("-",""),token:token(),created_at:now,expires_at:new Date(Date.now()+days*86400000).toISOString(),fields:JSON.stringify(keys)};
+    const results=await db.batch([db.prepare("DELETE FROM passports WHERE item_id=? AND expires_at<=?").bind(id,now),db.prepare("INSERT INTO passports(id,item_id,token,fields,snapshot,created_at,expires_at) SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM items WHERE id=? AND owner_id=?) AND (SELECT COUNT(*) FROM passports WHERE item_id=?)<20").bind(p.id,id,p.token,p.fields,JSON.stringify(snap),now,p.expires_at,id,user.id,id)]);
+    if(!results[1].meta.changes)err(409,"这件物品已有 20 个有效链接，请先撤销旧链接。");return json({pass:passInfo(p)},201);
+  }
+  if(pid && m==="DELETE"){const r=await db.prepare("DELETE FROM passports WHERE id=? AND item_id=? AND EXISTS(SELECT 1 FROM items WHERE id=? AND owner_id=?)").bind(pid,id,id,user.id).run();if(!r.meta.changes)err(404,"链接不存在。");return new Response(null,{status:204});}
+  method();
+}

@@ -1,10 +1,12 @@
-"""Real Chromium portable archive -> CLI verification -> new account -> resume."""
+"""Browser portable archive -> CLI verification -> new account -> resume."""
 import importlib.util
+import asyncio
 import io
 import json
 import os
 from pathlib import Path
 import tempfile
+import time
 import zipfile
 
 from playwright.sync_api import expect, sync_playwright
@@ -16,6 +18,26 @@ personal=importlib.util.module_from_spec(spec);spec.loader.exec_module(personal)
 PASSWORD="a long sample amber day 2035!"
 PDF1=b"%PDF-1.4\n% first receipt\n%%EOF\n"
 PDF2=b"%PDF-1.4\n% second receipt\n%%EOF\n"
+
+
+async def network_test_app(scope,receive,send):
+    """Use real HTTP: send inventory headers and one body byte, then stall."""
+    from app.main import app
+    gate=os.environ.get("FOLIORILL_BROWSER_SLOW_BODY")
+    if gate and scope.get("type")=="http" and scope.get("method")=="GET" and scope.get("path")=="/api/items":
+        try:Path(gate).unlink()
+        except FileNotFoundError:pass
+        else:
+            async def slow_send(message):
+                if message["type"]=="http.response.body" and message.get("body") and not message.get("more_body"):
+                    body=message["body"]
+                    await send({**message,"body":body[:1],"more_body":True})
+                    await asyncio.sleep(12)
+                    await send({**message,"body":body[1:]})
+                else:await send(message)
+            await app(scope,receive,slow_send)
+            return
+    await app(scope,receive,send)
 
 
 def account(browser,origin,email):
@@ -33,6 +55,7 @@ def account(browser,origin,email):
     expect(page).to_have_url(origin+"/backup")
     expect(page.locator("#backup-page")).to_be_visible()
     expect(page.locator("#owner-email")).to_have_text(email)
+    expect(page.locator("#backup-file")).to_be_enabled()
     return ctx,page
 
 
@@ -56,7 +79,30 @@ def drop_once(page,pattern):
     return seen
 
 
-def check(browser,origin,temp):
+def choose_archive(page,archive):
+    expect(page.locator("#backup-file")).to_be_enabled(timeout=15000)
+    page.locator("#backup-file").set_input_files(archive)
+
+
+def assert_unverified(page,*,checkpoint):
+    expect(page.locator("#retry-inventory")).to_be_visible(timeout=15000)
+    expect(page.locator("#retry-inventory")).to_be_enabled()
+    expect(page.locator("#inventory-note")).to_contain_text("暂时无法核对账户资料")
+    expect(page.locator("#discard-checkpoint")).to_be_hidden()
+    expect(page.locator("#restore-button")).to_be_disabled()
+    expect(page.locator("#export-button")).to_be_disabled()
+    expect(page.locator("#backup-file")).to_be_disabled()
+    expect(page.locator("#active-count")).to_have_text("—")
+    if page.locator("#restore-preview").is_visible():
+        expect(page.locator("#target-info")).to_contain_text("账户资料尚未核对")
+    if checkpoint:
+        expect(page.locator("#resume-note")).to_contain_text("恢复进度已保留")
+        assert page.evaluate("Object.values(localStorage).some(s=>s.includes('foliorill.browser-restore/1'))")
+    else:
+        expect(page.locator("#resume-note")).to_be_hidden()
+
+
+def check(browser,origin,temp,slow_gate=None):
     ctx,page=account(browser,origin,"source@example.test");meta=seed(ctx,origin)
     page.reload();expect(page.locator("#archive-count")).to_have_text("1")
     expect(page.locator("#active-count")).to_have_text("1");expect(page.locator("#event-count")).to_have_text("2")
@@ -78,38 +124,168 @@ def check(browser,origin,temp):
     cli_archive=temp/"cli.zip";personal.export_archive(cli,cli_archive);cli.logout()
     ctx.close()
     new,page=account(browser,origin,"target@example.test")
-    errors=[];page.on("pageerror",lambda error:errors.append(str(error)))
+    errors=[];writes=[];page.on("pageerror",lambda error:errors.append(str(error)))
+    page.on("request",lambda req:writes.append(req.url) if req.method=="POST" and "/api/items" in req.url else None)
     page.set_viewport_size({"width":390,"height":844})
-    page.locator("#backup-file").set_input_files(cli_archive)
+    # A failed initial inventory request is recoverable without re-registration
+    # or confusing a previously displayed zero with a verified empty account.
+    failed_reads=[]
+    def fail_inventory(route):
+        failed_reads.append(route.request.method);route.abort("failed")
+    page.route("**/api/items",fail_inventory)
+    page.reload()
+    assert_unverified(page,checkpoint=False)
+    assert failed_reads and all(method=="GET" for method in failed_reads),failed_reads
+    retry=page.locator("#retry-inventory")
+    for width,height in [(320,568),(390,844),(820,1180),(1440,900)]:
+        page.set_viewport_size({"width":width,"height":height})
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),width
+        assert retry.bounding_box()["height"]>=44
+        if os.environ.get("FOLIORILL_TEST_ARTIFACTS"):
+            dest=Path(os.environ["FOLIORILL_TEST_ARTIFACTS"]);dest.mkdir(parents=True,exist_ok=True)
+            page.screenshot(path=dest/f"backup-network-{width}.png",full_page=True,animations="disabled")
+    page.set_viewport_size({"width":390,"height":844})
+    page.unroute("**/api/items",fail_inventory)
+    # The disposable ASGI test server sends real response headers and one
+    # body byte before pausing. The same deadline must cover stream reads.
+    if slow_gate is not None:
+        slow_gate.touch()
+        with page.expect_response(lambda r:r.url==origin+"/api/items" and r.request.method=="GET",timeout=7000) as header:
+            retry.click()
+        assert header.value.status==200 and not slow_gate.exists()
+        assert_unverified(page,checkpoint=False)
+        print("PASS · actual inventory response headers received; stalled response body bounded")
+        # A quick reconnection while that same status read is in flight must
+        # eventually start a fresh, read-only check instead of losing the event.
+        slow_gate.touch()
+        with page.expect_response(lambda r:r.url==origin+"/api/items" and r.request.method=="GET",timeout=7000) as header:
+            retry.click()
+        assert header.value.status==200 and not slow_gate.exists()
+        new.set_offline(True);expect(retry).to_be_visible()
+        new.set_offline(False)
+        expect(page.locator("#backup-file")).to_be_enabled(timeout=15000)
+        print("PASS · reconnect during outstanding inventory read rechecks without mutation")
+    else:retry.click()
+    expect(page.locator("#active-count")).to_have_text("0")
+    choose_archive(page,cli_archive)
     expect(page.locator("#restore-preview")).to_be_visible(timeout=30000)
     expect(page.locator("#preview-items")).to_have_text("2");expect(page.locator("#preview-archived")).to_have_text("1")
     page.locator("#confirm-restore").check()
     # First interruption occurs before the server receives any mutation. Dropping
     # the local empty-account checkpoint must be possible without deleting data.
-    page.route("**/api/items/import",lambda route:route.abort("failed"),times=1)
+    aborted=[];held=[]
+    def abort_import(route):
+        aborted.append(route.request.method);route.abort("failed")
+    def hold_inventory(route):
+        # Let the recovery code's preflight read through. Hold the read
+        # that follows the actual failed POST until the app's own deadline.
+        if aborted:held.append(route)
+        else:route.continue_()
+    page.route("**/api/items/import",abort_import,times=1)
+    page.route("**/api/items",hold_inventory)
+    started=time.monotonic()
     page.locator("#restore-button").click()
+    expect(page.locator("#backup-message")).to_contain_text("网络连接中断")
+    expect(page.locator("#operation")).to_be_hidden()
+    expect(page.locator("#resume-note")).to_contain_text("恢复进度已保留")
+    assert_unverified(page,checkpoint=True)
+    assert time.monotonic()-started<15,(aborted,len(held))
+    assert aborted==["POST"] and len(held)==1,(aborted,len(held))
+    assert new.request.get(origin+"/api/items").json()["items"]==[]
+    attempted_writes=len(writes)
+    # The held request must not be able to change the new status after abort.
+    page.unroute("**/api/items",hold_inventory)
+    for route in held:
+        try:route.continue_()
+        except Exception:route.fallback()
+    assert_unverified(page,checkpoint=True)
+    page.route("**/api/items",fail_inventory)
+    read_count=len(failed_reads)
+    page.locator("#retry-inventory").click()
+    assert_unverified(page,checkpoint=True)
+    assert len(failed_reads)>read_count,failed_reads
+    page.unroute("**/api/items",fail_inventory)
+    page.locator("#retry-inventory").click()
     expect(page.locator("#discard-checkpoint")).to_be_visible(timeout=30000)
     expect(page.locator("#discard-checkpoint")).to_be_enabled(timeout=30000)
     assert new.request.get(origin+"/api/items").json()["items"]==[]
+    assert len(writes)==attempted_writes,"A status retry must not restart a mutation."
+    # A separate client may write after the last successful read. The discard
+    # button must verify fresh server state under the lock, not trust prior zero.
+    other=new.request.post(origin+"/api/items",data={"name":"另一个页面新建的物品"})
+    assert other.status==201,other.text()
+    other_id=other.json()["item"]["id"]
+    page.locator("#discard-checkpoint").click()
+    expect(page.locator("#backup-message")).to_contain_text("账户已有恢复资料")
+    expect(page.locator("#active-count")).to_have_text("1")
+    expect(page.locator("#discard-checkpoint")).to_be_hidden()
+    assert page.evaluate("Object.values(localStorage).some(s=>s.includes('foliorill.browser-restore/1'))")
+    assert new.request.get(origin+"/api/items/"+other_id).ok
+    assert new.request.delete(origin+"/api/items/"+other_id).ok
+    page.reload();expect(page.locator("#discard-checkpoint")).to_be_visible();expect(page.locator("#discard-checkpoint")).to_be_enabled()
     page.locator("#discard-checkpoint").click();expect(page.locator("#backup-message")).to_contain_text("已清除本机未开始的恢复进度")
     assert new.request.get(origin+"/api/items").json()["items"]==[]
-    page.locator("#backup-file").set_input_files(cli_archive);expect(page.locator("#preview-items")).to_have_text("2")
+    choose_archive(page,cli_archive);expect(page.locator("#preview-items")).to_have_text("2")
     page.locator("#confirm-restore").check();lost=drop_once(page,"**/api/items/import")
+    def fail_after_commit(route):
+        if lost:route.abort("failed")
+        else:route.continue_()
+    page.route("**/api/items",fail_after_commit)
     page.locator("#restore-button").click()
     expect(page.locator("#resume-note")).to_be_visible(timeout=30000);assert lost==[200]
+    assert_unverified(page,checkpoint=True)
     expect(page.locator("#discard-checkpoint")).to_be_hidden(timeout=30000)
     assert len(new.request.get(origin+"/api/items").json()["items"])==2
-    # Re-open the page and re-select the same archive. Lose a committed attachment
-    # response as well; the next resume must not create duplicate files or events.
-    page.reload();expect(page.locator("#resume-note")).to_be_visible()
-    page.locator("#backup-file").set_input_files(cli_archive);expect(page.locator("#preview-items")).to_have_text("2")
-    page.locator("#confirm-restore").check();lost_file=drop_once(page,"**/api/items/*/attachments")
+    # A reconnect and reload must recognize the persisted checkpoint, not offer
+    # to abandon a recovery whose initial server write actually succeeded.
+    page.reload();assert_unverified(page,checkpoint=True)
+    committed_writes=len(writes)
+    page.unroute("**/api/items",fail_after_commit)
+    new.set_offline(True);expect(page.locator("#retry-inventory")).to_be_visible()
+    new.set_offline(False)
+    expect(page.locator("#backup-file")).to_be_enabled(timeout=15000)
+    expect(page.locator("#resume-note")).to_contain_text("上次的恢复进度")
+    expect(page.locator("#discard-checkpoint")).to_be_hidden()
+    assert len(new.request.get(origin+"/api/items").json()["items"])==2
+    assert len(writes)==committed_writes,"Reconnection must never submit an archive again."
+    # Re-select the same archive. Lose a committed attachment response as well;
+    # the next resume must not create duplicate files or events.
+    choose_archive(page,cli_archive);expect(page.locator("#preview-items")).to_have_text("2")
+    page.locator("#confirm-restore").check()
+    if browser.browser_type.name=="webkit":
+        # WebKit's interception API cannot reliably replay multipart Blob bytes.
+        # Send the original browser request, then simulate the lost acknowledgement
+        # at the application fetch boundary only after the actual server response.
+        page.evaluate(r"""() => {
+          const send=window.fetch.bind(window);window.attachmentStatuses=[];
+          window.fetch=async (input,init)=>{
+            const url=new URL(typeof input==='string'?input:input.url,location.href);
+            if(init?.method==='POST'&&/^\/api\/items\/[^/]+\/attachments$/.test(url.pathname)){
+              window.fetch=send;
+              const response=await send(input,init);await response.clone().arrayBuffer();
+              window.attachmentStatuses.push(response.status);
+              throw new TypeError('Acknowledgement unavailable');
+            }
+            return send(input,init);
+          };
+        }""")
+        lost_file=None
+    else:lost_file=drop_once(page,"**/api/items/*/attachments")
     page.locator("#restore-button").click()
+    expect(page.locator("#backup-message")).to_contain_text("网络连接中断",timeout=30000)
     expect(page.locator("#resume-note")).to_be_visible(timeout=30000)
-    expect(page.locator("#operation")).to_be_hidden(timeout=30000);assert lost_file==[201],lost_file
+    expect(page.locator("#operation")).to_be_hidden(timeout=30000)
+    if lost_file is None:lost_file=page.evaluate("window.attachmentStatuses")
+    assert lost_file==[201],lost_file
+    # A committed original must be present on the server before resume.
+    imported=new.request.get(origin+"/api/items").json()["items"]
+    uploaded=[(row["id"],f["id"]) for row in imported for f in new.request.get(origin+"/api/items/"+row["id"]).json()["item"]["attachments"]]
+    assert len(uploaded)==1,uploaded
+    i,f=uploaded[0]
+    assert new.request.get(origin+"/api/items/"+i+"/attachments/"+f).body() in (PDF1,PDF2)
     state=page.evaluate("Object.values(localStorage).filter(s=>s.includes('foliorill.browser-restore/1'))")
     assert len(state)==1 and "PRIVATE-" not in state[0] and "收据.pdf" not in state[0]
-    page.reload();expect(page.locator("#resume-note")).to_be_visible();page.locator("#backup-file").set_input_files(cli_archive)
+    page.reload();expect(page.locator("#resume-note")).to_be_visible();choose_archive(page,cli_archive)
     expect(page.locator("#preview-items")).to_have_text("2");page.locator("#confirm-restore").check();page.locator("#restore-button").click()
     expect(page.locator("#backup-message")).to_contain_text("恢复完成",timeout=40000)
     result=new.request.get(origin+"/api/items").json()["items"];assert len(result)==2
@@ -119,7 +295,7 @@ def check(browser,origin,temp):
     assert len(item["events"])==2 and len(item["attachments"])==2
     assert {new.request.get(origin+"/api/items/"+archived["id"]+"/attachments/"+f["id"]).body() for f in item["attachments"]}=={PDF1,PDF2}
     assert not page.evaluate("Object.values(localStorage).some(s=>s.includes('foliorill.browser-restore/1'))")
-    page.locator("#backup-file").set_input_files(archive);expect(page.locator("#preview-items")).to_have_text("2")
+    choose_archive(page,archive);expect(page.locator("#preview-items")).to_have_text("2")
     expect(page.locator("#restore-button")).to_be_disabled();expect(page.locator("#target-info")).to_contain_text("当前账户已有")
     assert not errors,errors
     if os.environ.get("FOLIORILL_TEST_ARTIFACTS"):
@@ -129,12 +305,17 @@ def check(browser,origin,temp):
         page.set_viewport_size({"width":1440,"height":1060});page.evaluate("window.scrollTo(0,0)")
         page.screenshot(path=dest/"backup-workspace.png",full_page=False,animations="disabled")
     new.close()
+    print("PASS · unreachable inventory bounded, safe retry, not-started versus committed checkpoint, reconnect and reload")
     print("PASS · browser export verified by CLI, CLI deflate archive verified in browser, lost import + attachment response retry across reload, exact original bytes and duplicates, archive dates, populated target blocked, five layout widths")
 
 
 if __name__=="__main__":
-    with isolated_server() as base,tempfile.TemporaryDirectory() as root,sync_playwright() as pw:
-        exe=os.environ.get("CHROMIUM_EXECUTABLE")
-        browser=pw.chromium.launch(headless=True,**({"executable_path":exe} if exe else {}))
-        try:check(browser,base,Path(root))
-        finally:browser.close()
+    with tempfile.TemporaryDirectory() as root:
+        gate=Path(root)/"inventory-slow.once"
+        env={"PYTHONPATH":str(ROOT/"tests"),"FOLIORILL_BROWSER_SLOW_BODY":str(gate)}
+        with isolated_server(application="browser_backup:network_test_app",extra_env=env) as base,sync_playwright() as pw:
+            engine=os.environ.get("FOLIORILL_BROWSER_ENGINE","chromium")
+            exe=os.environ.get("CHROMIUM_EXECUTABLE" if engine=="chromium" else "WEBKIT_EXECUTABLE")
+            browser=getattr(pw,engine).launch(headless=True,**({"executable_path":exe} if exe else {}))
+            try:check(browser,base,Path(root),slow_gate=gate)
+            finally:browser.close()

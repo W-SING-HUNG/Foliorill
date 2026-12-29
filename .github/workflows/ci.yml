@@ -110,6 +110,8 @@ jobs:
         run: |
           python tests/browser_tablet.py
           python tests/browser_device_utilities.py
+          python tests/browser_backup.py
+          python tests/browser_backup_privacy.py
           python tests/browser_public_devices.py
           python tests/browser_public_alignment.py
           python tests/browser_demo_layout.py

@@ -15,6 +15,9 @@
       <div class="backup-identity"><span class="backup-avatar" aria-hidden="true">物</span><div><strong id="owner-name"></strong><span id="owner-email"></span></div><span class="backup-badge">当前账户</span></div>
       <dl class="backup-metrics"><div><dt>在用物品</dt><dd id="active-count">—</dd></div><div><dt>已归档</dt><dd id="archive-count">—</dd></div><div><dt>相关记录</dt><dd id="event-count">—</dd></div><div><dt>凭证原件</dt><dd id="doc-count">—</dd></div></dl>
     </section>
+    <div class="backup-refresh" id="inventory-refresh" hidden>
+      <p id="inventory-note" role="status"></p><button class="btn btn-primary" id="retry-inventory" type="button">重新核对账户资料</button>
+    </div>
     <div class="backup-grid">
       <section class="backup-panel" aria-labelledby="export-title">
         <div class="backup-panel-head"><span class="backup-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v4h16v-4M12 3v12m-5-5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><span class="eyebrow">01 / EXPORT</span><h2 id="export-title">下载完整备份</h2></div></div>
@@ -28,7 +31,7 @@
         <div class="backup-panel-head"><span class="backup-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v4h16v-4M12 3v12m-5-7 5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><span class="eyebrow">02 / RESTORE</span><h2 id="restore-title">恢复个人档案</h2></div></div>
         <p>选择此前从物续笺导出的个人备份。先核对完整性和内容规模，再恢复到没有物品的账户。</p>
         <ol class="backup-checklist backup-steps"><li>选择此前导出的 ZIP 文件</li><li>核对物品、记录及原件数量</li><li>确认恢复到空白的当前账户</li></ol>
-        <p class="backup-note">如网络中断，请保留原备份文件，在同一浏览器登录相同账户，重新选择该文件继续。不会覆盖现有档案。</p>
+        <p class="backup-note">如网络中断，请保留原备份文件。连接恢复后重新核对账户资料，在同一浏览器登录相同账户，再选回原文件继续。不会覆盖现有档案。</p>
         <label class="backup-select" for="backup-file"><span><strong>选择个人备份 ZIP</strong><small id="selected-file">支持物续笺个人归档 v1 和 v2</small></span><span class="btn">选择文件</span></label>
         <input id="backup-file" type="file" accept=".zip,application/zip" class="sr-only" aria-label="选择个人备份 ZIP">
         <div id="restore-preview" class="backup-preview" hidden>

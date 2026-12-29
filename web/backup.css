@@ -142,3 +142,12 @@
 .backup-steps li::before {
  content:counter(restore-step);font-variant-numeric:tabular-nums;font-size:.8rem;
 }
+
+/* Connection state belongs to the account summary, not the transfer progress. */
+.backup-refresh{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:0 0 18px;padding:13px 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}
+.backup-refresh p{flex:1 1 220px;margin:0;color:var(--muted);font-size:.9rem;line-height:1.6}
+.backup-refresh .btn{min-height:44px;white-space:normal;text-align:center}
+@media(max-width:520px){.backup-refresh{padding:12px}.backup-refresh .btn{width:100%}}
+
+.backup-select:has(+ #backup-file:disabled){cursor:not-allowed;border-color:var(--line);background:#f2f3ed}
+.backup-select:has(+ #backup-file:disabled) .btn{cursor:not-allowed;background:#e9ebe5;border-color:var(--line);color:var(--muted);box-shadow:none}

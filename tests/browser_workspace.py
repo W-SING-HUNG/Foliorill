@@ -29,7 +29,7 @@ ARTIFACTS = os.environ.get("FOLIORILL_TEST_ARTIFACTS")
 
 
 @contextmanager
-def isolated_server():
+def isolated_server(*,application="app.main:app",extra_env=None):
     """Start a local server on an ephemeral port with an empty temporary database."""
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -43,8 +43,9 @@ def isolated_server():
             "FOLIORILL_SECURE_COOKIES": "0",
             "PYTHONDONTWRITEBYTECODE": "1",
         }
+        if extra_env:env.update(extra_env)
         server = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1",
+            [sys.executable, "-m", "uvicorn", application, "--host", "127.0.0.1",
              "--port", port, "--log-level", "warning"],
             cwd=ROOT,
             env=env,

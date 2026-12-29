@@ -292,6 +292,7 @@ def device(browser, origin, profile, directory):
         restore_page=second_context.new_page();restore_page.on('pageerror',lambda exc:errors.append(str(exc)))
         register(restore_page,'restore-'+profile+'-'+uuid4().hex[:8]+'@example.test',return_to='backup')
         expect(restore_page.locator('#backup-page')).to_be_visible()
+        expect(restore_page.locator('#backup-file')).to_be_enabled()
         restore_page.locator('#backup-file').set_input_files(archive)
         expect(restore_page.locator('#preview-items')).to_have_text('3',timeout=30000)
         if touch:

@@ -77,6 +77,7 @@ docs/releases/v1.5.0.md
 docs/releases/v1.5.1.md
 docs/releases/v1.6.0.md
 docs/releases/v1.6.1.md
+docs/releases/v1.6.2.md
 edge/archive.mjs
 edge/auth.mjs
 edge/index.mjs

@@ -202,6 +202,7 @@ def run(browser, origin, temp, device):
     receiving=recipient.new_page()
     receiving.goto(origin+"/backup")
     expect(receiving.locator("#backup-page")).to_be_visible()
+    expect(receiving.locator("#backup-file")).to_be_enabled()
     choose(receiving,".backup-select",archive,touch)
     expect(receiving.locator("#preview-items")).to_have_text("2",timeout=30000)
     if touch:

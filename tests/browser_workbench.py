@@ -8,17 +8,43 @@ from playwright.sync_api import expect, sync_playwright
 from browser_workspace import isolated_server
 
 
-def check(browser,origin):
-    context=browser.new_context(viewport={"width":1440,"height":940},locale="zh-CN")
+def check(browser,origin,*,touch=False):
+    context=browser.new_context(viewport={"width":1440,"height":940},locale="zh-CN",reduced_motion="no-preference",has_touch=touch)
     page=context.new_page()
     errors=[]
     page.on("pageerror", lambda err: errors.append(str(err)))
     page.add_init_script("""(() => {
       window.recordTransitions=0;
+      window.nativeRecordEvidence=[];
+      window.recordObjectAnimations=[];
+      const animate=Element.prototype.animate;
+      if(animate)Element.prototype.animate=function(...args){
+        const animation=animate.apply(this,args);
+        if(this.matches('.detail-hero .item-art .object')){
+          const frames=animation.effect?.getKeyframes?.() || [];
+          window.recordObjectAnimations.push({
+            duration:animation.effect?.getTiming?.().duration,
+            transforms:frames.map(frame=>frame.transform)
+          });
+        }
+        return animation;
+      };
       const start=Document.prototype.startViewTransition;
       if(start)Document.prototype.startViewTransition=function(cb){
         window.recordTransitions++;
-        return start.call(this,cb);
+        const evidence={
+          source:document.querySelector('.item-card .item-art')?.style.viewTransitionName,
+          target:null,updated:false,ready:false
+        };
+        window.nativeRecordEvidence.push(evidence);
+        const transition=start.call(this,()=>{
+          const result=cb();
+          evidence.target=document.querySelector('.detail-hero .item-art')?.style.viewTransitionName;
+          return result;
+        });
+        transition.updateCallbackDone.then(()=>{evidence.updated=true},()=>{});
+        transition.ready.then(()=>{evidence.ready=true},()=>{});
+        return transition;
       };
     })()""")
     def post(path,**kw):
@@ -30,6 +56,48 @@ def check(browser,origin):
         if base:
             Path(base).mkdir(parents=True,exist_ok=True)
             page.screenshot(path=Path(base)/name,animations="disabled")
+    def open_record_with_motion(*,keyboard=False):
+        # The View Transition API alone does not establish that a device has
+        # a fine pointer. Some headless engines expose the API but report
+        # pointer:none; touch and narrow viewports use the real record instead.
+        capabilities=page.evaluate("""() => ({
+          source:document.querySelector('.item-card .item-art')?.isConnected === true,
+          motion:typeof HTMLElement.prototype.animate === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches,
+          visible:!document.hidden,
+          native:typeof document.startViewTransition === 'function',
+          pointer:matchMedia('(min-width:1000px) and (pointer:fine) and (not (any-pointer:coarse))').matches
+        })""")
+        assert capabilities['source'] and capabilities['motion'] and capabilities['visible'],capabilities
+        count=page.evaluate("window.recordTransitions")
+        object_count=page.evaluate("window.recordObjectAnimations.length")
+        card=page.locator(".item-card")
+        if keyboard:
+            card.focus()
+            expect(card).to_be_focused()
+            page.keyboard.press("Enter")
+        elif touch:
+            card.tap()
+        else:
+            card.click()
+        # The list card also has an identically named h3. Only the detail
+        # h1 proves that the asynchronous navigation has committed.
+        expect(page.get_by_role("heading",level=1,name="Field 35 便携相机")).to_be_visible()
+        page.wait_for_function("() => !document.documentElement.classList.contains('record-transitioning')")
+        if capabilities['native'] and capabilities['pointer']:
+            assert page.evaluate("window.recordTransitions")==count+1,(count,page.evaluate("window.recordTransitions"),capabilities)
+            evidence=page.evaluate("window.nativeRecordEvidence.at(-1)")
+            assert evidence=={'source':'record-image','target':'record-image','updated':True,'ready':True},evidence
+            print("PASS · 桌面精细指针：原生共享物品过渡")
+        else:
+            assert page.evaluate("window.recordTransitions")==count,capabilities
+            created=page.evaluate("window.recordObjectAnimations.slice("+str(object_count)+")")
+            assert len(created)==1,created
+            assert created[0]['duration']>0,created
+            transforms=created[0]['transforms']
+            assert len(transforms)>=2 and transforms[0] and transforms[-1] and transforms[0]!=transforms[-1],created
+            print("PASS · 非精细指针或窄屏：真实物品图的弹性过渡")
+        expect(page.locator('.detail-hero .item-art .object')).to_be_visible()
+
     try:
         post("/api/auth/register",data={"name":"林禾","email":"owner-"+uuid4().hex+"@example.test","password":"Paper & Stone 3219"})
         item=post("/api/items",data={"name":"Field 35 便携相机","brand":"拾光","model":"F35-S","category":"数码电子","warranty_until":"2029-09-04"})["item"]
@@ -50,16 +118,30 @@ def check(browser,origin):
                 page.keyboard.press("Escape");expect(page.locator(".workspace-menu")).not_to_have_attribute("open")
             if width>=1024:
                 expect(page.locator(".workspace-rail")).to_be_visible()
-        page.locator(".item-card").click()
-        expect(page.get_by_role("heading",name="Field 35 便携相机")).to_be_visible()
-        page.wait_for_function("() => !document.documentElement.classList.contains('record-transitioning')")
-        if page.evaluate("typeof document.startViewTransition==='function'"):
-            assert page.evaluate("window.recordTransitions")>0
+        assert page.evaluate("import('/assets/motion-runtime.js').then(m=>m.motionReady)")
+        if touch:
+            assert page.evaluate("matchMedia('(any-pointer:coarse)').matches")
+        open_record_with_motion()
         page.locator('a.back').click();expect(page.locator(".item-card")).to_be_visible()
+        # Exercise the non-snapshot path even on engines that supported the
+        # desktop snapshot. The item still opens and a real WAAPI transform
+        # animates the actual record artwork.
+        page.set_viewport_size({"width":834,"height":940})
+        open_record_with_motion(keyboard=not touch)
+        page.locator('a.back').click();expect(page.locator(".item-card")).to_be_visible()
+        page.set_viewport_size({"width":1440,"height":940})
         page.emulate_media(reduced_motion="reduce")
+        page.wait_for_function("() => matchMedia('(prefers-reduced-motion: reduce)').matches")
         count=page.evaluate("window.recordTransitions")
-        page.locator(".item-card").click();expect(page.get_by_role("heading",name="Field 35 便携相机")).to_be_visible()
+        object_count=page.evaluate("window.recordObjectAnimations.length")
+        if touch:page.locator(".item-card").tap()
+        else:page.locator(".item-card").click()
+        expect(page.get_by_role("heading",level=1,name="Field 35 便携相机")).to_be_visible()
         assert page.evaluate("window.recordTransitions")==count
+        assert page.evaluate("window.recordObjectAnimations.length")==object_count
+        if touch:
+            assert not errors,errors
+            return
         page.locator("[data-act=jump-record][data-id=files]").click()
         expect(page.locator("#files")).to_be_focused()
         page.locator("[data-act=delete-item]").click();expect(page.locator("#modal-form")).to_contain_text("0 份原件")
@@ -88,4 +170,9 @@ def check(browser,origin):
 if __name__=='__main__':
     with isolated_server() as origin, sync_playwright() as p:
         exe=os.environ.get("CHROMIUM_EXECUTABLE")
-        with p.chromium.launch(**({"executable_path":exe} if exe else {})) as browser:check(browser,origin)
+        # Full Chromium's modern headless mode provides the ordinary desktop
+        # device profile when available. The capability checks above still
+        # verify the non-snapshot branch on a pointerless host.
+        with p.chromium.launch(**({"executable_path":exe} if exe else {"channel":"chromium"})) as browser:
+            check(browser,origin)
+            check(browser,origin,touch=True)

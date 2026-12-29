@@ -6,7 +6,7 @@
 
 **Keep receipts, warranty dates and repairs together, item by item.** When a camera needs a repair, find the original receipt and assemble the documents the shop needs. When you sell it, pass on only the information you choose.
 
-[Run locally](#run-locally) · [Self-hosting guide](docs/deployment.md) · [1.6.0 release notes](docs/releases/v1.6.0.md) · [MIT license](LICENSE)
+[Run locally](#run-locally) · [Self-hosting guide](docs/deployment.md) · [1.6.1 release notes](docs/releases/v1.6.1.md) · [MIT license](LICENSE)
 
 ![The private inventory on desktop, with items, upcoming deadlines and supporting documents](docs/media/workspace.jpg)
 

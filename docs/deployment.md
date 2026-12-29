@@ -126,10 +126,10 @@ docker compose -p foliorill-restore -f compose.yaml -f deploy/compose.restore.ex
 
 ## 从旧版本升级
 
-### 自托管 1.x → 1.6.0
+### 自托管 1.x → 1.6.x
 
 1. 保留旧版源码、运行配置及数据位置。安排短暂维护窗口，停止写入；依照整站备份章节制作一份带时间戳的完整备份，不把备份或 `.env` 放入源码仓库。
-2. 将 1.6.0 源码解压到新的目录，勿覆盖旧目录与 `data/`。使用新的 Python 3.12 虚拟环境执行 `python -m pip install -r requirements.txt`，先在新恢复目录上试运行：
+2. 将目标版本源码解压到新的目录，勿覆盖旧目录与 `data/`。使用新的 Python 3.12 虚拟环境执行 `python -m pip install -r requirements.txt`，先在新恢复目录上试运行：
 
    ```bash
    FOLIORILL_DATA=/srv/foliorill/restored-data \
@@ -171,7 +171,7 @@ docker compose -p foliorill-restore -f compose.yaml -f deploy/compose.restore.ex
 ### 边缘部署升级
 
 1. 记录原 Worker 版本、数据绑定和迁移状态，安排维护窗口暂停写入。使用 [D1 的时间旅行及导出机制](https://developers.cloudflare.com/d1/reference/time-travel/) 保留一致的数据库恢复点，并以私有方式保存相应 R2 对象副本。数据库恢复点不会同步恢复 R2；只有两边对应时才能恢复凭证。
-2. 先在独立的测试 D1/R2 上跑通 1.6.0，按编号应用所有尚未执行的迁移。1.5.1 升级时新增 [`0008_receipt_uploads.sql`](../edge/migrations/0008_receipt_uploads.sql)，用于同一次凭证上传的重试。更早的版本还需依次完成先前的迁移。正式部署时先迁移 D1，再切换 Worker；保留既有 D1 和私有 R2 绑定，原件无需重新上传。
+2. 先在独立的测试 D1/R2 上跑通目标版本，按编号应用所有尚未执行的迁移。1.5.1 升级时新增 [`0008_receipt_uploads.sql`](../edge/migrations/0008_receipt_uploads.sql)，用于同一次凭证上传的重试。更早的版本还需依次完成先前的迁移。正式部署时先迁移 D1，再切换 Worker；保留既有 D1 和私有 R2 绑定，原件无需重新上传。
 3. 正式更新前再次核对备份、目标账号和绑定，部署新 Worker 后核验原账户登录、原件下载、已有交接卡/订阅以及新页面。升级失败时先保留当前数据，再考虑旧 Worker 版本回退；不要直接还原生产 D1 的历史状态或覆盖 R2 对象，也不要在接受新写入后用旧备份覆盖新资料。回退 Worker 不会还原数据库新增列；1.2.0 或更早版本可读取既有资料，但不会理解归档状态，活跃清单及日历可能重新包含这些物品。重新部署支持归档的版本后会继续识别保留的归档状态。
 
 官方参考：[Worker 配置](https://developers.cloudflare.com/workers/wrangler/configuration/) · [D1 迁移](https://developers.cloudflare.com/d1/reference/migrations/) · [R2 绑定](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)

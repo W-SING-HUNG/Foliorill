@@ -192,6 +192,16 @@ def transition_fallback(browser,origin):
     post("/api/items",data={"name":"咖啡机 B"})
     page=ctx.new_page()
     page.add_init_script("""window.snapshotStarts=0;window.snapshotSkips=0;window.delayedCallbacks=[];
+      // This is a deliberate native callback fault injection. Keep ordinary
+      // media behavior intact; simulate an eligible pointer for this exact
+      // snapshot query rather than depending on the host headless profile.
+      const nativeMedia='(min-width:1000px) and (pointer:fine) and (not (any-pointer:coarse))';
+      const match=window.matchMedia.bind(window);
+      window.matchMedia=query=>{
+        const result=match(query);
+        if(query===nativeMedia)Object.defineProperty(result,'matches',{value:true});
+        return result;
+      };
       window.releaseDelayedCallbacks=()=>{for(const callback of window.delayedCallbacks.splice(0))callback()};
       document.startViewTransition=callback=>{
         window.snapshotStarts++;

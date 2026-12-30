@@ -20,6 +20,18 @@ The first launch creates its own environment and installs pinned dependencies. F
 
 Open [localhost:8000](http://127.0.0.1:8000). Choose **体验样例** (try the example) to work with a fictional camera. To keep your own records, choose **创建账户** (create an account), save the one-time recovery key, and open **我的物品** (my items). The public example is separate from your library.
 
+## Verify the download
+
+Get the named source ZIP and its matching `.sha256` file from the [release page](https://github.com/W-SING-HUNG/Foliorill/releases/latest). Keep both in one directory. The digest belongs to the named asset, not GitHub's automatically generated “Source code” download. Replace `VERSION` with the actual version:
+
+- Windows PowerShell: `Get-FileHash -Algorithm SHA256 -LiteralPath './Foliorill-VERSION-source.zip'`. Compare the Hash field with the first 64 hexadecimal characters in the checksum file; case does not matter.
+- macOS: `shasum -a 256 -c Foliorill-VERSION-source.zip.sha256`.
+- Linux: `sha256sum -c Foliorill-VERSION-source.zip.sha256`.
+
+For a compact archive, use the checksum for that archive. Extract only after the values match.
+
+The local launcher uses your configured package source, not a global installation destination. If it reports a target, prefix or root set in a pip configuration file, disable file configuration for this launch: on macOS / Linux run `PIP_CONFIG_FILE=/dev/null python3.12 scripts/start.py`; on Windows open a fresh PowerShell, run `$env:PIP_CONFIG_FILE='nul'`, then `py -3.12 scripts/start.py`. Set `PIP_INDEX_URL` there if you need a specific mirror. Close the terminal afterward; no system configuration needs to change.
+
 ## Six useful actions
 
 | When | What to do |

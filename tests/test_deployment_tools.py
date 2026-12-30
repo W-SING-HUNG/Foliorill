@@ -53,6 +53,27 @@ class DeploymentTools(unittest.TestCase):
             self.assertEqual(proc.returncode, 1)
             self.assertNotIn('SECRET_VALUE', proc.stdout + proc.stderr)
 
+    def test_install_config_checked_without_writing_to_other_destinations(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            outside = root / 'unrelated'
+            config = root / 'pip.ini'
+            with patch.dict(os.environ, {'PIP_CONFIG_FILE': str(config), 'PIP_USER': '1',
+                                        'PIP_TARGET': str(outside), 'PIP_NO_INDEX': '1'}):
+                env = start.pip_env(Path(sys.executable))
+                self.assertEqual(env['PIP_NO_INDEX'], '1')
+                self.assertEqual(env['PIP_USER'], '0')
+                self.assertNotIn('PIP_TARGET', env)
+                for section, key in [('global', 'target'), ('install', 'root'), ('install', 'prefix')]:
+                    with self.subTest(key=key):
+                        config.write_text(f'[{section}]\n{key} = {outside}\n', encoding='utf-8')
+                        with self.assertRaisesRegex(ValueError, 'package-source-only') as error:
+                            start.check_install_destination(Path(sys.executable), root, env)
+                        self.assertNotIn(str(outside), str(error.exception))
+                config.write_text('[global]\nno-index = true\n', encoding='utf-8')
+                start.check_install_destination(Path(sys.executable), root, env)
+                self.assertFalse(outside.exists())
+
     def test_launcher_refuses_external_settings_busy_port_and_unmanaged_environment(self):
         with patch.dict(os.environ, {'FOLIORILL_PUBLIC_ORIGIN': 'https://example.test'}):
             with self.assertRaises(ValueError):

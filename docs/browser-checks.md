@@ -18,6 +18,10 @@ python tests/browser_receipt_intake.py
 python tests/browser_folio_stages.py
 python tests/browser_inventory_lifecycle.py
 python tests/browser_import_lifecycle.py
+python tests/browser_import_receipts.py
+python tests/browser_creation_recovery.py
+python tests/browser_share_recovery.py
+python tests/browser_download_progress.py
 python tests/browser_workbench.py
 python tests/browser_transfer_polish.py
 python tests/browser_email_recovery.py
@@ -44,7 +48,7 @@ python tests/browser_tablet.py
 
 售后资料单脚本从物品档案进入，核对预览、所选资料与附件输出。恢复密钥脚本检查多标签页退出、切换账户和换新密钥后，其他页面及时隐藏旧密钥；临时账户及密钥不写入截图。
 
-多标签隐私脚本检查另一个标签页退出或切换账户时，旧工作台与清单导入中的私有内容及时关闭。物品库与导入生命周期脚本验证搜索、分类、多种屏宽、归档与恢复、原件与历史保留、旧新版表格导入以及到期提醒。
+多标签隐私脚本检查另一个标签页退出或切换账户时，旧工作台与清单导入中的私有内容及时关闭。物品库与导入生命周期脚本验证搜索、分类、多种屏宽、归档与恢复、原件与历史保留、旧新版表格导入以及到期提醒。导入回执脚本在真实写入后分别中断、截短或延迟回复，检查原批次确认、第二批续传以及明确拒绝后可修订的操作。
 
 工作台共用导航与焦点脚本检查私人页面切换、列表首屏、共享物品过渡、移动端、键盘及归档版本冲突。导入与交接流程核对字段折叠、登录后的正确回跳、交接保存及过期状态。邮件找回脚本使用本机测试邮件服务，检查验证码、重设通知和旧设备失效；不向外部邮箱发信。个人备份流程检查 ZIP 读取、恢复确认、CLI 格式兼容、暂停续传及账户隔离，并验证旧会话的下载及预览在跨页退出时失效。
 
@@ -61,6 +65,12 @@ FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_receipt_intake.py
 FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_receipt_session.py
 FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_tablet.py
 FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_device_utilities.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_backup.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_backup_privacy.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_import_receipts.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_creation_recovery.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_share_recovery.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_download_progress.py
 FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_public_devices.py
 FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_public_alignment.py
 FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_demo_layout.py

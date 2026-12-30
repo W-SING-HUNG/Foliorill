@@ -327,6 +327,7 @@ button.metric:hover {
   padding: 0 9px;
   font-size: 0.85rem;
 }
+.group-heading > h2 {margin:0;font:inherit;color:inherit;}
 .group-heading {
   display: flex;
   align-items: center;
@@ -966,6 +967,11 @@ dialog[open] {
   scrollbar-gutter: stable;
   scroll-padding-block: 12px;
   gap: 15px;
+}
+#modal-form[data-create-unconfirmed] .dfoot button[type="submit"] {min-block-size:var(--target-action,48px);}
+.dbody[tabindex="0"]:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
 }
 .dfoot {
   flex: 0 0 auto;
@@ -2452,7 +2458,7 @@ dialog[open] {
     font-size: 0.77rem;
     padding-inline: 6px;
   }
-  .group-heading > span {
+  .group-heading > h2 {
     overflow-wrap: anywhere;
     flex: 1;
   }
@@ -3658,4 +3664,13 @@ dialog[open] {
 }
 @container(max-width:280px) {
   .workspace-shell .overview .metric-name {display:block;min-height:2.7em;}
+}
+
+/* Keep the full native date (including its year and picker) visible. Base the
+   change on the form's usable width, not the phone or tablet model. */
+.workspace-shell .field-grid:has(input[type="date"]) {
+  container: item-date-fields / inline-size;
+}
+@container item-date-fields (max-width:22.5rem) {
+  .field:has(input[type="date"]), .field:has(input[name="model"]) {grid-column:1/-1;}
 }

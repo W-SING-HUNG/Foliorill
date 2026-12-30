@@ -24,6 +24,10 @@
   const menu=document.querySelector(".overview-menu");
   if(!menu)return;
   const summary=menu.querySelector("summary");
+  menu.addEventListener("focusout",event=>{
+    if(menu.open&&event.relatedTarget&&!menu.contains(event.relatedTarget))menu.open=false;
+  });
+  menu.addEventListener("toggle",()=>summary?.setAttribute("aria-label",menu.open?"关闭产品导航":"打开产品导航"));
   document.addEventListener("pointerdown",event=>{
     if(menu.open&&!menu.contains(event.target))menu.open=false;
   });

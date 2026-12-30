@@ -41,6 +41,29 @@ def clean_python_env():
     return env
 
 
+def pip_env(python):
+    """Keep package sources, but install only in this project's interpreter."""
+    env = clean_python_env()
+    redirects = {"PIP_TARGET", "PIP_ROOT", "PIP_PREFIX", "PIP_USER", "PIP_PYTHON"}
+    env = {key: value for key, value in env.items() if key.upper() not in redirects}
+    env.update(PIP_USER="0", PIP_PYTHON=str(python))
+    return env
+
+
+def check_install_destination(python, root, env):
+    # pip resolves global, user, site and PIP_CONFIG_FILE formats; use its public
+    # command rather than duplicating that logic. Never show configuration values.
+    listing = subprocess.run([str(python), "-m", "pip", "config", "list"], cwd=root, env=env,
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
+    for line in listing.stdout.splitlines():
+        key, _, value = line.partition(b"=")
+        if key in {b"global.target", b"install.target", b"global.prefix", b"install.prefix",
+                   b"global.root", b"install.root"} and value.strip() not in (b"", b"''", b'""'):
+            raise ValueError("A pip configuration file sets an installation target, prefix or root. "
+                             "Use a package-source-only config for this launch (see README). "
+                             "No project dependencies were installed by this run.")
+
+
 def requirements_match(python, root):
     pins = {}
     for name in ('requirements.txt', 'constraints.txt'):
@@ -58,7 +81,7 @@ def requirements_match(python, root):
     result = subprocess.run([str(python), '-c', code, json.dumps(pins), json.dumps(direct)], cwd=root, env=clean_python_env())
     if result.returncode:
         return False
-    return subprocess.run([str(python), '-m', 'pip', 'check'], cwd=root, env=clean_python_env(), stdout=subprocess.DEVNULL).returncode == 0
+    return subprocess.run([str(python), '-m', 'pip', 'check'], cwd=root, env=pip_env(python), stdout=subprocess.DEVNULL).returncode == 0
 
 
 def prepare(root):
@@ -91,8 +114,10 @@ def prepare(root):
         stamp = home / 'dependencies.sha256'
         fresh = stamp.is_file() and not stamp.is_symlink() and stamp.read_text(encoding='ascii').strip() == digest(root)
         if not fresh or not requirements_match(python, root):
+            install_env = pip_env(python)
+            check_install_destination(python, root, install_env)
             print('Installing Foliorill dependencies into the project environment...', flush=True)
-            subprocess.run([str(python), '-m', 'pip', 'install', '--disable-pip-version-check', '-r', 'requirements.txt'], cwd=root, env=clean_python_env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+            subprocess.run([str(python), '-m', 'pip', 'install', '--disable-pip-version-check', '-r', 'requirements.txt'], cwd=root, env=install_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
             if not requirements_match(python, root):
                 raise ValueError('Installed dependencies do not match the release requirements.')
             # Do not follow a pre-existing link when recording dependency preparation.

@@ -59,6 +59,64 @@ class InventoryTests(unittest.TestCase):
         return (client or self.client).post(f"/api/items/{iid}/attachments",
             files={"file":(filename,picture() if data is None else data,"application/octet-stream")})
 
+    def test_repeated_manual_creation_is_one_intent(self):
+        key="3"*32; header={"Idempotency-Key":key}; body={"name":"同款无线耳机","serial":"000389"}
+        def create(_):
+            res=self.client.post("/api/items",json=body,headers=header)
+            self.assertEqual(res.status_code,201,res.text)
+            return res.json()
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+            got=list(pool.map(create,range(3)))
+        self.assertEqual(len({r["item"]["id"] for r in got}),1)
+        self.assertEqual(sum(r["replayed"] for r in got),2)
+        iid=got[0]["item"]["id"]
+        self.assertEqual(self.client.post("/api/items",json={"name":"不同资料"},headers=header).status_code,409)
+        self.assertEqual(self.client.post("/api/items",json=body,headers={"Idempotency-Key":"bad"}).status_code,422)
+        self.client.patch("/api/items/"+iid,json={"model":"其他设备修改"})
+        self.assertEqual(create(0)["item"]["model"],"其他设备修改")
+        other=self.other.post("/api/items",json=body,headers=header).json()["item"]["id"]
+        fresh=self.client.post("/api/items",json=body,headers={"Idempotency-Key":"4"*32}).json()["item"]["id"]
+        imported=self.client.post("/api/items/import",json={"import_id":key,"rows":[body]}).json()["ids"][0]
+        self.assertEqual(len({iid,other,fresh,imported}),4)
+        self.assertEqual(self.client.delete("/api/items/"+iid).status_code,200)
+        self.assertEqual(self.client.post("/api/items",json=body,headers=header).status_code,410)
+        self.assertEqual(len(self.client.get("/api/items").json()["items"]),2)
+        with closing(db.connection()) as conn:
+            receipt=conn.execute("SELECT digest,result_json FROM item_import_batches WHERE owner_id=? AND batch_id=?",(self.a,"create:"+key)).fetchone()
+            self.assertEqual(tuple(receipt),("","{}"))
+
+    def test_service_entry_retry_across_concurrency_and_deletion(self):
+        iid=self.new()["id"]; second=self.new()["id"]
+        path="/api/items/"+iid+"/events"; key="7"*32; headers={"Idempotency-Key":key}
+        body={"kind":"保养","title":"镜头清洁","date":"2026-12-30"}
+        def send(_):
+            r=self.client.post(path,json=body,headers=headers)
+            self.assertEqual(r.status_code,201,r.text);return r.json()
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+            got=list(pool.map(send,range(3)))
+        self.assertEqual(sum(r["replayed"] for r in got),2)
+        self.assertEqual({len(r["item"]["events"]) for r in got},{1})
+        self.assertEqual(len({r["item"]["updated_at"] for r in got}),1)
+        eid=got[0]["item"]["events"][0]["id"]
+        self.assertEqual(self.client.post(path,json={**body,"notes":"另一次"},headers=headers).status_code,409)
+        self.assertEqual(self.client.post(path,json=body,headers={"Idempotency-Key":"bad"}).status_code,422)
+        self.assertEqual(self.other.post(path,json=body,headers=headers).status_code,404)
+        self.assertEqual(self.client.post("/api/items/"+second+"/events",json=body,headers=headers).status_code,409)
+        self.assertEqual(self.client.delete("/api/items/"+second+"/events/"+eid).status_code,404)
+        self.assertTrue(send(0)["replayed"])
+        other=self.other.post("/api/items",json={"name":"第二位的相机"}).json()["item"]["id"]
+        self.assertEqual(self.other.post("/api/items/"+other+"/events",json=body,headers=headers).status_code,201)
+        self.assertEqual(self.client.delete(path+"/"+eid).status_code,200)
+        self.assertEqual(self.client.post(path,json=body,headers=headers).status_code,410)
+        with closing(db.connection()) as conn:
+            self.assertEqual(tuple(conn.execute("SELECT digest,result_json FROM item_import_batches WHERE owner_id=? AND batch_id=?",(self.a,"event:"+key)).fetchone()),("","{}"))
+        fresh={"Idempotency-Key":"8"*32}
+        self.assertEqual(self.client.post(path,json=body,headers=fresh).status_code,201)
+        self.assertEqual(self.client.delete("/api/items/"+iid).status_code,200)
+        self.assertEqual(self.client.post(path,json=body,headers=fresh).status_code,404)
+        with closing(db.connection()) as conn:
+            self.assertEqual(tuple(conn.execute("SELECT digest,result_json FROM item_import_batches WHERE owner_id=? AND batch_id=?",(self.a,"event:"+"8"*32)).fetchone()),("","{}"))
+
     def test_export_private_sheet(self):
         item=self.new(name="=one",brand="'Field",model='+型号,1',notes='带引号 "一"\n第二行',serial="000512",price="19.50")
         self.other.post("/api/items",json={"name":"仅乙方所有"})
@@ -118,7 +176,7 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(self.client.delete(path+"/events/"+event["id"]).json()["item"]["events"],[])
         self.assertEqual(self.client.delete(path).status_code,200)
         self.assertEqual(self.client.get(path).status_code,404)
-        self.assertEqual(self.client.get("/api/items").json(),{"items":[],"capabilities":{"archive_status":True,"restore_empty":True,"attachment_idempotency":True}})
+        self.assertEqual(self.client.get("/api/items").json(),{"items":[],"capabilities":{"archive_status":True,"restore_empty":True,"attachment_idempotency":True,"creation_idempotency":True,"event_idempotency":True,"pass_idempotency":True}})
 
     def test_dates_prices_and_partial_validation(self):
         for patch_values in [

@@ -33,7 +33,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Check public source manifest and package
-        run: python scripts/package_release.py --check-tracked "../foliorill-release"
+        run: python scripts/package_release.py --from-commit "${{ github.sha }}" "../foliorill-release"
       - name: Install declared dependencies
         run: python -m pip install -r requirements-dev.txt
       - name: Validate dependency constraints
@@ -74,6 +74,10 @@ jobs:
           python tests/browser_email_recovery.py
           python tests/browser_backup.py
           python tests/browser_backup_privacy.py
+          python tests/browser_import_receipts.py
+          python tests/browser_creation_recovery.py
+          python tests/browser_share_recovery.py
+          python tests/browser_download_progress.py
           python tests/browser_public_devices.py
           python tests/browser_public_alignment.py
           python tests/browser_demo_layout.py
@@ -112,6 +116,10 @@ jobs:
           python tests/browser_device_utilities.py
           python tests/browser_backup.py
           python tests/browser_backup_privacy.py
+          python tests/browser_import_receipts.py
+          python tests/browser_creation_recovery.py
+          python tests/browser_share_recovery.py
+          python tests/browser_download_progress.py
           python tests/browser_public_devices.py
           python tests/browser_public_alignment.py
           python tests/browser_demo_layout.py

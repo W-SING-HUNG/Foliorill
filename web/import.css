@@ -66,6 +66,9 @@ td .btn{min-height:36px;white-space:nowrap;padding:.35rem .6rem}input[type=check
 .state{display:inline-block;padding:4px 8px;border-radius:6px;font-size:12px;line-height:1.45;min-width:min-content;max-width:250px}
 .state.good{background:#e4efe2;color:#30533b}.state.dup{background:#f6ecd3;color:#75500d}.state.warn{background:#f7e3dc;color:#893925}
 .finish{margin-top:24px;justify-content:flex-end}.finish small{margin-right:auto}
+.import-feedback{scroll-margin-top:12px}
+#confirm-area:not([hidden]){display:flex;justify-content:flex-end;margin:0 0 14px}
+#confirm-area #save{min-block-size:var(--target-action,48px)}
 .notice{padding:12px 16px;background:#fff0e7;color:#833c22;border:1px solid #e9c8b0;border-radius:8px;margin:12px 0;animation:panel-in 220ms var(--import-ease) both}
 .done{text-align:center;padding:clamp(44px,8vw,90px) 24px;overflow:hidden}.done p{color:var(--muted);margin-bottom:23px}
 .done .badge{display:inline-grid;place-items:center;border-radius:50%;width:84px;height:84px;margin-bottom:13px;background:var(--mint);color:var(--brand);box-shadow:0 0 0 9px #d9ee9229}

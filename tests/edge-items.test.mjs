@@ -288,3 +288,53 @@ test("an interrupted unfinished receipt releases its reservation during cleanup"
     env.BUCKET.failPut=false;assert.equal((await send()).status,201);assert.equal(env.BUCKET.map.size,1);
   }finally{native.close();}
 });
+
+test("manual creation retries reuse only the same owner's original request",async()=>{
+  const {env,native}=setup(),key="3".repeat(32),header={"Idempotency-Key":key},body={name:"同款无线耳机",serial:"000389"};
+  const create=(user="owner",data=body,h=header)=>api(env,"POST","/api/items",data,user,h);
+  const calls=await Promise.all([create(),create(),create()]);
+  assert.ok(calls.every(r=>r.status===201));
+  const got=await Promise.all(calls.map(r=>r.json())),iid=got[0].item.id;
+  assert.equal(new Set(got.map(r=>r.item.id)).size,1);
+  assert.equal(got.filter(x=>x.replayed).length,2);
+  assert.equal((await create("owner",{name:"不同资料"})).status,409);
+  assert.equal((await create("owner",body,{"Idempotency-Key":"bad"})).status,422);
+  await api(env,"PATCH","/api/items/"+iid,{model:"其他设备修改"});
+  assert.equal((await(await create()).json()).item.model,"其他设备修改");
+  const other=(await(await create("other")).json()).item.id;
+  const fresh=(await(await create("owner",body,{"Idempotency-Key":"4".repeat(32)})).json()).item.id;
+  const imported=(await(await api(env,"POST","/api/items/import",{import_id:key,rows:[body]})).json()).ids[0];
+  assert.equal(new Set([iid,other,fresh,imported]).size,4);
+  assert.equal((await api(env,"DELETE","/api/items/"+iid)).status,200);
+  assert.equal((await create()).status,410);
+  assert.equal((await(await api(env,"GET","/api/items")).json()).items.length,2);
+  const r=native.prepare("SELECT digest,result_json FROM item_import_batches WHERE owner_id=? AND batch_id=?").get("owner","create:"+key);
+  assert.equal(r.digest,"");assert.equal(r.result_json,"{}");
+});
+
+test("service entry retries protect original records and deletions",async()=>{
+  const {env,native}=setup(),one=await create(env),two=await create(env),other=(await(await api(env,"POST","/api/items",{name:"另一账户的显示器"},"other")).json()).item;
+  try{
+    const key="7".repeat(32),headers={"Idempotency-Key":key},body={kind:"保养",title:"镜头清洁",date:"2026-12-30"};
+    const save=(iid=one.id,user="owner",data=body,h=headers)=>api(env,"POST","/api/items/"+iid+"/events",data,user,h);
+    const results=await Promise.all([save(),save(),save()]);assert.ok(results.every(r=>r.status===201));
+    const got=await Promise.all(results.map(r=>r.json())),eid=got[0].item.events[0].id;
+    assert.ok(got.every(r=>r.item.events.length===1));assert.equal(got.filter(r=>r.replayed).length,2);
+    assert.equal(new Set(got.map(r=>r.item.updated_at)).size,1);
+    assert.equal((await save(one.id,"owner",{...body,notes:"另一次"})).status,409);
+    assert.equal((await save(one.id,"owner",body,{"Idempotency-Key":"bad"})).status,422);
+    assert.equal((await save(one.id,"other")).status,404);assert.equal((await save(two.id)).status,409);
+    assert.equal((await api(env,"DELETE","/api/items/"+two.id+"/events/"+eid)).status,404);
+    assert.ok((await(await save()).json()).replayed);
+    assert.equal((await save(other.id,"other")).status,201);
+    assert.equal((await api(env,"DELETE","/api/items/"+one.id+"/events/"+eid)).status,200);
+    assert.equal((await save()).status,410);
+    const tomb=k=>native.prepare("SELECT digest,result_json FROM item_import_batches WHERE owner_id=? AND batch_id=?").get("owner","event:"+k);
+    assert.equal(tomb(key).digest,"");assert.equal(tomb(key).result_json,"{}");
+    const next="8".repeat(32),h={"Idempotency-Key":next};
+    assert.equal((await save(one.id,"owner",body,h)).status,201);
+    await api(env,"DELETE","/api/items/"+one.id);
+    assert.equal((await save(one.id,"owner",body,h)).status,404);
+    assert.equal(tomb(next).digest,"");assert.equal(tomb(next).result_json,"{}");
+  }finally{native.close();}
+});

@@ -240,10 +240,20 @@ export async function itemsRoute(req,env,path,user){
         (SELECT count(*) FROM item_events e WHERE e.item_id=i.id) AS event_count,
         (SELECT count(*) FROM item_attachments a WHERE a.item_id=i.id AND a.state='ready') AS attachment_count
         FROM items i WHERE i.owner_id=? ORDER BY i.updated_at DESC,i.id`,uid));
-      return json({items:records,capabilities:{archive_status:true,restore_empty:true,attachment_idempotency:true}});
+      return json({items:records,capabilities:{archive_status:true,restore_empty:true,attachment_idempotency:true,creation_idempotency:true,event_idempotency:true,pass_idempotency:true}});
     }
     if(method==="POST"){
       const data=itemInput(await jsonBody(req));if(!data.name)fail(422,"请填写物品名称。");checkDates(data);
+      const key=req.headers.get("Idempotency-Key");
+      if(key!==null){
+        if(!validID(key))fail(422,"建档请求标记无效，请重新打开表单。");
+        const normalized=Object.fromEntries(Object.entries(data).sort(([a],[z])=>a<z?-1:a>z?1:0));
+        const saved=await saveRows(env,uid,[normalized],"create:"+key,false,true);
+        let item;
+        try{item=await itemDetail(env,uid,saved.ids[0]);}
+        catch(err){if(err instanceof Response&&err.status===404)fail(410,"这份档案已被删除，没有重新创建。");throw err;}
+        return json({item,replayed:saved.replayed},201);
+      }
       const t=now(),newId=id(),v={...data,id:newId,owner_id:uid,created_at:t,updated_at:t},keys=Object.keys(v);
       const result=await sql(env,`INSERT INTO items(${keys.join(",")}) SELECT ${placeholders(keys)}
         WHERE (SELECT count(*) FROM items WHERE owner_id=?)<?`,...Object.values(v),uid,MAX_ITEMS).run();
@@ -269,7 +279,15 @@ export async function itemsRoute(req,env,path,user){
       if(expected!==null&&expected!=='"'+base.updated_at+'"')fail(412,"此物品资料已更新，请核对最新内容再决定是否删除。");
       const [documentIDs,result]=await env.DB.batch([ownedAttachmentIDsStatement(env,uid,iid),
         expected===null?sql(env,"DELETE FROM items WHERE id=? AND owner_id=?",iid,uid):
-          sql(env,"DELETE FROM items WHERE id=? AND owner_id=? AND updated_at=?",iid,uid,base.updated_at)]);
+          sql(env,"DELETE FROM items WHERE id=? AND owner_id=? AND updated_at=?",iid,uid,base.updated_at),
+        sql(env,`UPDATE item_import_batches SET digest='',result_json='{}' WHERE owner_id=?
+          AND batch_id>='create:' AND batch_id<'create;' AND json_extract(result_json,'$.ids[0]')=?
+          AND NOT EXISTS(SELECT 1 FROM items WHERE id=?)`,uid,iid,iid),
+        sql(env,`UPDATE item_import_batches SET digest='',result_json='{}' WHERE owner_id=?
+          AND batch_id>='event:' AND batch_id<'event;' AND json_extract(result_json,'$.item')=?
+          AND NOT EXISTS(SELECT 1 FROM items WHERE id=?)`,uid,iid,iid),
+        sql(env,`DELETE FROM item_import_batches WHERE owner_id=? AND batch_id>=? AND batch_id<?
+          AND NOT EXISTS(SELECT 1 FROM items WHERE id=?)`,uid,"pass:"+iid+":","pass:"+iid+";",iid)]);
       if(!changed(result)){
         await own(env,uid,iid);
         fail(412,"此物品资料已更新，请核对最新内容再决定是否删除。");
@@ -299,13 +317,33 @@ export async function itemsRoute(req,env,path,user){
       if(Object.keys(data).some(k=>!["date","kind","title","notes"].includes(k)))fail(422,"包含无法识别的服务记录信息。");
       const dt=calendarDate(data.date);if(!dt)fail(422,"请填写记录日期。");
       const title=clean(data.title,"记录标题",160,true),kind=clean(data.kind,"记录类型",40)||"记录",notes=clean(data.notes,"记录说明",4000,false,true),eid=id(),t=now();
-      const result=await env.DB.batch([
-        sql(env,`INSERT INTO item_events(id,item_id,kind,title,date,notes,created_at) SELECT ?,i.id,?,?,?,?,? FROM items i
-          WHERE i.id=? AND i.owner_id=? AND (SELECT count(*) FROM item_events WHERE item_id=i.id)<?
-          AND (SELECT count(*) FROM item_events e JOIN items j ON e.item_id=j.id WHERE j.owner_id=?)<?`,eid,kind,title,dt,notes,t,iid,uid,MAX_EVENTS,uid,MAX_ACCOUNT_EVENTS),
-        sql(env,"UPDATE items SET updated_at="+bumpStamp+" WHERE id=? AND owner_id=? AND EXISTS(SELECT 1 FROM item_events WHERE id=?)",t,iid,uid,eid)
-      ]);
-      if(!changed(result[0])){
+      const key=req.headers.get("Idempotency-Key");
+      if(key!==null&&!validID(key))fail(422,"保存标记无效，请重新打开表单。");
+      const attempt=key?id():null,receipt=key?"event:"+key:null,hash=key?await digestString(JSON.stringify([iid,kind,title,dt,notes])):null;
+      const admit=`FROM items i WHERE i.id=? AND i.owner_id=?
+        AND (SELECT count(*) FROM item_events WHERE item_id=i.id)<?
+        AND (SELECT count(*) FROM item_events e JOIN items j ON e.item_id=j.id WHERE j.owner_id=?)<?`;
+      const limits=[iid,uid,MAX_EVENTS,uid,MAX_ACCOUNT_EVENTS],whenReceipt=receipt?
+        " AND EXISTS(SELECT 1 FROM item_import_batches WHERE owner_id=? AND batch_id=? AND attempt=?)":"";
+      const ops=[];
+      if(receipt){
+        ops.push(sql(env,`DELETE FROM item_import_batches WHERE owner_id=? AND batch_id>='event:'
+          AND batch_id<'event;' AND created_at<?`,uid,new Date(Date.now()-2*86400000).toISOString()));
+        ops.push(sql(env,`INSERT OR IGNORE INTO item_import_batches(owner_id,batch_id,digest,result_json,attempt,created_at)
+          SELECT ?,?,?,?,?,? ${admit}`,uid,receipt,hash,JSON.stringify({item:iid,event:eid}),attempt,t,...limits));
+      }
+      const writeIndex=ops.length;
+      ops.push(sql(env,`INSERT INTO item_events(id,item_id,kind,title,date,notes,created_at)
+        SELECT ?,i.id,?,?,?,?,? ${admit}${whenReceipt}`,eid,kind,title,dt,notes,t,...limits,...(receipt?[uid,receipt,attempt]:[])),
+        sql(env,"UPDATE items SET updated_at="+bumpStamp+" WHERE id=? AND owner_id=? AND EXISTS(SELECT 1 FROM item_events WHERE id=?)",t,iid,uid,eid));
+      if(receipt)ops.push(sql(env,"SELECT digest,attempt FROM item_import_batches WHERE owner_id=? AND batch_id=?",uid,receipt));
+      const result=await env.DB.batch(ops),prior=receipt?result.at(-1).results[0]:null;
+      if(prior){
+        if(!prior.digest)fail(410,"这条售后记录已被删除，没有重新添加。");
+        if(prior.digest!==hash)fail(409,"这次保存对应其他内容，请核对物品档案。");
+        return json({item:await itemDetail(env,uid,iid),replayed:prior.attempt!==attempt},201);
+      }
+      if(!changed(result[writeIndex])){
         await own(env,uid,iid);
         const total=await sql(env,"SELECT count(*) AS n FROM item_events e JOIN items i ON e.item_id=i.id WHERE i.owner_id=?",uid).first();
         if(Number(total.n)>=MAX_ACCOUNT_EVENTS)fail(409,"每个账户最多可保存 5000 条售后记录。");
@@ -317,7 +355,10 @@ export async function itemsRoute(req,env,path,user){
       if(!validID(child))miss();
       const result=await env.DB.batch([
         sql(env,"UPDATE items SET updated_at="+bumpStamp+" WHERE id=? AND owner_id=? AND EXISTS(SELECT 1 FROM item_events WHERE id=? AND item_id=?)",now(),iid,uid,child,iid),
-        sql(env,"DELETE FROM item_events WHERE id=? AND item_id IN (SELECT id FROM items WHERE id=? AND owner_id=?)",child,iid,uid)
+        sql(env,"DELETE FROM item_events WHERE id=? AND item_id IN (SELECT id FROM items WHERE id=? AND owner_id=?)",child,iid,uid),
+        sql(env,`UPDATE item_import_batches SET digest='',result_json='{}' WHERE owner_id=?
+          AND batch_id>='event:' AND batch_id<'event;' AND json_extract(result_json,'$.event')=?
+          AND json_extract(result_json,'$.item')=? AND NOT EXISTS(SELECT 1 FROM item_events WHERE id=?)`,uid,child,iid,child)
       ]);
       if(!changed(result[1]))miss();return json({item:await itemDetail(env,uid,iid)});
     }
@@ -360,13 +401,16 @@ async function importBatch(req,env,uid){
       normalized.push(Object.fromEntries(Object.entries(parsed).sort(([a],[z])=>a<z?-1:a>z?1:0)));
     }catch(e){if(e instanceof Response){const msg=await e.json();fail(422,`第 ${i+1} 条：${msg.detail}`);}throw e;}
   }
-  const hash=await digestString((b.require_empty?"require_empty\n":"")+JSON.stringify(normalized)), stamp=now(),attempt=id(),ids=normalized.map(()=>id());
+  return json(await saveRows(env,uid,normalized,b.import_id,b.require_empty));
+}
+async function saveRows(env,uid,normalized,batchId,requireEmpty,manual=false){
+  const hash=await digestString((requireEmpty?"require_empty\n":"")+JSON.stringify(normalized)), stamp=now(),attempt=id(),ids=normalized.map(()=>id());
   const result={ids,imported:ids.length};
   // An idempotency receipt and a single INSERT ... SELECT run in one D1 transaction.
   // json_each avoids one statement per row and the host-parameter maximum.
   const receipt=sql(env,`INSERT OR IGNORE INTO item_import_batches(owner_id,batch_id,digest,result_json,attempt,created_at)
      SELECT ?,?,?,?,?,? WHERE (SELECT count(*) FROM items WHERE owner_id=?)+?<=? AND (?=0 OR NOT EXISTS(SELECT 1 FROM items WHERE owner_id=?))`,
-     uid,b.import_id,hash,JSON.stringify(result),attempt,stamp,uid,ids.length,MAX_ITEMS,b.require_empty?1:0,uid);
+     uid,batchId,hash,JSON.stringify(result),attempt,stamp,uid,ids.length,MAX_ITEMS,requireEmpty?1:0,uid);
   const cols=["id",...itemKeys,"created_at","updated_at"];
   const records=normalized.map((r,i)=>({
     name:r.name,category:"",brand:"",model:"",purchased_on:null,return_until:null,warranty_until:null,
@@ -375,13 +419,16 @@ async function importBatch(req,env,uid){
   const insert=sql(env,`INSERT INTO items(owner_id,${cols.join(",")})
     SELECT ?,${cols.map(k=>"json_extract(value, '$."+k+"')").join(",")} FROM json_each(?)
     WHERE EXISTS(SELECT 1 FROM item_import_batches WHERE owner_id=? AND batch_id=? AND attempt=?)`,
-    uid,JSON.stringify(records),uid,b.import_id,attempt);
-  const out=await env.DB.batch([receipt,insert,
-    sql(env,"SELECT digest,result_json,attempt FROM item_import_batches WHERE owner_id=? AND batch_id=?",uid,b.import_id)]);
-  const stored=out[2].results[0];
-  if(!stored)fail(409,b.require_empty?"目标账户已有资料，未执行首次恢复。":"本批导入后会超出 1000 件上限，未写入任何物品。");
-  if(stored.digest!==hash)fail(409,"本次导入内容已更改，请重新预览。");
-  return json({...JSON.parse(stored.result_json),replayed:stored.attempt!==attempt});
+    uid,JSON.stringify(records),uid,batchId,attempt);
+  const clean=manual?[sql(env,`DELETE FROM item_import_batches WHERE owner_id=? AND batch_id>='create:'
+      AND batch_id<'create;' AND created_at<?`,uid,new Date(Date.now()-2*86400000).toISOString())]:[];
+  const out=await env.DB.batch([...clean,receipt,insert,
+    sql(env,"SELECT digest,result_json,attempt FROM item_import_batches WHERE owner_id=? AND batch_id=?",uid,batchId)]);
+  const stored=out.at(-1).results[0];
+  if(!stored)fail(409,manual?"每个账户最多保存 1000 件物品。":requireEmpty?"目标账户已有资料，未执行首次恢复。":"本批导入后会超出 1000 件上限，未写入任何物品。");
+  if(manual&&!stored.digest)fail(410,"这份档案已被删除，没有重新创建。");
+  if(stored.digest!==hash)fail(409,manual?"此建档请求已保存其他内容，请回到物品库核对。":"本次导入内容已更改，请重新预览。");
+  return {...JSON.parse(stored.result_json),replayed:stored.attempt!==attempt};
 }
 
 const sheetCols=[["name","物品名称"],["category","分类"],["brand","品牌"],["model","型号"],["purchased_on","购买日期"],["return_until","退货截止日"],["warranty_until","保修截止日"],["merchant","商家"],["currency","币种"],["price","实付金额"],["serial","序列号"],["notes","备注"],["archived_at","归档时间"]];

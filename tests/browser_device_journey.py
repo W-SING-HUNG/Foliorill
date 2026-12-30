@@ -85,6 +85,20 @@ def device(browser, origin, profile, directory):
         p.wait_for_timeout(120)
         box = p.locator('#dialog').bounding_box()
         assert box and box['y'] >= -1 and box['y'] + box['height'] <= p.viewport_size['height'] + 1, (profile, stage, box, p.viewport_size)
+    def dates_fit(form, stage):
+        # Compare to the browser's own intrinsic width, including localized date
+        # segments, native picker, author font and padding. scrollWidth on the
+        # host alone does not detect clipping inside a native control.
+        sizes = form.locator('input[type="date"]').evaluate_all("""nodes => nodes.map(input => {
+            const probe = input.cloneNode();
+            probe.removeAttribute('name'); probe.removeAttribute('id'); probe.tabIndex = -1;
+            probe.style.cssText = 'position:absolute;visibility:hidden;inline-size:max-content;max-inline-size:none;min-inline-size:0';
+            input.parentElement.append(probe);
+            const preferred = probe.getBoundingClientRect().width;
+            probe.remove();
+            return {name:input.name, actual:input.getBoundingClientRect().width, preferred};
+        })""")
+        assert len(sizes) == 3 and all(row['preferred'] > 0 and row['actual'] + 1 >= row['preferred'] for row in sizes), (profile, stage, sizes)
     def save(p):
         press(p, p.locator('#modal-form [type=submit]'), 'dialog-confirm')
     def navigate(p, route):
@@ -155,9 +169,11 @@ def device(browser, origin, profile, directory):
         form.locator('[name=purchased_on]').fill((date.today()-timedelta(days=20)).isoformat())
         form.locator('[name=warranty_until]').fill((date.today()+timedelta(days=14)).isoformat())
         dialog_ok(page,'new-item-portrait')
+        dates_fit(form, 'portrait dates')
         if touch:
             rotate(page,'new-item-landscape',True)
             dialog_ok(page,'new-item-landscape')
+            dates_fit(form, 'landscape dates')
             expect(form.locator('[name=name]')).to_have_value('Field 35 便携相机')
             expect(form.locator('[name=model]')).to_have_value('F35-S')
             rotate(page,'new-item-portrait',False)

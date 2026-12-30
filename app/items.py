@@ -368,15 +368,27 @@ def list_items(user=Depends(require_user)):
             (SELECT count(*) FROM item_events e WHERE e.item_id=i.id) AS event_count,
             (SELECT count(*) FROM item_attachments a WHERE a.item_id=i.id) AS attachment_count
             FROM items i WHERE i.owner_id=? ORDER BY i.updated_at DESC,i.id""",(user["id"],))
-        return {"items":[dict(r) for r in rows],"capabilities":{"archive_status":True,"restore_empty":True,"attachment_idempotency":True}}
+        return {"items":[dict(r) for r in rows],"capabilities":{"archive_status":True,"restore_empty":True,"attachment_idempotency":True,"creation_idempotency":True,"event_idempotency":True,"pass_idempotency":True}}
 
 
 @router.post("",status_code=201)
-def create_item(body:ItemFields,user=Depends(require_user)):
+def create_item(body:ItemFields,user=Depends(require_user),
+                creation_key:str|None=Header(default=None,alias="Idempotency-Key")):
     data=body.model_dump(exclude_unset=True)
     if not data.get("name"):
         _error(422,"请填写物品名称。")
     _check_dates(data)
+    if creation_key is not None:
+        if not _ID.fullmatch(creation_key):
+            _error(422,"建档请求标记无效，请重新打开表单。")
+        uid=user["id"]
+        # Separate manual creation from imported sheets even when their keys coincide.
+        saved=_save_rows([data],uid,"create:"+creation_key,manual=True)
+        with closing(connection()) as db,db:
+            db.execute("BEGIN")
+            if not db.execute("SELECT 1 FROM items WHERE id=? AND owner_id=?",(saved["ids"][0],uid)).fetchone():
+                _error(410,"这份档案已被删除，没有重新创建。")
+            return {"item":_detail(db,uid,saved["ids"][0]),"replayed":saved["replayed"]}
     now=_now(); item_id=_new_id(); uid=user["id"]
     data.update(id=item_id,owner_id=uid,created_at=now,updated_at=now)
     with closing(connection()) as db,db:
@@ -410,28 +422,39 @@ def import_items(body:ImportPayload,user=Depends(require_user)):
         except ValueError:
             _error(422,f"第 {idx} 条：有一项信息格式不正确。")
         normalized.append(row)
+    return _save_rows(normalized,uid,body.import_id,require_empty=body.require_empty)
+
+
+def _save_rows(normalized,uid,batch_id,*,require_empty=False,manual=False):
+    """Atomically persist rows and the owner-scoped receipt for retries."""
     payload=json.dumps(normalized,ensure_ascii=False,sort_keys=True,separators=(",",":"))
-    if body.require_empty:
+    if require_empty:
         payload="require_empty\n"+payload
     digest=hashlib.sha256(payload.encode("utf-8")).hexdigest()
     with closing(connection()) as conn,conn:
         conn.execute("BEGIN IMMEDIATE")
-        previous=conn.execute("SELECT digest,result_json FROM item_import_batches WHERE owner_id=? AND batch_id=?",(uid,body.import_id)).fetchone()
+        if manual:
+            # Only short-lived receipts, containing no original field values.
+            cutoff=(datetime.now(timezone.utc)-timedelta(days=2)).isoformat(timespec="microseconds").replace("+00:00","Z")
+            conn.execute("DELETE FROM item_import_batches WHERE owner_id=? AND batch_id>='create:' AND batch_id<'create;' AND created_at<?",(uid,cutoff))
+        previous=conn.execute("SELECT digest,result_json FROM item_import_batches WHERE owner_id=? AND batch_id=?",(uid,batch_id)).fetchone()
         if previous:
-            if previous["digest"]!=digest:_error(409,"本次导入内容已更改，请重新预览。")
+            if manual and not previous["digest"]:_error(410,"这份档案已被删除，没有重新创建。")
+            if previous["digest"]!=digest:
+                _error(409,"此建档请求已保存其他内容，请回到物品库核对。" if manual else "本次导入内容已更改，请重新预览。")
             return {**json.loads(previous["result_json"]),"replayed":True}
         total=conn.execute("SELECT count(*) FROM items WHERE owner_id=?",(uid,)).fetchone()[0]
-        if body.require_empty and total:
+        if require_empty and total:
             _error(409,"目标账户已有资料，未执行首次恢复。")
         if total+len(normalized)>MAX_ITEMS:
-            _error(409,f"本批导入后会超出 {MAX_ITEMS} 件上限，未写入任何物品。")
+            _error(409,f"每个账户最多可保存 {MAX_ITEMS} 件物品。" if manual else f"本批导入后会超出 {MAX_ITEMS} 件上限，未写入任何物品。")
         ids=[]
         for row in normalized:
             iid=_new_id(); t=_now(); data={**row,"id":iid,"owner_id":uid,"created_at":t,"updated_at":t}
             conn.execute(f"INSERT INTO items({','.join(data)}) VALUES({','.join('?' for _ in data)})",tuple(data.values()))
             ids.append(iid)
         result={"imported":len(ids),"ids":ids}
-        conn.execute("INSERT INTO item_import_batches VALUES(?,?,?,?,?)",(uid,body.import_id,digest,json.dumps(result),_now()))
+        conn.execute("INSERT INTO item_import_batches VALUES(?,?,?,?,?)",(uid,batch_id,digest,json.dumps(result),_now()))
         return {**result,"replayed":False}
 
 
@@ -542,23 +565,49 @@ def delete_item(item_id:str,user=Depends(require_user),if_match:str | None=Heade
                 _error(412,"此物品资料已更新，请核对最新内容再决定是否删除。")
             paths=[_storage_root(db)/(r[0]+".bin") for r in db.execute("SELECT id FROM item_attachments WHERE item_id=?",(item_id,))]
             db.execute("DELETE FROM items WHERE id=?",(item_id,))
+            db.execute("""UPDATE item_import_batches SET digest='',result_json='{}'
+                       WHERE owner_id=? AND batch_id>='create:' AND batch_id<'create;'
+                       AND json_extract(result_json,'$.ids[0]')=?""",(user["id"],item_id))
+            db.execute("""UPDATE item_import_batches SET digest='',result_json='{}' WHERE owner_id=?
+                       AND batch_id>='event:' AND batch_id<'event;' AND json_extract(result_json,'$.item')=?""",(user["id"],item_id))
+            db.execute("""DELETE FROM item_import_batches WHERE owner_id=? AND batch_id>=? AND batch_id<?""",
+                       (user["id"],f"pass:{item_id}:",f"pass:{item_id};"))
         for p in paths:
             p.unlink(missing_ok=True)
     return {"ok":True}
 
 
 @router.post("/{item_id}/events",status_code=201)
-def add_event(item_id:str,body:EventFields,user=Depends(require_user)):
+def add_event(item_id:str,body:EventFields,user=Depends(require_user),
+              creation_key:str|None=Header(default=None,alias="Idempotency-Key")):
+    uid=user["id"]
+    if creation_key is not None and not _ID.fullmatch(creation_key):
+        _error(422,"保存标记无效，请重新打开表单。")
+    kind=body.kind or "记录"; receipt="event:"+creation_key if creation_key else None
     with closing(connection()) as db, db:
-        db.execute("BEGIN IMMEDIATE"); _select_item(db,user["id"],item_id)
+        db.execute("BEGIN IMMEDIATE"); _select_item(db,uid,item_id)
+        if receipt:
+            payload=json.dumps([item_id,kind,body.title,body.date,body.notes],ensure_ascii=False,separators=(",",":"))
+            digest=hashlib.sha256(payload.encode("utf-8")).hexdigest()
+            cutoff=(datetime.now(timezone.utc)-timedelta(days=2)).isoformat(timespec="microseconds").replace("+00:00","Z")
+            db.execute("DELETE FROM item_import_batches WHERE owner_id=? AND batch_id>='event:' AND batch_id<'event;' AND created_at<?",(uid,cutoff))
+            prior=db.execute("SELECT digest FROM item_import_batches WHERE owner_id=? AND batch_id=?",(uid,receipt)).fetchone()
+            if prior:
+                if not prior["digest"]:_error(410,"这条售后记录已被删除，没有重新添加。")
+                if prior["digest"]!=digest:_error(409,"这次保存对应其他内容，请核对物品档案。")
+                return {"item":_detail(db,uid,item_id),"replayed":True}
         if db.execute("SELECT count(*) FROM item_events WHERE item_id=?",(item_id,)).fetchone()[0]>=MAX_EVENTS:
             _error(409,f"每件物品最多可保存 {MAX_EVENTS} 条记录。")
-        if db.execute("SELECT count(*) FROM item_events e JOIN items i ON e.item_id=i.id WHERE i.owner_id=?",(user["id"],)).fetchone()[0]>=MAX_ACCOUNT_EVENTS:
+        if db.execute("SELECT count(*) FROM item_events e JOIN items i ON e.item_id=i.id WHERE i.owner_id=?",(uid,)).fetchone()[0]>=MAX_ACCOUNT_EVENTS:
             _error(409,f"每个账户最多可保存 {MAX_ACCOUNT_EVENTS} 条售后记录。")
+        eid=_new_id(); stamp=_now()
         db.execute("INSERT INTO item_events(id,item_id,kind,title,date,notes,created_at) VALUES(?,?,?,?,?,?,?)",
-               (_new_id(),item_id,body.kind or "记录",body.title,body.date,body.notes,_now()))
+               (eid,item_id,kind,body.title,body.date,body.notes,stamp))
+        if receipt:
+            db.execute("""INSERT INTO item_import_batches(owner_id,batch_id,digest,result_json,created_at)
+                       VALUES(?,?,?,?,?)""",(uid,receipt,digest,json.dumps({"item":item_id,"event":eid}),stamp))
         _touch(db,item_id)
-        return {"item":_detail(db,user["id"],item_id)}
+        return {"item":_detail(db,uid,item_id),**({"replayed":False} if receipt else {})}
 
 
 @router.delete("/{item_id}/events/{event_id}")
@@ -568,6 +617,8 @@ def remove_event(item_id:str,event_id:str,user=Depends(require_user)):
         db.execute("BEGIN IMMEDIATE"); _select_item(db,user["id"],item_id)
         if db.execute("DELETE FROM item_events WHERE item_id=? AND id=?",(item_id,event_id)).rowcount!=1:
             _error(404,"没有找到这条售后记录。")
+        db.execute("""UPDATE item_import_batches SET digest='',result_json='{}' WHERE owner_id=?
+                   AND batch_id>='event:' AND batch_id<'event;' AND json_extract(result_json,'$.event')=?""",(user["id"],event_id))
         _touch(db,item_id)
         return {"item":_detail(db,user["id"],item_id)}
 

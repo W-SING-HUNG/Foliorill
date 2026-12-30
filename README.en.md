@@ -6,7 +6,7 @@
 
 **Keep receipts, warranty dates and repairs together, item by item.** When a camera needs a repair, find the original receipt and assemble the documents the shop needs. When you sell it, pass on only the information you choose.
 
-[Run locally](#run-locally) · [Self-hosting guide](docs/deployment.md) · [1.6.2 release notes](docs/releases/v1.6.2.md) · [MIT license](LICENSE)
+[Download the release](https://github.com/W-SING-HUNG/Foliorill/releases/latest) · [Run locally](#run-locally) · [Self-hosting guide](docs/deployment.md) · [1.6.3 release notes](docs/releases/v1.6.3.md) · [MIT license](LICENSE)
 
 ![The private inventory on desktop, with items, upcoming deadlines and supporting documents](docs/media/workspace.jpg)
 
@@ -64,6 +64,8 @@ python3.12 scripts/start.py
 ```
 
 When application startup completes, open **http://127.0.0.1:8000**. Explore the fictional public example or create an account and save your recovery key. The first launch prepares a project-local environment using the locked dependencies; later starts can reuse it offline. Your records live in `data/`, and the launcher listens on loopback only. Press Ctrl+C to stop, use `--port 8001` if you need a different port, or choose your own storage directory with `--data-dir`.
+
+For a GitHub download, choose the versioned `Foliorill-…-source.zip` and its matching `.sha256` asset. See [download verification and installation troubleshooting](docs/quickstart.en.md#verify-the-download). Upgrading an existing library? Keep the old data directory and follow the [upgrade guide](docs/deployment.md#从旧版本升级); a newly extracted source folder initially has its own empty library.
 
 ### Docker
 

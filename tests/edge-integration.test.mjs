@@ -114,7 +114,7 @@ test("a stale bound browser cannot write another account or clear its session",a
       const r=await current(method,p,body,h);
       assert.equal(r.status,409,p);assert.equal((await r.json()).code,"ACCOUNT_CHANGED");
     }
-    assert.deepEqual(await(await current("GET","/api/items")).json(),{items:[],capabilities:{archive_status:true,restore_empty:true,attachment_idempotency:true}});
+    assert.deepEqual(await(await current("GET","/api/items")).json(),{items:[],capabilities:{archive_status:true,restore_empty:true,attachment_idempotency:true,creation_idempotency:true,event_idempotency:true,pass_idempotency:true}});
     assert.equal((await(await current("GET","/api/auth/me")).json()).user.name,"current");
     assert.equal((await guest("GET","/api/items",undefined,h)).status,401);
     const recovery=await current("POST","/api/auth/recover",recover);
@@ -260,5 +260,37 @@ test("different restore identities cannot race the empty-account guard",async()=
     const replay=await(await call("POST","/api/items/import",payload)).json();assert.equal(replay.replayed,true);assert.deepEqual(replay.ids,success.ids);
     assert.equal((await(await a("GET","/api/items")).json()).items.length,1);
     assert.equal((await call("POST","/api/items/import",{...payload,require_empty:false})).status,409);
+  }finally{native.close();}
+});
+
+test("lost share confirmation retries the same snapshot and never revives a revoked link",async()=>{
+  const {client,native}=fixture(),a=client(),b=client(),v=client();
+  try{
+    for(const [c,email] of [[a,"share-owner@example.test"],[b,"share-bystander@example.test"]])
+      assert.equal((await c("POST","/api/auth/register",{name:"试用",email,password:"A blue camera on a shelf 74!"})).status,201);
+    const item=(await(await a("POST","/api/items",{name:"相机",brand:"初始品牌",notes:"private",serial:"hidden"})).json()).item;
+    const path="/api/items/"+item.id,url=path+"/passes",headers={"Idempotency-Key":"7".repeat(32)},body={fields:["brand"],expires_days:1};
+    const replies=await Promise.all(Array.from({length:3},()=>a("POST",url,body,headers)));
+    for(const r of replies)assert.equal(r.status,201);
+    const results=await Promise.all(replies.map(r=>r.json())),original=results[0].pass;
+    assert(results.every(x=>x.pass.id===original.id&&x.pass.url===original.url));
+    assert.deepEqual(results.map(x=>x.replayed).sort(),[false,true,true]);
+    assert.equal((await b("POST",url,body,headers)).status,404);
+    assert.equal((await a("POST",url,body,{"Idempotency-Key":"bad"})).status,422);
+    assert.equal((await a("POST",url,{...body,fields:["model"]},headers)).status,409);
+    await a("PATCH",path,{brand:"更新后品牌"});
+    const retry=(await(await a("POST",url,body,headers)).json()).pass;
+    assert.deepEqual(retry,original);
+    const publicURL=original.url.replace("/p/","/api/public/");
+    assert.deepEqual((await(await v("GET",publicURL)).json()).item,{name:"相机",brand:"初始品牌"});
+    const second=(await(await a("POST",url,body,{"Idempotency-Key":"8".repeat(32)})).json()).pass;
+    assert.notEqual(second.id,original.id);
+    assert.equal((await a("DELETE",url+"/"+original.id)).status,204);
+    assert.equal((await a("POST",url,body,headers)).status,410);
+    assert.equal((await v("GET",publicURL)).status,404);
+    assert.deepEqual((await(await a("GET",url)).json()).passes,[second]);
+    native.prepare("UPDATE passports SET expires_at='2000-01-01T00:00:00.000Z' WHERE id=?").run(second.id);
+    assert.equal((await a("POST",url,body,{"Idempotency-Key":"8".repeat(32)})).status,410);
+    assert.deepEqual((await(await a("GET",url)).json()).passes,[]);
   }finally{native.close();}
 });

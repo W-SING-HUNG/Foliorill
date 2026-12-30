@@ -6,6 +6,22 @@
 | 单机长期部署 | Docker Compose 或 Python 服务，持久数据目录、HTTPS 与恢复演练。 |
 | 边缘运行 | [Worker、D1 和 R2](#边缘运行)，使用自有资源。 |
 
+## 下载与校验
+
+在[正式发行页](https://github.com/W-SING-HUNG/Foliorill/releases/latest)下载标有版本的 Foliorill 源码 ZIP 与同名 `.sha256`，放在同一个目录。校验文件对应项目附带的 ZIP，不适用于 GitHub 自动生成的「Source code」归档。打开 `.sha256`，第一列是预期的 64 位十六进制校验值。在该目录执行下列命令，将文件名替换为刚刚下载的 ZIP 名称：
+
+- Windows PowerShell：`Get-FileHash -Algorithm SHA256 -LiteralPath './Foliorill-VERSION-source.zip'`，核对 Hash 列（不区分大小写）。
+- macOS：`shasum -a 256 -c Foliorill-VERSION-source.zip.sha256`。
+- Linux：`sha256sum -c Foliorill-VERSION-source.zip.sha256`。
+
+校验一致再解压。若下载的是 `-compact.zip`，使用它自己的校验文件，解压后的源码相同。
+
+## 本机安装位置
+
+本机启动器会在项目中创建自己的 Python 环境。终端中的 `PIP_TARGET`、`PIP_PREFIX`、`PIP_ROOT`、`PIP_USER` 和 `PIP_PYTHON` 不会改变该环境的安装位置。自定义镜像、代理及离线包源仍可使用。
+
+如果启动器提示 pip 配置文件指定了安装位置，请为本次启动禁用文件配置：macOS / Linux 可用 `PIP_CONFIG_FILE=/dev/null python3.12 scripts/start.py`；Windows 可在新开的 PowerShell 中先执行 `$env:PIP_CONFIG_FILE='nul'`，再执行 `py -3.12 scripts/start.py`，结束后关闭该窗口。若平时通过文件指定镜像，启动前可在同一终端通过 `PIP_INDEX_URL` 指定自己的软件包源。无需改动系统配置或删除档案。
+
 ## 配置自检
 
 使用 Python 3.12 在源码目录执行。检查器只核对设置格式、相互依赖关系及当前进程的数据目录访问权限，不创建目录、不启动服务器、不连接 SMTP 或其他网络服务，也不输出邮箱凭据。

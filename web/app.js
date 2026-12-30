@@ -31,6 +31,9 @@ const S = {
   scope: "active",
   archiveAvailable: false,
   attachmentIdempotency: false,
+  creationIdempotency: false,
+  eventIdempotency: false,
+  passIdempotency: false,
   category: "",
   previousView: "cards",
   optionsOpen: false,
@@ -345,24 +348,49 @@ async function api(url, opt = {}) {
     o.body = JSON.stringify(o.body);
   }
   const controller = new AbortController();
-  const waiting = setTimeout(
-    () => controller.abort(),
-    o.body instanceof FormData || download === "zip" ? 120000 : 25000,
-  );
-  let res;
+  const timeout=o.body instanceof FormData || download==="zip" ? 120000 : 25000;
+  let waiting;
+  function progress(){
+    clearTimeout(waiting);
+    waiting=setTimeout(()=>controller.abort(),timeout);
+  }
+  progress();
   try {
-    res = await fetch(url, { ...o, signal: controller.signal });
-  } catch (error) {
-    if (error.name === "AbortError")
-      throw Error(
-        o.method && o.method !== "GET"
-          ? "暂未收到保存结果。请刷新核对后再试。"
-          : "连接超时，请重新加载。",
-      );
+    const res = await fetch(url, { ...o, signal: controller.signal });
+    return await readApiResponse(res,download,controller.signal,progress);
+  } catch(error) {
+    if(S.stale) throw Error("请重新打开物品库。");
+    if(controller.signal.aborted || error.name==="AbortError"){
+      throw Error(download ? "连接超时，请重试。" : o.method && o.method!=="GET"
+        ? "暂未收到保存结果。请刷新核对后再试。" : "连接超时，请重新加载。");
+    }
     throw error;
   } finally {
     clearTimeout(waiting);
   }
+}
+async function readDownload(res,progress){
+  // Downloads may be large. Bound idle time, not total time on a connection
+  // that is steadily delivering bytes. Ordinary JSON responses keep their deadline.
+  const type=res.headers.get("content-type")||"";
+  progress();
+  if(!res.body?.getReader) return await res.blob();
+  const stream=res.body.getReader(),parts=[];
+  let complete=false;
+  try{
+    for(;;){
+      const {done,value}=await stream.read();
+      // A private download opened under a previous account must never reach its caller.
+      if(S.stale)throw Error("请重新打开物品库。");
+      if(done){complete=true;return new Blob(parts,{type});}
+      if(value.byteLength){parts.push(value);progress();}
+    }
+  }finally{
+    if(!complete)void stream.cancel().catch(()=>{});
+    stream.releaseLock();
+  }
+}
+async function readApiResponse(res,download,signal,progress){
   if (S.stale) throw Error("请重新打开物品库。");
   if (res.status === 401) {
     if (S.viewer) stopOldAccount("当前登录已失效，请重新打开此页面。");
@@ -386,14 +414,18 @@ async function api(url, opt = {}) {
           ? "日历文件暂不可用，请重试。"
           : "文件暂不可用，请重试。",
       );
-    const file = await res.blob();
+    const file = await readDownload(res,progress);
     if (S.stale) throw Error("请重新打开物品库。");
+    if(!file.size)throw Error("未收到完整文件，请重试。");
     return file;
   }
+  if (res.status === 204) return {};
   let j;
   try {
     j = await res.json();
-  } catch {
+  } catch(error) {
+    if (signal.aborted) throw error;
+    if (res.ok) throw Error("未收到完整结果，请重新核对。");
     j = {};
   }
   if (S.stale) throw Error("请重新打开物品库。");
@@ -658,12 +690,12 @@ function resultSection() {
         btn("clear", "清除筛选", "x") +
         "</div></section>";
   return (
-    '<div class="group-heading"><span aria-live="polite">' +
+    '<div class="group-heading"><h2 aria-live="polite">' +
     (dates ? "日期清单" : S.scope === "archived" ? "已归档" : "在用物品") +
     " · " +
     n +
     (dates ? " 条" : " 件") +
-    "</span>" +
+    "</h2>" +
     (!S.archiveAvailable ? viewButtons() : "") +
     "</div>" +
     content +
@@ -878,10 +910,10 @@ function home() {
           : S.scope === "archived"
             ? '<section class="empty archive-empty">' +
               icon("archive") +
-              "<h3>还没有归档记录</h3><p>退货、转手或不再使用的物品可归档；原始凭证和历史依然能找到。</p>" +
+              "<h2>还没有归档记录</h2><p>退货、转手或不再使用的物品可归档；原始凭证和历史依然能找到。</p>" +
               btn("scope-active", "返回在用物品", "arrow") +
               "</section>"
-            : '<section class="empty"><h3>当前没有在用物品</h3><p>可以添加新物品，也可以恢复已归档的物品。</p><div class="row-actions">' +
+            : '<section class="empty"><h2>当前没有在用物品</h2><p>可以添加新物品，也可以恢复已归档的物品。</p><div class="row-actions">' +
               btn("add", "添加物品", "plus", "btn-primary") +
               btn("scope-archived", "查看已归档", "archive") +
               "</div></section>") +
@@ -893,6 +925,9 @@ async function ensureList() {
   S.items = j.items || [];
   S.archiveAvailable = j.capabilities?.archive_status === true;
   S.attachmentIdempotency = j.capabilities?.attachment_idempotency === true;
+  S.creationIdempotency = j.capabilities?.creation_idempotency === true;
+  S.eventIdempotency = j.capabilities?.event_idempotency === true;
+  S.passIdempotency = j.capabilities?.pass_idempotency === true;
   if (!S.archiveAvailable) S.scope = "active";
   S.ready = true;
 }
@@ -1455,8 +1490,10 @@ function requestClose(leaving=false) {
   block.id = "discard-panel";
   block.setAttribute("role", "status");
   block.className = "discard-panel";
-  block.innerHTML =
-    '<strong>'+(leaving?'有内容尚未保存，要离开当前页面吗？':'放弃未保存的修改？')+'</strong><div class="row-actions"><button type="button" class="btn" data-act="keep">继续填写</button><button type="button" class="btn btn-danger" data-act="discard">'+(leaving?'放弃并离开':'放弃修改')+'</button></div>';
+  const uncertain=dialog.querySelector("[data-create-unconfirmed]")?.dataset.createUnconfirmed;
+  block.innerHTML = uncertain
+    ? '<strong>保存结果尚未确认。关闭后请先到'+esc(uncertain)+'查看。</strong><div class="row-actions"><button type="button" class="btn" data-act="keep">返回核对</button><button type="button" class="btn btn-quiet" data-act="discard">关闭表单</button></div>'
+    : '<strong>'+(leaving?'有内容尚未保存，要离开当前页面吗？':'放弃未保存的修改？')+'</strong><div class="row-actions"><button type="button" class="btn" data-act="keep">继续填写</button><button type="button" class="btn btn-danger" data-act="discard">'+(leaving?'放弃并离开':'放弃修改')+'</button></div>';
   dialog.querySelector(".dbody").append(block);
   block.querySelector("[data-act=keep]").focus();
 }
@@ -1641,10 +1678,61 @@ function recordEditor(original) {
     }
   };
 }
+// Independent forms represent separate intentions, including two deliberately identical records.
+function manualEntry(enabled,{action,noun,destination}) {
+  const key=enabled ? Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("") : null;
+  let pendingBody=null,firstAttemptAt=0,locked=[];
+  return {async save(form,prepare,post) {
+    if(!key) return post(prepare(),{});
+    if(pendingBody && Date.now()-firstAttemptAt>=24*60*60*1000)
+      throw Error("这次操作已超过核对期限，请关闭表单并刷新"+destination+"查看。");
+    const body=pendingBody||prepare();
+    if(!pendingBody){
+      firstAttemptAt=Date.now();
+      locked=[...form.querySelectorAll("input,select,textarea")].filter(el=>!el.disabled);
+      for(const field of locked)field.disabled=true;
+    }
+    try{
+      const result=await post(body,{"Idempotency-Key":key});
+      delete form.dataset.createUnconfirmed;
+      return result;
+    }catch(error){
+      if(S.stale)throw error;
+      if(!error.status||error.status>=500){
+        pendingBody=body;
+        setDirty(true);
+        form.dataset.createUnconfirmed=destination;
+        const scrollArea=form.querySelector(".dbody");
+        if(scrollArea){
+          scrollArea.tabIndex=0;
+          scrollArea.setAttribute("role","group");
+          scrollArea.setAttribute("aria-label","已填写内容");
+        }
+        form.querySelector("[type=submit]").textContent="确认保存结果";
+        throw Error("暂未收到保存结果。请点“确认保存结果”，继续这一次"+noun+"。");
+      }
+      // Once an earlier success is possible, never silently recycle its key after a conflict or deletion.
+      if(error.status!==401 && !(pendingBody && [404,409,410].includes(error.status))){
+        pendingBody=null;
+        delete form.dataset.createUnconfirmed;
+        const scrollArea=form.querySelector(".dbody");
+        if(scrollArea){
+          scrollArea.removeAttribute("tabindex");
+          scrollArea.removeAttribute("role");
+          scrollArea.removeAttribute("aria-label");
+        }
+        for(const field of locked)field.disabled=false;
+        form.querySelector("[type=submit]").textContent=action;
+      }
+      throw error;
+    }
+  }};
+}
 function itemForm(edit = false) {
   const i = edit ? S.item : {};
   if (!i) return;
   const merge = edit ? recordEditor(i) : null;
+  const entry=manualEntry(!edit && S.creationIdempotency,{action:"创建档案",noun:"建档",destination:"物品库"});
   const cat = i.category || "",
     currency = i.currency || "CNY";
   const currs = [
@@ -1716,19 +1804,19 @@ function itemForm(edit = false) {
       edit ? "保存修改" : "创建档案",
     ),
     async (form) => {
-      const b = Object.fromEntries(new FormData(form));
-      b.name = b.name.trim();
-      if (!b.name) throw Error("请填写物品名称。");
-      for (const k of [
-        "purchased_on",
-        "warranty_until",
-        "return_until",
-        "price",
-      ])
-        if (b[k] === "") b[k] = null;
-      const item = edit
-        ? await merge(form, b)
-        : (await api("/api/items", { method: "POST", body: b })).item;
+      const prepare=()=>{
+        const b=Object.fromEntries(new FormData(form));
+        b.name=b.name.trim();
+        if(!b.name)throw Error("请填写物品名称。");
+        for(const k of ["purchased_on","warranty_until","return_until","price"])
+          if(b[k]==="") b[k]=null;
+        return b;
+      };
+      const item=edit ? await merge(form,prepare()) : await entry.save(form,prepare,async(body,headers)=>{
+        const {item}=await api("/api/items",{method:"POST",body,headers});
+        if(!item?.id)throw Error("暂未收到完整保存结果。");
+        return item;
+      });
       upsert(item);
       if (edit) {
         detail();
@@ -1742,6 +1830,7 @@ function itemForm(edit = false) {
   );
 }
 function eventForm() {
+  const entry=manualEntry(S.eventIdempotency,{action:"保存记录",noun:"保存记录",destination:"这份物品档案"});
   const i = S.item,
     content =
       label(
@@ -1766,11 +1855,14 @@ function eventForm() {
   openModal(
     dialogFrame("添加使用记录", i.name, content, "保存记录"),
     async (f) => {
-      const b = Object.fromEntries(new FormData(f));
-      if (!b.title.trim()) throw Error("请填写记录名称。");
-      const { item } = await api(path(i.id) + "/events", {
-        method: "POST",
-        body: b,
+      const item=await entry.save(f,()=>{
+        const b=Object.fromEntries(new FormData(f));
+        if(!b.title.trim())throw Error("请填写记录名称。");
+        return b;
+      },async(body,headers)=>{
+        const {item}=await api(path(i.id)+"/events",{method:"POST",body,headers});
+        if(!item?.id)throw Error("暂未收到完整保存结果。");
+        return item;
       });
       upsert(item);
       detail();
@@ -1813,6 +1905,7 @@ function uploadForm() {
 }
 function shareForm() {
   const i = S.item;
+  const entry=manualEntry(S.passIdempotency,{action:"生成交接卡",noun:"生成交接卡",destination:"这份物品档案的交接卡"});
   const options = Object.keys(fields).filter((k) => i[k]);
   const content =
     '<p class="help">物品名称始终显示，其他资料由你选择。接收人可以把卡片存入自己的物续笺。</p><div class="choices">' +
@@ -1838,15 +1931,15 @@ function shareForm() {
   openModal(
     dialogFrame("制作交接卡", i.name, content, "生成交接卡"),
     async (f) => {
-      const fd = new FormData(f),
-        { pass } = await api(path(i.id) + "/passes", {
-          method: "POST",
-          body: {
-            fields: fd.getAll("fields"),
-            expires_days: Number(fd.get("days")),
-          },
-        });
-      S.passes = [pass, ...S.passes];
+      const pass=await entry.save(f,()=>{
+        const fd=new FormData(f);
+        return {fields:fd.getAll("fields"),expires_days:Number(fd.get("days"))};
+      },async(body,headers)=>{
+        const value=await api(path(i.id)+"/passes",{method:"POST",body,headers});
+        if(!value?.pass?.id || !shareURL(value.pass.url)) throw Error("暂未收到完整交接卡链接。");
+        return value.pass;
+      });
+      S.passes = [pass, ...S.passes.filter(p=>p.id!==pass.id)];
       detail();
       const u = shareURL(pass.url);
       if (u) {
@@ -2294,7 +2387,8 @@ document.addEventListener("click", (e) => {
       requestedMove=null;
       const b = dialog.querySelector("#discard-panel");
       if (b) b.remove();
-      dialog.querySelector("[autofocus], input, textarea, select")?.focus();
+      (dialog.querySelector("[data-create-unconfirmed] [type=submit]") ||
+        dialog.querySelector("[autofocus], input, textarea, select"))?.focus();
       break;
     }
     case "filter-options": {
@@ -2420,11 +2514,19 @@ dialog.addEventListener("submit", async (e) => {
     if (submit) {
       submit.disabled = submit.dataset.inactive === "true";
       submit.removeAttribute("aria-busy");
+      if(dialog.open && dialogBody.contains(f) && f.dataset.createUnconfirmed &&
+        !submit.disabled && !f.contains(document.activeElement)){
+        submit.focus({preventScroll:true});
+      }
     }
   }
 });
 dialog.addEventListener("close", () => {
   if (!dialog.open) {
+    if(!S.stale && dialogBody.querySelector("[data-create-unconfirmed]")){
+      S.ready=false;
+      void route();
+    }
     setDirty(false);
     cleanForm = "";
     clearReceiptPreview();

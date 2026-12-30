@@ -40,6 +40,42 @@ class PassportTests(unittest.TestCase):
         self.assertEqual(a.delete(p+"/passes/"+full["id"]).status_code,204)
         self.assertEqual(b.get(url).status_code,404);self.assertEqual(b.post(url+"/save").status_code,404)
         self.assertEqual(b.get("/api/items/"+bid).status_code,200)
+    def test_retry_preserves_one_share_and_cannot_revive_revocation(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from contextlib import closing
+        from app import db
+        a,b=self.account(),self.account()
+        root=a.post("/api/items",json={"name":"试用相机","brand":"分享时品牌","model":"不公开型号","notes":"私人备注","serial":"隐私编号"}).json()["item"]
+        path="/api/items/"+root["id"];url=path+"/passes"
+        body={"fields":["brand"],"expires_days":1};headers={"Idempotency-Key":"7"*32}
+        def make(_):
+            res=a.post(url,json=body,headers=headers)
+            self.assertEqual(res.status_code,201,res.text)
+            return res.json()
+        with ThreadPoolExecutor(max_workers=3) as pool: replies=list(pool.map(make,range(3)))
+        original=replies[0]["pass"]
+        self.assertTrue(all(x["pass"]==original for x in replies))
+        self.assertEqual(sum(x["replayed"] for x in replies),2)
+        self.assertEqual(a.get(url).json()["passes"],[original])
+        self.assertEqual(b.post(url,json=body,headers=headers).status_code,404)
+        self.assertEqual(a.post(url,json=body,headers={"Idempotency-Key":"bad"}).status_code,422)
+        self.assertEqual(a.post(url,json={"fields":["model"],"expires_days":1},headers=headers).status_code,409)
+        self.assertEqual(a.patch(path,json={"brand":"另外设备更新品牌"}).status_code,200)
+        self.assertEqual(make(0)["pass"],original)
+        public=original["url"].replace("/p/","/api/public/")
+        self.assertEqual(self.boot.get(public).json()["item"],{"name":"试用相机","brand":"分享时品牌"})
+        # A fresh intent with the same visible values is allowed.
+        second=a.post(url,json=body,headers={"Idempotency-Key":"8"*32}).json()["pass"]
+        self.assertNotEqual(second["url"],original["url"])
+        self.assertEqual(a.delete(url+"/"+original["id"]).status_code,204)
+        self.assertEqual(a.post(url,json=body,headers=headers).status_code,410)
+        self.assertEqual(a.get(url).json()["passes"],[second])
+        self.assertEqual(self.boot.get(public).status_code,404)
+        with closing(db.connection()) as conn:
+            conn.execute("UPDATE passports SET expires_at='2000-01-01T00:00:00+00:00' WHERE id=?",(second["id"],));conn.commit()
+        self.assertEqual(a.post(url,json=body,headers={"Idempotency-Key":"8"*32}).status_code,410)
+        self.assertEqual(a.get(url).json()["passes"],[])
+
     def test_calendar_and_pack(self):
         a=self.account();item=a.post("/api/items",json={"name":"相机和配件"*18,"brand":"试用","return_until":"2099-04-12","warranty_until":"2099-06-12"}).json()["item"];p="/api/items/"+item["id"]
         ics=a.get("/api/calendar.ics").content

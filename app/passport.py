@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta, timezone
 from html import escape
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -60,22 +60,44 @@ def owner_or_404(c,user_id,item_id):
         raise HTTPException(404,"找不到这件物品。")
 
 @router.post("/api/items/{item_id}/passes",status_code=201)
-def create_pass(item_id:str,payload:PassInput,user=Depends(require_user)):
+def create_pass(item_id:str,payload:PassInput,user=Depends(require_user),
+                request_key:str|None=Header(default=None,alias="Idempotency-Key")):
     if any(x not in FIELDS for x in payload.fields):
         raise HTTPException(422,"所选公开字段无效。")
+    if request_key is not None and not items._ID.fullmatch(request_key):
+        raise HTTPException(422,"交接卡请求标记无效，请重新打开表单。")
     names=list(dict.fromkeys(payload.fields))
+    # The receipt identifies an intent, not the published snapshot or secret URL.
+    batch="pass:"+item_id+":"+request_key if request_key is not None else None
+    digest=hashlib.sha256(json.dumps([sorted(names),payload.expires_days],separators=(",",":")).encode()).hexdigest()
     with closing(db.connection()) as c, c:
         c.execute("BEGIN IMMEDIATE")
         row=c.execute("SELECT * FROM items WHERE id=? AND owner_id=?",(item_id,user["id"])).fetchone()
         if not row: raise HTTPException(404,"找不到这件物品。")
         created=now(); created_at=created.isoformat()
         c.execute("DELETE FROM passports WHERE item_id=? AND expires_at<=?",(item_id,created_at))
+        if batch:
+            cutoff=(datetime.now(timezone.utc)-timedelta(days=2)).isoformat(timespec="microseconds").replace("+00:00","Z")
+            c.execute("DELETE FROM item_import_batches WHERE owner_id=? AND batch_id>='pass:' AND batch_id<'pass;' AND created_at<?",(user["id"],cutoff))
+            receipt=c.execute("SELECT digest,result_json FROM item_import_batches WHERE owner_id=? AND batch_id=?",(user["id"],batch)).fetchone()
+            if receipt:
+                prior=c.execute("SELECT * FROM passports WHERE item_id=? AND id=?",(item_id,json.loads(receipt["result_json"])["id"])).fetchone()
+                if prior is None:
+                    raise HTTPException(410,"这张交接卡已失效，没有重新生成。")
+                if receipt["digest"]!=digest:
+                    raise HTTPException(409,"本次交接卡已采用其他分享选项，请回到原档案核对。")
+                return {"pass":private_record(prior),"replayed":True}
         if c.execute("SELECT COUNT(*) FROM passports WHERE item_id=?",(item_id,)).fetchone()[0]>=20:
             raise HTTPException(409,"这件物品已有 20 个有效链接，请先撤销旧链接。")
         snap={"name":row["name"],**{key:row[key] for key in names if row[key] not in (None,"")}}
         ident=uuid.uuid4().hex; token=secrets.token_urlsafe(24)
         c.execute("INSERT INTO passports VALUES(?,?,?,?,?,?,?)",(ident,item_id,token,json.dumps(names),json.dumps(snap,ensure_ascii=False),created_at,(created+timedelta(days=payload.expires_days)).isoformat()))
-        return {"pass":private_record(c.execute("SELECT * FROM passports WHERE id=?",(ident,)).fetchone())}
+        result={"pass":private_record(c.execute("SELECT * FROM passports WHERE id=?",(ident,)).fetchone())}
+        if batch:
+            c.execute("INSERT INTO item_import_batches VALUES(?,?,?,?,?)",
+                      (user["id"],batch,digest,json.dumps({"id":ident}),items._now()))
+            result["replayed"]=False
+        return result
 
 @router.get("/api/items/{item_id}/passes")
 def list_passes(item_id:str,user=Depends(require_user)):

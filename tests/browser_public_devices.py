@@ -151,6 +151,12 @@ def check(browser, origin, target_dir=None):
         if width <= 760:
             press(".overview-menu summary")
             assert_public_local_geometry(page, (profile, "open menu"))
+            # Keyboard users can leave the disclosure without a panel covering the page.
+            page.locator('.overview-menu-panel a').last.focus()
+            page.keyboard.press('Tab')
+            expect(page.locator('.login-link')).to_be_focused()
+            expect(page.locator('.overview-menu-panel')).to_be_hidden()
+            press('.overview-menu summary')
             press('.overview-menu-panel a[href="/guide"]')
             expect(page).to_have_url(origin + "/guide")
             page.goto(origin)
@@ -209,6 +215,38 @@ def check(browser, origin, target_dir=None):
         expect(page.locator("#backup .file-choices")).to_be_visible()
         assert_public_local_geometry(page, (profile, "guide expanded"))
         bounds()
+        # A result should expose its answer and take the reader there, including
+        # when the selected chapter is already the current URL fragment.
+        search = page.locator("#guide-search")
+        search.fill("提前 3 天")
+        expect(page.locator("#search-state")).to_have_text("找到 1 个章节")
+        answer = page.locator("#dates details")
+        summary = answer.locator("summary")
+        expect(answer.locator("p")).to_be_visible()
+        press('.guide-index nav a[href="#dates"]')
+        expect(search).to_have_value("提前 3 天")
+        expect(summary).to_be_focused()
+        expect(summary).to_be_in_viewport(ratio=0.75)
+        expect(page.locator("#dates")).to_be_visible()
+        search.focus()
+        search.press("Enter")
+        expect(summary).to_be_focused()
+        if page.evaluate("!!globalThis.CSS?.highlights && typeof Highlight === 'function'"):
+            assert page.evaluate("Array.from(CSS.highlights.get('guide-result') || []).some(range => range.toString() === '提前 3 天')")
+        page.locator("#clear-search").click()
+        expect(search).to_be_focused()
+        expect(answer.locator("p")).to_be_hidden()
+        # A search never closes a disclosure the reader deliberately opened.
+        summary.click()
+        search.fill("提前 3 天")
+        page.locator("#clear-search").click()
+        expect(answer.locator("p")).to_be_visible()
+        # A fragment outside the current results must still resolve on arrival.
+        search.fill("提前 3 天")
+        page.evaluate("location.hash='security'")
+        expect(page.locator("#security h2")).to_be_focused()
+        expect(page.locator("#security h2")).to_be_in_viewport(ratio=0.75)
+        expect(search).to_have_value("")
         status = page.goto(origin + "/unavailable-example")
         assert status is not None and status.status == 404
         bounds()

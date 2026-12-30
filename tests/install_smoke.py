@@ -77,11 +77,18 @@ def main():
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0))
             port = sock.getsockname()[1]
+        # Unrelated pip install destinations are common on shared development
+        # machines. Foliorill must keep the package mirror, not the destination.
+        outside = scratch / 'unrelated pip install'
+        first_env = {**clean, 'PIP_TARGET': str(outside), 'PIP_USER': '1',
+                     'PIP_ROOT': str(outside), 'PIP_PREFIX': str(outside),
+                     'PIP_PYTHON': str(outside/'not-an-interpreter')}
         first = scratch / 'initial.log'
         second = scratch / 'second.log'
         try:
-            with launched(project, data, port, first, clean) as client:
+            with launched(project, data, port, first, first_env) as client:
                 initial(client, state)
+            assert not outside.exists(), 'Dependencies were installed outside the project'
             assert (project / '.foliorill-venv' / 'dependencies.sha256').is_file()
             assert 'Installing Foliorill dependencies' in first.read_text(encoding='utf-8', errors='replace')
             # Restart without access to any dependency source; an already prepared environment must be reused.

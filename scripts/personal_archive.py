@@ -468,6 +468,7 @@ def restore_archive(client,archive,state_path=None,confirm=None):
                 state["batches"][i]={"ids":ids};write_state(state_path,state)
                 observed={r["id"] for r in _target_items(client)};recorded,_=_state_batches(state,groups)
                 require(observed==recorded,"目标出现未记录的物品，停止恢复；不会删除任何已有记录。")
+            verified={}
             for i,group in enumerate(groups):
                 for (entry,meta),iid in zip(group,state["batches"][i]["ids"]):
                     source=_record(z,entry)
@@ -487,8 +488,13 @@ def restore_archive(client,archive,state_path=None,confirm=None):
                     detail,actual_events,actual_docs=target_contents(client,iid)
                     require(_meta(detail)==meta and actual_events==wanted_events and actual_docs==wanted_docs,
                             "恢复未得到逐项一致的确认，请保留进度并重试。")
-            observed={r["id"] for r in _target_items(client)}
-            recorded,_=_state_batches(state,groups);require(observed==recorded,"目标新增了本次恢复之外的物品。")
+                    verified[iid]=(detail["updated_at"],len(detail["attachments"]),len(detail["events"]),detail.get("archived_at"))
+            # The last collection snapshot covers earlier items as well as the last item.
+            # A concurrent edit may change only a private field, leaving every ID and count intact.
+            final_rows=_target_items(client)
+            recorded,_=_state_batches(state,groups)
+            require({r["id"] for r in final_rows}==recorded,"目标清单已变化，请检查已恢复的资料。")
+            require(list_stamp(final_rows)==verified,"核对期间有档案被修改。请核对最新内容，再继续恢复。")
             return summary
 
 def print_preview(s):

@@ -367,6 +367,46 @@ def check(browser,origin,temp,slow_gate=None):
     print("PASS · browser export verified by CLI, CLI deflate archive verified in browser, lost import + attachment response retry across reload, exact original bytes and duplicates, archive dates, populated target blocked, five layout widths")
 
 
+
+def verify_final_snapshot(browser,origin,root):
+    # The second session changes only a private field. Membership and counts
+    # stay unchanged; an old detail response must not clear the recovery record.
+    source=personal.Client(origin)
+    source.request("POST","/api/auth/register",{"email":"snapshot-source@example.test","name":"资料来源","password":PASSWORD},expected=(201,))
+    source.login("snapshot-source@example.test",PASSWORD)
+    source.request("POST","/api/items",{"name":"合成相机","notes":"原始备注"},expected=(201,))
+    archive=root/"final-snapshot.zip";personal.export_archive(source,archive);source.logout()
+    ctx,page=account(browser,origin,"snapshot-target@example.test")
+    editor=personal.Client(origin);editor.login("snapshot-target@example.test",PASSWORD)
+    reads=[];changed=[]
+    def intercept(route):
+        response=route.fetch()
+        item=response.json()["item"];reads.append(item["id"])
+        if len(reads)==3:
+            editor.request("PATCH","/api/items/"+item["id"],{"notes":"另一台设备的备注"})
+            changed.append(item["id"])
+        route.fulfill(response=response)
+    import re
+    path=re.compile(r"/api/items/[a-f0-9]{32}$")
+    try:
+        choose_archive(page,archive);expect(page.locator("#preview-items")).to_have_text("1")
+        page.route(path,intercept)
+        page.locator("#confirm-restore").check();page.locator("#restore-button").click()
+        expect(page.locator("#backup-message")).to_contain_text("核对期间",timeout=12000)
+        assert len(changed)==1 and len(editor.list_items())==1
+        assert editor.detail(changed[0])["notes"]=="另一台设备的备注"
+        assert page.evaluate("Object.values(localStorage).some(s=>s.includes('foliorill.browser-restore/1'))")
+        page.unroute(path,intercept)
+        editor.request("PATCH","/api/items/"+changed[0],{"notes":"原始备注"})
+        page.reload();choose_archive(page,archive);expect(page.locator("#preview-items")).to_have_text("1")
+        page.locator("#confirm-restore").check();page.locator("#restore-button").click()
+        expect(page.locator("#backup-message")).to_contain_text("恢复完成",timeout=12000)
+        assert len(editor.list_items())==1
+        assert not page.evaluate("Object.values(localStorage).some(s=>s.includes('foliorill.browser-restore/1'))")
+    finally:
+        editor.logout();ctx.close()
+    print("PASS · final verification detects another session editing a checked record without changing counts")
+
 if __name__=="__main__":
     with tempfile.TemporaryDirectory() as root:
         gate=Path(root)/"inventory-slow.once"
@@ -375,5 +415,7 @@ if __name__=="__main__":
             engine=os.environ.get("FOLIORILL_BROWSER_ENGINE","chromium")
             exe=os.environ.get("CHROMIUM_EXECUTABLE" if engine=="chromium" else "WEBKIT_EXECUTABLE")
             browser=getattr(pw,engine).launch(headless=True,**({"executable_path":exe} if exe else {}))
-            try:check(browser,base,Path(root),slow_gate=gate)
+            try:
+                check(browser,base,Path(root),slow_gate=gate)
+                verify_final_snapshot(browser,base,Path(root))
             finally:browser.close()

@@ -28,8 +28,18 @@ assert.deepEqual(new Uint8Array(await(await a("GET",oldPath+"/attachments/"+oldF
 await a('POST','/api/auth/logout',{});await a('POST','/api/auth/login',{email:aa.email,password:aa.password});
 for(const path of ['/app','/account','/import','/guide'])assert.match(await(await a('GET',path,undefined,200,true)).text(),/<!doctype html>/i);
 const item=(await a('POST','/api/items',{name:'闪光灯',model:'FL-20',notes:'私人记录',return_until:'2032-02-14'},201)).item;
+const createHeader={"Idempotency-Key":"3".repeat(32)},createDraft={name:"备用闪光灯",serial:"003891"};
+const created=await Promise.all([a("POST","/api/items",createDraft,201,false,createHeader),a("POST","/api/items",createDraft,201,false,createHeader)]);
+assert.equal(created[0].item.id,created[1].item.id);assert.deepEqual(created.map(x=>x.replayed).sort(),[false,true]);
+await a("POST","/api/items",{...createDraft,name:"不同时修改"},409,true,createHeader);
+await a("DELETE","/api/items/"+created[0].item.id);
+await a("POST","/api/items",createDraft,410,true,createHeader);
 const path='/api/items/'+item.id;await b('GET',path,undefined,404,true);
-await a('POST',path+'/events',{title:'更换电池',date:'2026-12-16',kind:'维修'},201);
+const eventData={title:'更换电池',date:'2026-12-16',kind:'维修'},eventHeader={"Idempotency-Key":"3".repeat(32)};
+const entries=await Promise.all([a('POST',path+'/events',eventData,201,false,eventHeader),a('POST',path+'/events',eventData,201,false,eventHeader)]);
+assert.deepEqual(entries.map(x=>x.replayed).sort(),[false,true]);
+assert.equal(entries[0].item.events.length,1);
+await a('POST',path+'/events',{...eventData,notes:'不同内容'},409,true,eventHeader);
 const pdf=new TextEncoder().encode('%PDF-1.4\n1 0 obj\n<< >>\nendobj\n%%EOF\n');const f=new FormData();f.append('file',new Blob([pdf],{type:'application/pdf'}),'receipt.pdf');
 const uploadHeaders={'Idempotency-Key':'f'.repeat(32)};
 const sent=await a('POST',path+'/attachments',f,201,false,uploadHeaders);
@@ -42,6 +52,16 @@ await b('GET',doc,undefined,404,true);
 const share=(await a('POST',path+'/passes',{fields:['model'],expires_days:7},201)).pass;const pub='/api/public/'+share.url.split('/').at(-1);
 assert.deepEqual((await v('GET',pub)).item,{name:'闪光灯',model:'FL-20'});const saved=await b('POST',pub+'/save',{});assert.ok(saved.created);assert.ok(!(await b('POST',pub+'/save',{})).created);
 await a('DELETE',path+'/passes/'+share.id,undefined,204);await v('GET',pub,undefined,404,true);assert.ok(!(await b('GET','/api/items/'+saved.item_id)).item.notes);
+const passHeader={"Idempotency-Key":"8".repeat(32)},passDraft={fields:["model"],expires_days:3};
+const shareRetries=await Promise.all([a("POST",path+"/passes",passDraft,201,false,passHeader),a("POST",path+"/passes",passDraft,201,false,passHeader)]);
+assert.deepEqual(shareRetries[0].pass,shareRetries[1].pass);
+assert.deepEqual(shareRetries.map(r=>r.replayed).sort(),[false,true]);
+await a("POST",path+"/passes",{...passDraft,fields:["brand"]},409,true,passHeader);
+await a("DELETE",path+"/passes/"+shareRetries[0].pass.id,undefined,204);
+await a("POST",path+"/passes",passDraft,410,true,passHeader);
+await v("GET",shareRetries[0].pass.url.replace("/p/","/api/public/"),undefined,404,true);
+assert.deepEqual((await a("GET",path+"/passes")).passes,[]);
+
 assert.match(await(await a('GET','/api/calendar.ics',undefined,200,true)).text(),/20320214/);
 const z=new Uint8Array(await(await a('GET',path+'/export.zip',undefined,200,true)).arrayBuffer());assert.equal(z[0],80);assert.equal(z[1],75);
 // Check the downloadable packet in the actual Worker, D1, and R2 runtime.

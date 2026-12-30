@@ -53,10 +53,14 @@ python scripts/package_release.py ../foliorill-release
 
 命令产生源码 ZIP 与对应的 SHA-256 校验文件。追加 `--compact` 可为相同源码生成较小的标准 DEFLATE 压缩包；两种压缩包的校验值不同，请使用对应的 `.sha256`。相同版本、相同源码字节构建出完全相同的 ZIP。使用新的输出目录，既有发行文件不会被覆盖；构建不会推送仓库或发布服务。
 
-在 Git 工作区中，可让打包程序同时核对受版本控制的文件与发行清单：
+正式发布时，先确认通过检查的完整 Git 提交 ID，再从这一提交构建。版本号、清单与每个文件均取自指定提交；已暂存、未暂存或仅保存在本机的修改不会混入发行包。将下方的 `FULL_COMMIT_ID` 替换成实际提交 ID：
 
 ```sh
-python scripts/package_release.py --check-tracked ../foliorill-verified
+python scripts/package_release.py --from-commit FULL_COMMIT_ID ../foliorill-verified
 ```
 
-发布时，将同一版本生成的源码 ZIP、对应的 `.sha256` 文件和[发行说明](CHANGELOG.md)附在同一标签下。校验文件用于同名的 Foliorill 源码包；GitHub 自动生成的归档是另一份文件。
+本地预览也可用 `--check-tracked` 检查 Git 索引中的文件名是否与工作区清单一致；这种模式仍打包工作区中的内容。
+
+将源码 ZIP、对应的 `.sha256` 文件和[发行说明](CHANGELOG.md)附在指向同一提交的版本标签下。校验文件用于同名的 Foliorill 源码包；GitHub 自动生成的归档是另一份文件。
+
+For distribution, use `--from-commit FULL_COMMIT_ID` with the full ID that passed the release checks. The archive takes its version, manifest and file contents from that commit, independently of local edits.

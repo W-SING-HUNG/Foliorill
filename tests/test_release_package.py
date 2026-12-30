@@ -1,6 +1,8 @@
 """Source distribution reproducibility and selection."""
 import hashlib
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import unittest
 from zipfile import ZipFile
@@ -15,6 +17,65 @@ class SourceReleaseTests(unittest.TestCase):
         (root / "README.md").write_text("Example\n", encoding="utf-8")
         (root / MANIFEST).write_text("README.md\ndeploy/source-files.txt\npackage.json\n", encoding="utf-8")
         return root
+
+    @staticmethod
+    def git(root, *args):
+        return subprocess.run(
+            ["git", "-C", str(root), "-c", "user.name=Example Maintainer",
+             "-c", "user.email=maintainer@example.invalid", "-c", "commit.gpgSign=false",
+             *args], check=True, capture_output=True,
+        ).stdout
+
+    def make_committed_source(self, top):
+        root = self.make_source(top)
+        self.git(root, "init", "--quiet")
+        self.git(root, "config", "core.autocrlf", "false")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "--quiet", "-m", "Document the example")
+        return root, self.git(root, "rev-parse", "HEAD").strip().decode("ascii")
+
+    @unittest.skipUnless(shutil.which("git"), "Git is needed for commit-based packaging")
+    def test_release_commit_ignores_index_worktree_and_untracked_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            top = Path(tmp)
+            root, commit = self.make_committed_source(top)
+            clean, clean_sha, _ = build(root, top / "clean")
+            original = self.git(root, "show", commit + ":README.md")
+            (root / "README.md").write_bytes(b"Staged changes")
+            self.git(root, "add", "README.md")
+            (root / "README.md").write_bytes(b"Unstaged changes")
+            (root / "package.json").write_bytes(b'{"version":"9.9.9"}')
+            (root / MANIFEST).write_bytes(b"Local draft manifest")
+            (root / ".env").write_bytes(b"Local example")
+
+            archived, digest, count = build(root, top / "pinned", from_commit=commit)
+            self.assertEqual((count, digest, archived.read_bytes()), (3, clean_sha, clean.read_bytes()))
+            self.assertEqual(archived.name, "Foliorill-1.2.0-source.zip")
+            with ZipFile(archived) as z:
+                self.assertEqual(z.read("foliorill-1.2.0/README.md"), original)
+                self.assertNotIn("foliorill-1.2.0/.env", z.namelist())
+
+    @unittest.skipUnless(shutil.which("git"), "Git is needed for commit-based packaging")
+    def test_release_commit_requires_regular_files_exact_tree_and_full_commit_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            top = Path(tmp)
+            root, commit = self.make_committed_source(top)
+            tree = self.git(root, "rev-parse", "HEAD^{tree}").strip().decode("ascii")
+            for bad in ("HEAD", commit[:12], tree):
+                with self.subTest(ref=bad), self.assertRaises(ValueError):
+                    build(root, top / "bad", from_commit=bad)
+            (root / "extra.txt").write_bytes(b"Unlisted file")
+            self.git(root, "add", "extra.txt")
+            self.git(root, "commit", "--quiet", "-m", "Add an unlisted file")
+            extra = self.git(root, "rev-parse", "HEAD").strip().decode("ascii")
+            with self.assertRaisesRegex(ValueError, "manifest differ"):
+                build(root, top / "extra", from_commit=extra)
+            blob = self.git(root, "rev-parse", "HEAD:extra.txt").strip().decode("ascii")
+            self.git(root, "update-index", "--cacheinfo", f"120000,{blob},extra.txt")
+            self.git(root, "commit", "--quiet", "-m", "Reference a link")
+            linked = self.git(root, "rev-parse", "HEAD").strip().decode("ascii")
+            with self.assertRaisesRegex(ValueError, "regular source"):
+                build(root, top / "link", from_commit=linked)
 
     def test_explicit_selection_reproducibility_and_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:

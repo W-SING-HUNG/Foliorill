@@ -199,7 +199,8 @@ const docKey=d=>keyOf([d.name,d.mime,d.size,d.sha256]);
 async function contents(api,id){
   const item=await detail(api,id),docs=[];
   for(const f of item.attachments)docs.push(docKey({...f,sha256:await sha256(await original(api,id,f))}));
-  return {meta:metadata(item),events:multi(item.events.map(eventKey)),docs:multi(docs)};
+  return {meta:metadata(item),events:multi(item.events.map(eventKey)),docs:multi(docs),
+    revision:{id:item.id,updated_at:item.updated_at,event_count:item.events.length,attachment_count:item.attachments.length,archived_at:item.archived_at??null}};
 }
 function batches(records){
   const out=[];let group=[],size=128;
@@ -295,10 +296,16 @@ export async function restoreAccount(api,archive,owner,store,onProgress=()=>{}){
     checkContents(await contents(api,id),pair,true);
     onProgress(++done,summary.items,"逐项核对恢复结果");await pause();
   }
-  // Repeat final membership and contents check so a reported complete run really
-  // corresponds to the entire archive, not merely its last item.
-  need(setEqual(idSet((await list(api)).items),stateCheck(state,groups,summary,owner)),"目标清单已变化，请检查已恢复的资料。");
-  for(const [i,g] of groups.entries())for(const [j,pair] of g.entries())checkContents(await contents(api,state.batches[i].ids[j]),pair,true);
+  // Verify immutable originals, then compare all observed revisions against one
+  // collection snapshot. Changes during those asynchronous reads keep the checkpoint.
+  const verified=[];
+  for(const [i,g] of groups.entries())for(const [j,pair] of g.entries()){
+    const actual=await contents(api,state.batches[i].ids[j]);
+    checkContents(actual,pair,true);verified.push(actual.revision);
+  }
+  const finalRows=(await list(api)).items;
+  need(setEqual(idSet(finalRows),stateCheck(state,groups,summary,owner)),"目标清单已变化，请检查已恢复的资料。");
+  need(stamp(finalRows)===stamp(verified),"核对期间有档案被修改。请核对最新内容，再继续恢复。");
   store.clear();
   return summary;
 }

@@ -6,7 +6,7 @@
 
 **把小票、保修期限和维修记录放回同一件物品。** 当相机需要维修时，找到原始凭证，勾选这次要给维修方看的资料；换机转手时，只交给下一位买家你选中的内容。
 
-[本机运行](#本机运行) · [部署到自己的服务器](docs/deployment.md) · [1.6.2 发行说明](docs/releases/v1.6.2.md) · [MIT 许可](LICENSE)
+[下载正式版](https://github.com/W-SING-HUNG/Foliorill/releases/latest) · [本机运行](#本机运行) · [部署到自己的服务器](docs/deployment.md) · [1.6.3 发行说明](docs/releases/v1.6.3.md) · [MIT 许可](LICENSE)
 
 ![桌面工作台：按物品整理凭证、保修期限和售后记录](docs/media/workspace.jpg)
 
@@ -65,6 +65,10 @@
 3. 启动完成后打开 **http://127.0.0.1:8000**。选择「体验样例」可免登录试用虚构相机档案；选择「创建账户」后保存恢复密钥，即可进入自己的物品库。
 
 第一次运行会为本项目创建独立环境并安装锁定的依赖，需要能访问配置的软件包源；以后可直接离线启动。服务仅监听本机，档案保存在项目的 `data/` 目录。使用 Ctrl+C 正常停止。如果 8000 端口已被占用，命令末尾加 `--port 8001`。需要换资料目录可用 `--data-dir`。
+
+从 GitHub 下载时，选同一版本的 `Foliorill-…-source.zip` 和同名 `.sha256`；[校验步骤](docs/deployment.md#下载与校验)适用于 Windows、macOS 和 Linux。已有档案的用户先看[升级说明](docs/deployment.md#从旧版本升级)，新解压目录里的空物品库不是原有资料。
+
+启动器沿用 pip 的软件包源，但依赖始终装在本项目内。如果 pip 配置文件指定了其他安装目录，请看[本机安装位置](docs/deployment.md#本机安装位置)。
 
 ### Docker 本机体验
 

@@ -59,3 +59,6 @@
   .guide-frame{width:calc(100% - 48px)}
 }
 .guide-section>p,.guide-section>ol,.guide-section>ul{max-width:44em}
+
+.guide-section :is(h2,summary){scroll-margin-block-start:var(--space-4,16px)}
+::highlight(guide-result){color:#233e28;background-color:#f0da93}

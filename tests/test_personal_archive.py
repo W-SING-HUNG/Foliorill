@@ -123,6 +123,38 @@ class PersonalArchive(unittest.TestCase):
             for name in src.namelist():dst.writestr(name,b"changed" if name.endswith("/01.bin") else src.read(name))
         with self.assertRaises(pa.ArchiveError):pa.verify_archive(damaged)
         with self.assertRaises(pa.ArchiveError):pa.export_archive(source,archive)
+    def test_final_check_detects_same_account_edit_in_another_session(self):
+        source=self.create_account("snapshot-source@example.test")
+        target=self.create_account("snapshot-target@example.test")
+        editor=pa.Client(self.origin)
+        editor.login("snapshot-target@example.test","Private archive test phrase 48!")
+        self.addCleanup(editor.logout)
+        source.request("POST","/api/items",{"name":"合成相机","notes":"原始备注"},expected=(201,))
+        archive=Path(self.temp.name)/"final-snapshot.zip"
+        state=archive.with_suffix(".progress.json")
+        summary=pa.export_archive(source,archive)
+        original=target.detail; edits=[]
+        def concurrent_edit(iid):
+            item=original(iid)
+            # Return the already-read detail even if a second session edits it in flight.
+            # Once editing starts, repeated reads see the genuine updated record.
+            if not edits:
+                edits.append(iid)
+            elif len(edits)==1:
+                editor.request("PATCH","/api/items/"+iid,{"notes":"另一台设备的备注"})
+                edits.append(iid)
+            return item
+        target.detail=concurrent_edit
+        with self.assertRaisesRegex(pa.ArchiveError,"核对期间"):
+            pa.restore_archive(target,archive,state,confirm=lambda _:True)
+        self.assertEqual(len(edits),2);self.assertTrue(state.exists())
+        target.detail=original
+        self.assertEqual(original(edits[0])["notes"],"另一台设备的备注")
+        self.assertEqual(len(target.list_items()),1)
+        editor.request("PATCH","/api/items/"+edits[0],{"notes":"原始备注"})
+        self.assertEqual(pa.restore_archive(target,archive,state,confirm=lambda _:True),summary)
+        self.assertEqual(len(target.list_items()),1)
+
     def test_legacy_archive_and_unsupported_target(self):
         source=self.create_account("legacy-source@example.test")
         target=self.create_account("legacy-target@example.test")

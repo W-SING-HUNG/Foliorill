@@ -25,9 +25,9 @@ async function route(request,env){
   if(p==="/api/health"&&m==="GET"){
     if(!env.DB||!env.BUCKET||typeof env.BUCKET.get!=="function")return fail(503,"服务尚未就绪。");
     try{
-      const r=await env.DB.prepare("SELECT COUNT(*) AS n FROM sqlite_schema WHERE (type='table' AND name IN ('users','auth_sessions','items','item_events','item_attachments','item_import_batches','passports','pass_receipts','calendar_links','item_receipt_uploads')) OR (type='trigger' AND name IN ('item_remember_removed_upload','item_forget_unfinished_upload')) OR (type='index' AND name IN ('item_receipt_upload_attachment','item_receipt_upload_expiry'))").first();
-      await env.DB.prepare("SELECT i.archived_at,u.upload_key,u.upload_digest,u.expires_at FROM items i JOIN item_receipt_uploads u ON u.item_id=i.id LIMIT 0").all();
-      return r?.n===14?Response.json({status:"ok"}):fail(503,"服务尚未就绪。");
+      const r=await env.DB.prepare("SELECT COUNT(*) AS n FROM sqlite_schema WHERE (type='table' AND name IN ('users','auth_sessions','items','item_events','item_attachments','item_import_batches','passports','pass_receipts','calendar_links','item_receipt_uploads','calendar_timezones')) OR (type='trigger' AND name IN ('item_remember_removed_upload','item_forget_unfinished_upload')) OR (type='index' AND name IN ('item_receipt_upload_attachment','item_receipt_upload_expiry'))").first();
+      await env.DB.prepare("SELECT i.archived_at,u.upload_key,u.upload_digest,u.expires_at,a.content_sha256 FROM items i JOIN item_receipt_uploads u ON u.item_id=i.id JOIN item_attachments a ON a.id=u.attachment_id LIMIT 0").all();
+      return r?.n===15?Response.json({status:"ok"}):fail(503,"服务尚未就绪。");
     }catch{return fail(503,"服务暂时不可用。");}
   }
   if(p.startsWith("/api/auth/"))return await authRoute(request,env,p) || fail(404,"接口不存在。");

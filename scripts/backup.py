@@ -64,11 +64,23 @@ def database_files(snapshot):
         if conn.execute('PRAGMA foreign_key_check').fetchone() is not None:
             raise ValueError('Database contains an invalid record reference')
         required = {}
-        for ident, size in conn.execute('SELECT id,size FROM item_attachments'):
+        # Older snapshots may predate either upload receipts or stored file digests.
+        columns = {r[1] for r in conn.execute('PRAGMA table_info(item_attachments)')}
+        digest_sql = 'a.content_sha256' if 'content_sha256' in columns else 'NULL'
+        has_receipts = 'item_receipt_uploads' in tables
+        receipt_sql = 'u.upload_digest' if has_receipts else 'NULL'
+        join = (' LEFT JOIN item_receipt_uploads u ON u.attachment_id=a.id AND u.item_id=a.item_id'
+                if has_receipts else '')
+        rows = conn.execute(f'SELECT a.id,a.size,{digest_sql},{receipt_sql} FROM item_attachments a' + join)
+        for ident, size, content_digest, receipt_digest in rows:
             if (not isinstance(ident, str) or not ATTACHMENT_ID.fullmatch(ident)
                     or type(size) is not int or size <= 0):
                 raise ValueError('Database contains an invalid attachment record')
-            required[f'{STORAGE}/{ident}.bin'] = size
+            digests = [d for d in (content_digest, receipt_digest) if d is not None]
+            if (any(not isinstance(d, str) or not SHA256.fullmatch(d) for d in digests)
+                    or len(set(digests)) > 1):
+                raise ValueError('An original has conflicting or invalid upload checksums')
+            required[f'{STORAGE}/{ident}.bin'] = (size, digests[0] if digests else None)
         return required
 
 
@@ -101,12 +113,16 @@ def make_backup(data, archive):
                 for name, p in files:
                     if p.is_symlink() or not p.is_file():
                         raise ValueError('A committed attachment is missing or not a regular file')
-                    if name != DB and p.stat().st_size != required[name]:
+                    if name != DB and p.stat().st_size != required[name][0]:
                         raise ValueError('A committed attachment size differs from its database record')
                     with p.open('rb') as src, z.open('data/' + name, 'w', force_zip64=True) as dst:
                         observed = copy_hash(src, dst)
-                    if name != DB and observed['size'] != required[name]:
-                        raise ValueError('A committed attachment changed during backup')
+                    if name != DB:
+                        size, upload_digest = required[name]
+                        if observed['size'] != size:
+                            raise ValueError('A committed attachment changed during backup')
+                        if upload_digest is not None and observed['sha256'] != upload_digest:
+                            raise ValueError(f'{name}: original differs from its upload checksum; preserve the data and use a known-good copy')
                     manifest['files'][name] = observed
                 z.writestr(MANIFEST, json.dumps(manifest, ensure_ascii=False, indent=2))
         with temp.open('rb+') as stream:
@@ -170,9 +186,12 @@ def extract_verified(archive, staging):
             raise ValueError('Not enough disk space for database verification')
         check_entry(z, DB, files[DB], staging / DB)
         required = database_files(staging / DB)
-        if any(name not in files or files[name]['size'] != size for name, size in required.items()):
+        if any(name not in files or files[name]['size'] != size for name, (size, _) in required.items()):
             raise ValueError('Backup is missing an original or contains an incorrect attachment size')
-        if sum(required.values()) > shutil.disk_usage(staging).free:
+        for name, (_, digest) in required.items():
+            if digest is not None and files[name]['sha256'] != digest:
+                raise ValueError(f'{name}: archived original differs from its upload checksum')
+        if sum(size for size, _ in required.values()) > shutil.disk_usage(staging).free:
             raise ValueError('Not enough disk space for attachment verification')
         (staging / STORAGE).mkdir(mode=0o700)
         for name, expected in files.items():

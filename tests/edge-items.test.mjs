@@ -23,7 +23,7 @@ class D1 {
 class R2 {
   map=new Map(); failDel=false; failPut=false; delSizes=[];
   async put(k,v){if(this.failPut)throw Error("temporarily unavailable");this.map.set(k,Uint8Array.from(new Uint8Array(v)));}
-  async get(k){const v=this.map.get(k);if(!v)return null;return {body:new Blob([v]).stream()};}
+  async get(k){const v=this.map.get(k);if(!v)return null;return {body:new Blob([v]).stream(),size:v.length};}
   async delete(keys){if(this.failDel)throw Error("temporarily unavailable");const batch=Array.isArray(keys)?keys:[keys];assert.ok(batch.length<=1000);this.delSizes.push(batch.length);for(const k of batch)this.map.delete(k);}
 }
 function setup(){
@@ -33,6 +33,7 @@ function setup(){
   native.exec(readFileSync(new URL("../edge/migrations/0005_import.sql",import.meta.url),"utf8"));
   native.exec(readFileSync(new URL("../edge/migrations/0007_item_archive.sql",import.meta.url),"utf8"));
   native.exec(readFileSync(new URL("../edge/migrations/0008_receipt_uploads.sql",import.meta.url),"utf8"));
+  native.exec(readFileSync(new URL("../edge/migrations/0009_attachment_integrity.sql",import.meta.url),"utf8"));
   const env={DB:new D1(native),BUCKET:new R2()};return {env,native};
 }
 async function api(env,method,path,value,user="owner",extra={}){

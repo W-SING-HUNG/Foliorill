@@ -255,6 +255,11 @@ def init():
                        OR (attachment_id IS NULL AND upload_digest IS NULL AND expires_at IS NOT NULL))
                 ) WITHOUT ROWID
             """)
+            # Preserve original upload evidence on upgrade; a current disk copy is not an upload baseline.
+            if not any(r["name"]=="content_sha256" for r in db.execute("PRAGMA table_info(item_attachments)")):
+                db.execute("ALTER TABLE item_attachments ADD COLUMN content_sha256 TEXT")
+                db.execute("""UPDATE item_attachments AS a SET content_sha256=u.upload_digest
+                    FROM item_receipt_uploads AS u WHERE u.attachment_id=a.id AND u.item_id=a.item_id""")
             db.execute("""
                 CREATE UNIQUE INDEX IF NOT EXISTS item_receipt_upload_attachment ON item_receipt_uploads(attachment_id) WHERE attachment_id IS NOT NULL
             """)
@@ -329,7 +334,7 @@ def detail_for_owner(owner_id: str, item_id: str) -> dict:
 def attachment_path(owner_id: str,item_id: str,attachment_id: str):
     _require_id(item_id); _require_id(attachment_id)
     with closing(connection()) as db:
-        row=db.execute("""SELECT a.id,a.name,a.mime,a.size FROM item_attachments a
+        row=db.execute("""SELECT a.id,a.name,a.mime,a.size,a.content_sha256 FROM item_attachments a
             JOIN items i ON a.item_id=i.id WHERE i.owner_id=? AND i.id=? AND a.id=?""",
             (owner_id,item_id,attachment_id)).fetchone()
         if row is None:
@@ -338,6 +343,35 @@ def attachment_path(owner_id: str,item_id: str,attachment_id: str):
         if not p.is_file():
             _error(410,"凭证文件不可用，请重新上传原件。")
         return p,dict(row)
+
+
+_ORIGINAL_UNAVAILABLE = "凭证原件不完整，请从备份恢复或重新上传。"
+
+
+def open_original(path, size):
+    try:
+        fh=path.open("rb")
+    except FileNotFoundError:
+        _error(410,"凭证文件不可用，请重新上传原件。")
+    try:
+        if os.fstat(fh.fileno()).st_size!=size: _error(410,_ORIGINAL_UNAVAILABLE)
+        return fh
+    except BaseException:
+        fh.close()
+        raise
+
+
+def copy_original(source, target, size, digest):
+    """Copy an immutable original in bounded chunks and check its upload receipt."""
+    received=0
+    checksum=hashlib.sha256() if digest is not None else None
+    while chunk:=source.read(128*1024):
+        received+=len(chunk)
+        if received>size: _error(410,_ORIGINAL_UNAVAILABLE)
+        if checksum is not None: checksum.update(chunk)
+        target.write(chunk)
+    if received!=size or (checksum is not None and checksum.hexdigest()!=digest):
+        _error(410,_ORIGINAL_UNAVAILABLE)
 
 
 def _check_dates(data: dict):
@@ -368,7 +402,35 @@ def list_items(user=Depends(require_user)):
             (SELECT count(*) FROM item_events e WHERE e.item_id=i.id) AS event_count,
             (SELECT count(*) FROM item_attachments a WHERE a.item_id=i.id) AS attachment_count
             FROM items i WHERE i.owner_id=? ORDER BY i.updated_at DESC,i.id""",(user["id"],))
-        return {"items":[dict(r) for r in rows],"capabilities":{"archive_status":True,"restore_empty":True,"attachment_idempotency":True,"creation_idempotency":True,"event_idempotency":True,"pass_idempotency":True}}
+        return {"items":[dict(r) for r in rows],"capabilities":{"archive_status":True,"restore_empty":True,"attachment_idempotency":True,"creation_idempotency":True,"event_idempotency":True,"pass_idempotency":True,"serial_lookup":True}}
+
+
+class SerialLookup(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    query: str = Field(min_length=1,max_length=180)
+
+
+def _serial_key(value):
+    # Typographic variations on a label should not require retyping it.
+    return re.sub(r"[ ‐‑‒–—-]", "", unicodedata.normalize("NFKC", value)).upper()
+
+
+@router.post("/lookup-serial")
+def lookup_serial(body:SerialLookup,user=Depends(require_user)):
+    key=_serial_key(_clean_text(body.query,"序列号",180,True))
+    if not key:
+        _error(422,"请输入序列号或末四位。")
+    with closing(connection()) as db:
+        # A personal library is capped at MAX_ITEMS; no index of private serials
+        # is delivered to the browser, and the lookup never enters the URL.
+        rows=db.execute("""SELECT id,name,brand,model,merchant,purchased_on,archived_at,serial
+            FROM items WHERE owner_id=? AND serial<>'' ORDER BY updated_at DESC,id""",(user["id"],))
+        matches=[]
+        for row in rows:
+            value=_serial_key(row["serial"])
+            if value==key or (len(key)==4 and value.endswith(key)):
+                matches.append({name:row[name] for name in row.keys() if name!="serial"})
+        return {"items":matches}
 
 
 @router.post("",status_code=201)
@@ -661,7 +723,7 @@ def add_attachment(item_id:str,file:UploadFile=File(...),user=Depends(require_us
                    upload_key:str|None=Header(default=None,alias="Idempotency-Key")):
     if upload_key is not None and not _ID.fullmatch(upload_key):
         _error(422,"本次上传标识无效，请重新选择文件。")
-    digest=hashlib.sha256() if upload_key is not None else None
+    digest=hashlib.sha256()
     name,mime=_document_name(file.filename)
     uid=user["id"]
     with closing(connection()) as db:
@@ -680,8 +742,7 @@ def add_attachment(item_id:str,file:UploadFile=File(...),user=Depends(require_us
                     size+=len(chunk)
                     if size>MAX_FILE_BYTES:
                         _error(413,"单份凭证不能超过 12 MiB。")
-                    if digest is not None:
-                        digest.update(chunk)
+                    digest.update(chunk)
                     tmp.write(chunk)
                 tmp.flush()
                 os.fsync(tmp.fileno())
@@ -709,8 +770,8 @@ def add_attachment(item_id:str,file:UploadFile=File(...),user=Depends(require_us
                     _error(409,"凭证空间已满（128 MiB），请先移除不再需要的文件。")
                 aid=_new_id(); final=root/(aid+".bin")
                 os.replace(stage,final); stage=None
-                db.execute("""INSERT INTO item_attachments(id,item_id,name,mime,size,created_at)
-                           VALUES(?,?,?,?,?,?)""",(aid,item_id,name,mime,size,_now()))
+                db.execute("""INSERT INTO item_attachments(id,item_id,name,mime,size,created_at,content_sha256)
+                           VALUES(?,?,?,?,?,?,?)""",(aid,item_id,name,mime,size,_now(),digest.hexdigest()))
                 if upload_key is not None:
                     db.execute("""INSERT INTO item_receipt_uploads(item_id,upload_key,attachment_id,upload_digest)
                                VALUES(?,?,?,?)""",(item_id,upload_key,aid,digest.hexdigest()))
@@ -725,23 +786,34 @@ def add_attachment(item_id:str,file:UploadFile=File(...),user=Depends(require_us
     return {"item":item}
 
 
+class _OriginalResponse(StreamingResponse):
+    """Release the staged bytes even if a client disconnects before the first chunk."""
+    def __init__(self,handle,**kwargs):
+        self._handle=handle
+        super().__init__(iter(lambda:handle.read(128*1024),b""),**kwargs)
+
+    async def __call__(self,scope,receive,send):
+        try: await super().__call__(scope,receive,send)
+        finally: self._handle.close()
+
+
 @router.get("/{item_id}/attachments/{attachment_id}")
 def download_attachment(item_id:str,attachment_id:str,user=Depends(require_user)):
     path,meta=attachment_path(user["id"],item_id,attachment_id)
+    # Verify the bytes before the response starts. Small receipts stay in memory;
+    # larger ones spill to a temporary file without reading the original twice.
+    fh=tempfile.SpooledTemporaryFile(max_size=512*1024,mode="w+b")
     try:
-        fh=path.open("rb")
-    except FileNotFoundError:
-        _error(410,"这份凭证已被移除。")
-    def chunks():
-        try:
-            while data:=fh.read(128*1024):
-                yield data
-        finally:
-            fh.close()
+        with open_original(path,meta["size"]) as source:
+            copy_original(source,fh,meta["size"],meta["content_sha256"])
+        fh.seek(0)
+    except BaseException:
+        fh.close()
+        raise
     headers={"Content-Disposition":"attachment; filename*=UTF-8''"+quote(meta["name"],safe=""),
              "Content-Length":str(meta["size"]),"Cache-Control":"private, no-store",
              "X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox"}
-    return StreamingResponse(chunks(),media_type=meta["mime"],headers=headers)
+    return _OriginalResponse(fh,media_type=meta["mime"],headers=headers)
 
 
 @router.delete("/{item_id}/attachments/{attachment_id}")

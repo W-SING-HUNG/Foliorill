@@ -1,6 +1,10 @@
 # 浏览器验收
 
+跨设备工具测试（`browser_device_utilities.py`）也会核对本地日期的切换、历史日历订阅更新、序列号查找和售后资料单。只检查某一流程时，可单独运行 `browser_deadline_rollover.py` 或 `browser_serial_lookup.py`。
+
 这套测试从官网创建一个临时账户，操作实际页面与本地数据库。测试只监听本机随机端口；结束时清理临时数据库，不读取已有账户或文件。
+
+序列号查找用例还会用两件同款、同尾号的合成样本完成从查找、核对购买资料、选择凭证到下载售后资料包的操作，通过逐字节比较检查原件，并核对未选文件和私人记录没有被打包。
 
 先按 README 安装项目依赖。再在同一 Python 环境内安装可选测试工具：
 
@@ -17,6 +21,7 @@ python tests/browser_receipt_session.py
 python tests/browser_receipt_intake.py
 python tests/browser_folio_stages.py
 python tests/browser_inventory_lifecycle.py
+python tests/browser_serial_lookup.py
 python tests/browser_import_lifecycle.py
 python tests/browser_import_receipts.py
 python tests/browser_creation_recovery.py

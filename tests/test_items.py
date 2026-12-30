@@ -59,6 +59,30 @@ class InventoryTests(unittest.TestCase):
         return (client or self.client).post(f"/api/items/{iid}/attachments",
             files={"file":(filename,picture() if data is None else data,"application/octet-stream")})
 
+    def test_private_serial_lookup(self):
+        endpoint="/api/items/lookup-serial"
+        a=self.new(serial="ABC-００１７")
+        self.new(serial="ABC9917")
+        c=self.new(serial="zz—0017")
+        self.client.post(f"/api/items/{c['id']}/archive",json={"archived":True,"expected_updated_at":c["updated_at"]}).raise_for_status()
+        self.other.post("/api/items",json={"name":"相同编号，另一个账户","serial":"abc0017"}).raise_for_status()
+        def find(query):
+            r=self.client.post(endpoint,json={"query":query})
+            self.assertEqual(r.status_code,200,r.text)
+            return r.json()["items"]
+        exact=find("ａＢＣ 00-17")
+        self.assertEqual([a["id"]],[r["id"] for r in exact])
+        self.assertEqual(set(exact[0]),{"id","name","brand","model","merchant","purchased_on","archived_at"})
+        suffix=find("００１７")
+        self.assertEqual({a["id"],c["id"]},{r["id"] for r in suffix})
+        self.assertEqual(len([r for r in suffix if r["archived_at"]]),1)
+        self.assertEqual(find("017"),[])
+        self.assertEqual(find("%0017"),[])
+        self.assertEqual(self.guests.post(endpoint,json={"query":"0017"}).status_code,401)
+        self.assertNotIn("serial",self.client.get("/api/items").json()["items"][0])
+        for bad in ("","---","A"*181,123,None):
+            self.assertEqual(self.client.post(endpoint,json={"query":bad}).status_code,422)
+
     def test_repeated_manual_creation_is_one_intent(self):
         key="3"*32; header={"Idempotency-Key":key}; body={"name":"同款无线耳机","serial":"000389"}
         def create(_):
@@ -176,7 +200,7 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(self.client.delete(path+"/events/"+event["id"]).json()["item"]["events"],[])
         self.assertEqual(self.client.delete(path).status_code,200)
         self.assertEqual(self.client.get(path).status_code,404)
-        self.assertEqual(self.client.get("/api/items").json(),{"items":[],"capabilities":{"archive_status":True,"restore_empty":True,"attachment_idempotency":True,"creation_idempotency":True,"event_idempotency":True,"pass_idempotency":True}})
+        self.assertEqual(self.client.get("/api/items").json(),{"items":[],"capabilities":{"archive_status":True,"restore_empty":True,"attachment_idempotency":True,"creation_idempotency":True,"event_idempotency":True,"pass_idempotency":True,"serial_lookup":True}})
 
     def test_dates_prices_and_partial_validation(self):
         for patch_values in [

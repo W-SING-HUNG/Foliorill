@@ -2,6 +2,7 @@ import { mountWorkspaceRail } from "./workspace-shell.js";
 import { onAccountChange } from "./account-sync.js";
 import { mountServiceSheet, forgetServiceDraft } from "./case-sheet.js";
 import { play, enter, cancelWithin, cancelAll, reduced, stagger } from "./motion-runtime.js";
+import { bindSerialLookup, serialDialog } from "./serial-lookup.js";
 import { mountReceiptReader } from "./receipt-reader.js";
 import { intakeContent, mountReceiptIntake } from "./receipt-intake.js";
 mountWorkspaceRail("app");
@@ -34,6 +35,7 @@ const S = {
   creationIdempotency: false,
   eventIdempotency: false,
   passIdempotency: false,
+  serialLookup: false,
   category: "",
   previousView: "cards",
   optionsOpen: false,
@@ -333,7 +335,7 @@ function stopOldAccount(message = "当前登录账户已更换，请重新打开
 }
 async function api(url, opt = {}) {
   if (S.stale) throw Error("请重新打开物品库。");
-  const { download = false, ...request } = opt;
+  const { download = false, readOnly = false, ...request } = opt;
   const o = {
     credentials: "same-origin",
     ...request,
@@ -361,7 +363,7 @@ async function api(url, opt = {}) {
   } catch(error) {
     if(S.stale) throw Error("请重新打开物品库。");
     if(controller.signal.aborted || error.name==="AbortError"){
-      throw Error(download ? "连接超时，请重试。" : o.method && o.method!=="GET"
+      throw Error(download ? "连接超时，请重试。" : o.method && o.method!=="GET" && !readOnly
         ? "暂未收到保存结果。请刷新核对后再试。" : "连接超时，请重新加载。");
     }
     throw error;
@@ -653,7 +655,7 @@ function deadlineRows(entries) {
         (x) =>
           '<a href="' +
           itemUrl(x.item.id) +
-          '" class="deadline-row"><span class="date-tile"><small>' +
+          '" class="deadline-row" data-term="' + x.label + '"><span class="date-tile"><small>' +
           Number(x.date.slice(5, 7)) +
           " 月</small><b>" +
           x.date.slice(-2) +
@@ -686,7 +688,10 @@ function resultSection() {
         : '<div class="grid">' +
           arr.slice(0, S.limit).map(card).join("") +
           "</div>"
-      : '<section class="empty"><h3>这里没有匹配的物品</h3><p>试试其他查询词，或清除筛选。</p><div class="row-actions">' +
+      : '<section class="empty"><h3>这里没有匹配的物品</h3><p>' +
+        (S.serialLookup && S.query.trim() ? '如果输入的是设备编号，可按序列号查找。' : '试试其他查询词，或清除筛选。') +
+        '</p><div class="row-actions">' +
+        (S.serialLookup && S.query.trim() ? btn("find-serial", "查序列号", "search", "btn-primary") : "") +
         btn("clear", "清除筛选", "x") +
         "</div></section>";
   return (
@@ -696,6 +701,7 @@ function resultSection() {
     n +
     (dates ? " 条" : " 件") +
     "</h2>" +
+    (S.serialLookup && (dates || n || !S.query.trim()) ? btn("find-serial", "查序列号", "search", "btn-quiet") : "") +
     (!S.archiveAvailable ? viewButtons() : "") +
     "</div>" +
     content +
@@ -912,10 +918,12 @@ function home() {
               icon("archive") +
               "<h2>还没有归档记录</h2><p>退货、转手或不再使用的物品可归档；原始凭证和历史依然能找到。</p>" +
               btn("scope-active", "返回在用物品", "arrow") +
+              (S.serialLookup ? btn("find-serial","查序列号","search","btn-quiet") : "") +
               "</section>"
             : '<section class="empty"><h2>当前没有在用物品</h2><p>可以添加新物品，也可以恢复已归档的物品。</p><div class="row-actions">' +
               btn("add", "添加物品", "plus", "btn-primary") +
               btn("scope-archived", "查看已归档", "archive") +
+              (S.serialLookup ? btn("find-serial","查序列号","search","btn-quiet") : "") +
               "</div></section>") +
         "</section>"
       : welcome());
@@ -923,6 +931,7 @@ function home() {
 async function ensureList() {
   const j = await api("/api/items");
   S.items = j.items || [];
+  S.serialLookup = j.capabilities?.serial_lookup === true;
   S.archiveAvailable = j.capabilities?.archive_status === true;
   S.attachmentIdempotency = j.capabilities?.attachment_idempotency === true;
   S.creationIdempotency = j.capabilities?.creation_idempotency === true;
@@ -1271,15 +1280,71 @@ function passList() {
         "</ul>"
     : '<p class="muted-empty">尚未创建交接卡。你可以按需要选择展示的字段。</p>';
 }
+let recordNavFrame = 0;
+function syncRecordNavigation() {
+  const nav = main.querySelector(".record-nav");
+  if (!nav) return;
+  const links = Array.from(nav.querySelectorAll("[data-id]"));
+  const top = Math.max(0, nav.getBoundingClientRect().bottom) + 4,
+    bottom = window.innerHeight;
+  // In the two-column layout a single reading line crosses both columns;
+  // prefer the closest heading, then the leading column at the same baseline.
+  const visible = links.map(link => {
+    const section = document.getElementById(link.dataset.id);
+    return section && main.contains(section) ? {link, section, rect:section.getBoundingClientRect()} : null;
+  }).filter(entry => {
+    if (!entry) return false;
+    const r = entry.rect;
+    return Math.min(r.bottom, bottom) - Math.max(r.top, top) >= Math.min(44, r.height / 3);
+  });
+  const active = document.activeElement;
+  let current = visible.find(entry => entry.section.contains(active));
+  if (!current && visible.length) {
+    const line = top + 12;
+    const ahead = visible.filter(entry => entry.rect.top <= line + 1);
+    const pool = ahead.length ? ahead : visible;
+    pool.sort((a,b) => {
+      const delta = ahead.length ? b.rect.top-a.rect.top : a.rect.top-b.rect.top;
+      return Math.abs(delta) > 1 ? delta : a.rect.left-b.rect.left;
+    });
+    current = pool[0];
+  }
+  for (const link of links) {
+    if (link === current?.link) {
+      if (!link.hasAttribute("aria-current")) link.setAttribute("aria-current", "location");
+    } else if (link.hasAttribute("aria-current")) link.removeAttribute("aria-current");
+  }
+}
+function queueRecordNavigation() {
+  if (recordNavFrame) return;
+  recordNavFrame = requestAnimationFrame(() => {
+    recordNavFrame = 0;
+    syncRecordNavigation();
+  });
+}
+window.addEventListener("scroll", queueRecordNavigation, {passive:true});
+window.addEventListener("resize", queueRecordNavigation, {passive:true});
+main.addEventListener("focusin", queueRecordNavigation);
+main.addEventListener("focusout", queueRecordNavigation);
 function detail() {
   const i = S.item;
   if (!i) return;
   document.title = i.name + " · 物续笺 Foliorill";
   document.querySelector("#workspace-location-text").textContent = "物品档案";
   main.innerHTML =
-    '<a class="back" href="#items">' +
+    '<div class="record-topline"><a class="back" href="#items">' +
     icon("back") +
-    '我的物品</a><div class="detail-hero">' +
+    '我的物品</a>' +
+    (S.archiveAvailable
+      ? '<button type="button" class="record-life-link ' +
+        (i.archived_at ? "is-archived" : "") +
+        '" data-act="jump-record" data-id="record-lifecycle" aria-label="管理档案状态：' +
+        (i.archived_at ? "已归档" : "在用档案") + '">' +
+        '<span class="record-life-indicator" aria-hidden="true"></span><span>' +
+        (i.archived_at ? "已归档" : "在用档案") +
+        '</span><small>管理</small>' + icon("arrow") + '</button>'
+      : "") +
+    '</div><div class="detail-hero">' +
     art(i) +
     '<div class="detail-title"><span class="eyebrow">ITEM RECORD / 物品档案</span><h1>' +
     esc(i.name) +
@@ -1290,9 +1355,8 @@ function detail() {
         "私人物品",
     ) +
     '</p></div><div class="row-actions">' +
-    btn("edit", "编辑物品", "edit") +
-    (!i.archived_at && !attachmentN(i)
-      ? btn("upload", "保存购买凭证", "clip", "btn-primary")
+    ((!i.archived_at && !attachmentN(i))
+      ? btn("upload", "保存购买凭证", "clip", "btn-primary") + btn("edit", "编辑物品", "edit")
       : "") +
     '<a class="btn ' +
     (!i.archived_at && !attachmentN(i) ? "" : "btn-primary") +
@@ -1301,28 +1365,11 @@ function detail() {
     '">' +
     icon("doc") +
     "制作售后资料单</a>" +
+    ((i.archived_at || attachmentN(i)) ? btn("edit", "编辑物品", "edit") : "") +
     "</div></div>" +
-    (S.archiveAvailable
-      ? '<section class="record-state ' +
-        (i.archived_at ? "record-archived" : "") +
-        '"><div>' +
-        icon(i.archived_at ? "archive" : "box") +
-        "<span><strong>" +
-        (i.archived_at ? "已归档" : "在用档案") +
-        "</strong><small>" +
-        (i.archived_at
-          ? archiveDay(i.archived_at) + " 归档 · 不计入在用清单与到期提醒"
-          : "退货、转手或不再使用后，可归档留存") +
-        "</small></span></div>" +
-        btn(
-          i.archived_at ? "restore-item" : "archive-item",
-          i.archived_at ? "恢复为在用" : "归档物品",
-          i.archived_at ? "history" : "archive",
-        ) +
-        "</section>"
-      : "") +
     '<nav class="record-nav" aria-label="档案目录">' +
     [
+      ["record-dates", "重要日期", "calendar", "日期"],
       ["files", "凭证与文件", "clip", "凭证"],
       ["events", "使用记录", "history", "记录"],
       ["record-facts", "基本资料", "tag", "资料"],
@@ -1344,40 +1391,61 @@ function detail() {
           "</span></button>",
       )
       .join("") +
-    '</nav><div class="detail-layout"><aside class="detail-side"><section class="panel quick-dates"><div class="panel-heading"><h2>' +
+    '</nav><div class="detail-layout"><aside class="detail-side"><section class="panel quick-dates" id="record-dates" tabindex="-1" aria-labelledby="record-dates-heading"><div class="panel-heading"><h2 id="record-dates-heading">' +
     icon("calendar") +
     '重要日期</h2></div><div class="deadline-stack">' +
     dateTile("退货截止", i.return_until) +
     dateTile("保修截止", i.warranty_until) +
-    '</div></section><section class="panel record-facts" id="record-facts" tabindex="-1"><div class="panel-heading"><h2>' +
+    '</div></section><section class="panel record-facts" id="record-facts" tabindex="-1" aria-labelledby="record-facts-heading"><div class="panel-heading"><h2 id="record-facts-heading">' +
     icon("tag") +
     "基本资料</h2></div>" +
     facts(i) +
-    '</section></aside><div class="detail-main"><section class="panel" id="files" tabindex="-1"><div class="panel-heading"><h2>' +
+    '</section></aside><div class="detail-main"><section class="panel" id="files" tabindex="-1" aria-labelledby="files-heading"><div class="panel-heading"><h2 id="files-heading">' +
     icon("clip") +
     "凭证与文件</h2>" +
     btn("upload", "添加文件", "plus") +
     "</div>" +
     fileList(i) +
-    '</section><section class="panel" id="events" tabindex="-1"><div class="panel-heading"><h2>' +
+    '</section><section class="panel" id="events" tabindex="-1" aria-labelledby="events-heading"><div class="panel-heading"><h2 id="events-heading">' +
     icon("history") +
     "使用记录</h2>" +
     btn("event", "记一笔", "plus") +
     "</div>" +
     eventList(i) +
-    '</section><section class="panel" id="passes" tabindex="-1"><div class="panel-heading"><h2>' +
+    '</section><section class="panel" id="passes" tabindex="-1" aria-labelledby="passes-heading"><div class="panel-heading"><h2 id="passes-heading">' +
     icon("share") +
     "交接卡</h2>" +
     btn("share", "制作交接卡", "share") +
     '</div><p class="section-sub">向下一位使用者提供选定资料的独立快照；原始档案和附件仍保存在你的账户中。</p>' +
     passList() +
-    '</section><section class="panel quick-export" id="record-export" tabindex="-1"><div class="panel-heading"><h2>' +
+    '</section><section class="panel quick-export" id="record-export" tabindex="-1" aria-labelledby="record-export-heading"><div class="panel-heading"><h2 id="record-export-heading">' +
     icon("down") +
     '导出档案</h2></div><p class="section-sub">将完整的物品资料、使用记录与原始凭证保存到本机。</p><div class="panel-actions"><a class="btn" href="' +
     path(i.id) +
     '/export.zip" download>' +
     icon("down") +
-    '下载完整档案</a></div></section></div></div><div class="data-destructive"><button type="button" data-act="delete-item">永久删除这件物品</button></div>';
+    '下载完整档案</a></div></section></div></div>' +
+    (S.archiveAvailable
+      ? '<section class="record-state ' +
+        (i.archived_at ? "record-archived" : "") +
+        '" id="record-lifecycle" tabindex="-1" aria-labelledby="record-lifecycle-heading"><div>' +
+        icon(i.archived_at ? "archive" : "box") +
+        '<span><strong id="record-lifecycle-heading">' +
+        (i.archived_at ? "已归档" : "在用档案") +
+        "</strong><small>" +
+        (i.archived_at
+          ? archiveDay(i.archived_at) + " 归档 · 不计入在用清单与到期提醒"
+          : "退货、转手或不再使用后，可归档留存") +
+        "</small></span></div>" +
+        btn(
+          i.archived_at ? "restore-item" : "archive-item",
+          i.archived_at ? "恢复为在用" : "归档物品",
+          i.archived_at ? "history" : "archive",
+        ) +
+        "</section>"
+      : "") +
+    '<div class="data-destructive"><button type="button" data-act="delete-item">永久删除这件物品</button></div>';
+  queueRecordNavigation();
 }
 function label(l, child, cl = "") {
   return (
@@ -1985,6 +2053,24 @@ async function copy(u) {
 }
 const calPath = "/api/calendar/subscription";
 const clockOffset = () => -new Date().getTimezoneOffset();
+function deviceCalendarSettings() {
+  const settings = {tz_offset: clockOffset()};
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone && /^[A-Za-z][A-Za-z0-9_+\-]*(\/[A-Za-z0-9_+\-]+)*$/.test(zone)) settings.tz_name = zone;
+  } catch {}
+  return settings;
+}
+function calendarZoneLabel(zone, offset) {
+  if (zone) {
+    try {
+      const parts = new Intl.DateTimeFormat("zh-CN",{timeZone:zone,timeZoneName:"longGeneric"}).formatToParts();
+      return parts.find((part) => part.type === "timeZoneName")?.value || zone;
+    } catch { return zone; }
+  }
+  const minutes=Math.abs(offset || 0);
+  return "固定 UTC" + (offset < 0 ? "−" : "+") + String(Math.floor(minutes/60)).padStart(2,"0") + ":" + String(minutes%60).padStart(2,"0");
+}
 function calendarLink(value) {
   try {
     const u = new URL(value);
@@ -2019,9 +2105,15 @@ function calendarActions(data) {
       '<p class="cal-note">' +
       icon("lock") +
       "<span>持有链接的人可读取所有未到期的物品名称和截止日，不含价格、备注或凭证。</span></p>";
-    if (active)
-      html +=
-        "<small>上次生成：" + esc(when) + "。链接仅在生成时显示。</small>";
+    if (active) {
+      if (Number.isInteger(data.tz_offset)) {
+        html += '<p class="cal-zone">订阅时区：<strong>' + esc(calendarZoneLabel(data.tz_name, data.tz_offset)) + '</strong></p>';
+        const here = deviceCalendarSettings();
+        if (here.tz_name && here.tz_name !== data.tz_name)
+          html += btn("calendar-zone", "使用本设备时区", "calendar", "btn-quiet");
+      }
+      html += "<small>上次生成：" + esc(when) + "。链接仅在生成时显示。</small>";
+    }
   } else
     html +=
       "<p>本站尚未开放外部日历订阅。你可以下载日历文件，导入自己的日历应用。</p>";
@@ -2039,20 +2131,21 @@ function calendarActions(data) {
       "</div>";
   return html;
 }
-async function showCalendar() {
+function calendarSummary() {
   const count = S.items.reduce(
-    (n, i) => n + limits(i).filter((x) => x.d >= 0).length,
+    (n, i) => n + (i.archived_at ? 0 : limits(i).filter((x) => x.d >= 0).length),
     0,
   );
+  return count
+    ? "包含今天起的 " + count + " 个截止日。文件不会自动更新，修改日期后请重新下载。"
+    : "目前没有待到期的日期。保存日历文件，或先回到物品档案填写截止日。";
+}
+async function showCalendar() {
   openModal(
     '<div class="dhead"><div><span class="eyebrow">退货与保修</span><h2 id="dialog-title" tabindex="-1" autofocus>到期日历</h2></div>' +
       ib("close", "", "关闭", "x") +
       '</div><div class="dbody calendar-sections"><section class="calendar-option"><h3>下载当前日历</h3>' +
-      (count
-        ? "<p>包含今天起的 " +
-          count +
-          " 个截止日。文件不会自动更新，修改日期后请重新下载。</p>"
-        : "<p>目前没有待到期的日期。保存日历文件，或先回到物品档案填写截止日。</p>") +
+      '<p data-calendar-summary>' + calendarSummary() + '</p>' +
       '<div class="row-actions">' +
       btn("calendar-download", "下载 .ics 文件", "down") +
       '</div><p id="calendar-download-feedback" class="hint" role="status" hidden></p></section><section class="calendar-option" id="cal-status" aria-label="订阅日历" aria-busy="true"><p role="status">正在读取订阅状态…</p></section></div>',
@@ -2126,11 +2219,17 @@ function showCalendarLink(u) {
   dialog.querySelector("#share-value").select();
 }
 function calendarChange(kind) {
+  const device = deviceCalendarSettings();
   const text = {
     create: [
       "开启日历订阅？",
       "生成一条可读取物品名称和未到期日期的专属链接，用于日历应用。",
       "生成订阅链接",
+    ],
+    zone: [
+      "使用本设备时区？",
+      "按" + calendarZoneLabel(device.tz_name, device.tz_offset) + "判断截止日，原订阅链接保持不变。",
+      "更新时区",
     ],
     rotate: [
       "更换订阅链接？",
@@ -2155,10 +2254,13 @@ function calendarChange(kind) {
       if (kind === "revoke") {
         await api(calPath, { method: "DELETE" });
         notify("日历订阅已撤销");
+      } else if (kind === "zone") {
+        await api(calPath, {method:"PATCH",body:device});
+        notify("订阅时区已更新，原链接继续有效。");
       } else {
         const data = await api(calPath, {
           method: "POST",
-          body: { tz_offset: clockOffset() },
+          body: device,
         });
         const u = calendarLink(data.url);
         if (u) {
@@ -2339,6 +2441,7 @@ document.addEventListener("click", (e) => {
       break;
     case "calendar-create":
     case "calendar-rotate":
+    case "calendar-zone":
     case "calendar-revoke":
       calendarChange(a.slice(9));
       break;
@@ -2389,6 +2492,16 @@ document.addEventListener("click", (e) => {
       if (b) b.remove();
       (dialog.querySelector("[data-create-unconfirmed] [type=submit]") ||
         dialog.querySelector("[autofocus], input, textarea, select"))?.focus();
+      break;
+    }
+    case "find-serial": {
+      const seed = S.query.trim();
+      openModal(serialDialog({ib}),null);
+      bindSerialLookup(dialogBody.querySelector("[data-serial-lookup]"),{
+        initial:seed, isCurrent:()=>dialog.open&&!S.stale,
+        lookup:query=>api("/api/items/lookup-serial",{method:"POST",body:{query},readOnly:true}),
+        itemUrl, esc, safeError, icon,
+      });
       break;
     }
     case "filter-options": {
@@ -2531,7 +2644,7 @@ dialog.addEventListener("close", () => {
     cleanForm = "";
     clearReceiptPreview();
     releaseIntake();
-    if (dialogBody.querySelector(".receipt-image,.receipt-intake"))
+    if (dialogBody.querySelector(".receipt-image,.receipt-intake,[data-serial-lookup]"))
       dialogBody.replaceChildren();
   }
   if (!dialog.open && dialog.querySelector("[data-calendar-secret]"))
@@ -2622,6 +2735,56 @@ onAccountChange((operation) => {
 window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener?.("change",e=>{
   if(e.matches){finishRecordTransition();cancelAll();}
 });
+// Use the civil date on this device. A local day may be 23 or 25 hours.
+let shownDay = localDay(), dayTimer;
+function refreshLocalDate() {
+  clearTimeout(dayTimer);
+  if (S.stale || document.hidden) return;
+  const today = localDay();
+  if (shownDay !== today) {
+    shownDay = today;
+    const overview = main.querySelector(".overview");
+    if (S.ready && overview) {
+      const active = S.items.filter((item) => !item.archived_at);
+      const near = active.filter((item) => limits(item).some((x) => x.d >= 0 && x.d <= 30)).length;
+      const metric = overview.querySelector('[data-metric="soon"]');
+      metric.querySelector(".metric-number").textContent = near;
+      metric.setAttribute("aria-label", "30 天内到期，" + near);
+      const old = overview.querySelector(".priority");
+      const hadFocus = old && old === document.activeElement;
+      const focusBand = upcomingFocus(active);
+      old?.remove();
+      if (focusBand) overview.insertAdjacentHTML("afterbegin", focusBand);
+      overview.classList.toggle("has-priority", !!focusBand);
+      if (hadFocus) (overview.querySelector(".priority") || metric).focus({preventScroll:true});
+      const result = main.querySelector("#results"), selected = document.activeElement;
+      const wasResult = result?.contains(selected);
+      const href = selected?.getAttribute("href"), term = selected?.dataset.term, act = selected?.dataset.act;
+      refreshResults();
+      if (wasResult) {
+        let next = [...result.querySelectorAll("a[href], button[data-act]")].find((node) =>
+          href ? node.getAttribute("href") === href && node.dataset.term === term : act && node.dataset.act === act);
+        if (!next) {
+          next = result.querySelector("h2");
+          if (next) next.tabIndex = -1;
+        }
+        next?.focus({preventScroll:true});
+      }
+    }
+    const tiles = main.querySelector(".quick-dates .deadline-stack");
+    if (tiles && S.item)
+      tiles.innerHTML = dateTile("退货截止", S.item.return_until) + dateTile("保修截止", S.item.warranty_until);
+    const summary = dialog.querySelector("[data-calendar-summary]");
+    if (summary && dialog.open) summary.textContent = calendarSummary();
+  }
+  const now = new Date(), midnight = new Date(now);
+  midnight.setHours(24, 0, 0, 0);
+  dayTimer = setTimeout(refreshLocalDate, Math.max(1, Math.min(midnight - now, 3600000)));
+}
+document.addEventListener("visibilitychange", refreshLocalDate);
+window.addEventListener("focus", refreshLocalDate);
+window.addEventListener("pagehide", () => clearTimeout(dayTimer));
+refreshLocalDate();
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden)finishRecordTransition();
 });

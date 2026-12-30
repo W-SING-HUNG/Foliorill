@@ -38,6 +38,7 @@ The local launcher uses your configured package source, not a global installatio
 | --- | --- |
 | You buy something | Create an item with its name. Add the merchant, purchase date, serial number or receipt when you have them. |
 | A return or warranty ends | Put the deadline on the record. Download an ICS calendar snapshot, or use a revocable private subscription if your operator has enabled it. External calendar applications choose their own refresh and notification schedules. |
+| You have the serial from a device label | Choose **查序列号** in the inventory. Enter the full serial or the final four characters. Compare the model, shop and purchase date if several items match, then open the right record. |
 | You need after-sales service | Open **售后资料单** (service packet) on the item. Choose a return or repair, review the item details, service events and original files to include, then copy or print the summary or download a ZIP. For a backup of the entire item, use the separate full export. |
 | You hand an item to someone | Pick which details to include and set an expiry. The recipient can read this snapshot, then sign in to save an independent copy. Prices, notes, serial numbers and original documents are not in the handoff. Revoking the link does not erase saved copies. |
 | You no longer use an item | Archive it to remove it from the active library and deadlines; its documents and history remain available. Restore it when needed. Replace any previously imported calendar snapshot with a newly downloaded file. |
@@ -59,9 +60,11 @@ Each row shows its own result. Choose **暂停后续** to finish the current fil
 
 The Python server stores its SQLite database and original files on your own persistent storage. HTTPS, backup retention and the optional SMTP verification service are deployment settings. An alternative Worker implementation uses D1 for records and a private R2 bucket for files. Each installation has its own accounts and data.
 
-The self-hosted backup tool supports `create`, `verify`, and `restore`. It checks the complete database, references and committed originals, and the verification command uses a disposable private recovery copy.
+The self-hosted backup tool supports `create`, `verify`, and `restore`. It checks the database, references and committed originals. All three commands compare each covered file with its upload-time SHA-256, so a change is detected even when the size is unchanged. New uploads and older files with an upload receipt are covered. For older files without a recorded checksum, verify the content against your original. If a check fails, keep the current data directory and restore a known-good backup into a separate directory to compare. The verification command uses a disposable private recovery copy.
 
 - [Deployment, backup and restore](deployment.md)
 - [Account security and recovery](accounts.md)
 - [Architecture and data boundaries](architecture.md)
 - [Third-party notices](../THIRD_PARTY.md) · [License](../LICENSE)
+
+For upgrades to 1.7.0 on Workers, keep the existing D1 and R2 bindings; apply pending migrations in order, including 0009 (original-file checksums) and 0010 (calendar time zones), before deploying the Worker. Existing subscriptions retain their original UTC offset. To follow daylight-saving changes, choose “使用本设备时区” (use this device’s time zone) in Foliorill, without replacing the link in your calendar app.

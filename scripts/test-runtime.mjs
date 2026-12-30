@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFile,readdir} from 'node:fs/promises';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
-const mf=new Miniflare(convertV4MiniflareOptions({cf:false,modules:true,scriptPath:'dist/worker.mjs',compatibilityDate:'2026-12-01',port:0,d1Databases:{DB:'foliorill'},r2Buckets:['BUCKET']}));
+const mf=new Miniflare(convertV4MiniflareOptions({cf:false,modules:true,scriptPath:'dist/worker.mjs',compatibilityDate:'2026-12-01',port:0,bindings:{FOLIORILL_PUBLIC_ORIGIN:'https://foliorill.example',FOLIORILL_CALENDAR_SUBSCRIPTIONS:'1'},d1Databases:{DB:'foliorill'},r2Buckets:['BUCKET']}));
 try{
 const db=await mf.getD1Database('DB');
 for(const n of (await readdir('edge/migrations')).filter(n=>n.endsWith('.sql')&&n<'0007').sort()){const ss=(await readFile('edge/migrations/'+n,'utf8')).split('--> statement-breakpoint').filter(s=>s.trim());await db.batch(ss.map(s=>db.prepare(s)));}
@@ -21,7 +21,31 @@ await v('GET','/api/health',undefined,503,true);
 const uploadMigration=(await readFile("edge/migrations/0008_receipt_uploads.sql","utf8")).split('--> statement-breakpoint').filter(s=>s.trim());
 await db.batch(uploadMigration.map(s=>db.prepare(s)));
 await db.batch(uploadMigration.map(s=>db.prepare(s)));
+await v('GET','/api/health',undefined,503,true);
+const oldTracked="c".repeat(32),oldDigest=Buffer.from(await crypto.subtle.digest("SHA-256",oldPdf)).toString("hex");
+await db.prepare("INSERT INTO item_attachments(id,item_id,name,mime,size,created_at) VALUES(?,?,?,?,?,?)").bind(oldTracked,oldId,"tracked.pdf","application/pdf",oldPdf.length,oldStamp).run();
+await db.prepare("INSERT INTO item_receipt_uploads(item_id,upload_key,attachment_id,upload_digest) VALUES(?,?,?,?)").bind(oldId,"9".repeat(32),oldTracked,oldDigest).run();
+await (await mf.getR2Bucket("BUCKET")).put("receipts/"+oldTracked+".bin",oldPdf);
+const integrityMigration=(await readFile("edge/migrations/0009_attachment_integrity.sql","utf8")).split('--> statement-breakpoint').filter(s=>s.trim());
+await db.batch(integrityMigration.map(s=>db.prepare(s)));
+assert.equal((await db.prepare("SELECT content_sha256 AS hash FROM item_attachments WHERE id=?").bind(oldFile).first()).hash,null);
+assert.equal((await db.prepare("SELECT content_sha256 AS hash FROM item_attachments WHERE id=?").bind(oldTracked).first()).hash,oldDigest);
+await v('GET','/api/health',undefined,503,true);
+for(const n of (await readdir('edge/migrations')).filter(n=>n.endsWith('.sql')&&n>'0009_attachment_integrity.sql').sort()){
+  const statements=(await readFile('edge/migrations/'+n,'utf8')).split('--> statement-breakpoint').filter(s=>s.trim());
+  await db.batch(statements.map(s=>db.prepare(s)));
+}
 assert.deepEqual(await v('GET','/api/health'),{status:'ok'});
+const zoneFeed=await a("POST","/api/calendar/subscription",{tz_offset:-300,tz_name:"America/New_York"},201);
+const oldFeed=new URL(zoneFeed.url).pathname;
+await b("PATCH","/api/calendar/subscription",{tz_name:"America/Chicago"},404,true);
+await a("PATCH","/api/calendar/subscription",{tz_name:"America/Chicago",tz_offset:-360},204);
+assert.equal((await a("GET","/api/calendar/subscription")).tz_name,"America/Chicago");
+const feedContents=await(await v("GET",oldFeed,undefined,200,true)).text();assert.match(feedContents,/BEGIN:VCALENDAR/);
+await a("POST","/api/calendar/subscription",{tz_name:"Invalid/Foliorill"},422,true);
+await v("GET",oldFeed,undefined,200,true);
+await a("DELETE","/api/calendar/subscription",undefined,204);
+await v("GET",oldFeed,undefined,404,true);
 const oldPath="/api/items/"+oldId;
 assert.equal((await a("GET",oldPath)).item.archived_at,null);
 assert.deepEqual(new Uint8Array(await(await a("GET",oldPath+"/attachments/"+oldFile,undefined,200,true)).arrayBuffer()),oldPdf);
@@ -48,6 +72,11 @@ assert.ok(sentAgain.replayed);assert.equal(sentAgain.item.updated_at,sent.item.u
 assert.equal(sentAgain.item.attachments.length,1);assert.equal(sentAgain.item.attachments[0].id,sent.item.attachments[0].id);
 
 const file=(await a('GET',path)).item.attachments[0],doc=path+'/attachments/'+file.id;assert.deepEqual(new Uint8Array(await(await a('GET',doc,undefined,200,true)).arrayBuffer()),pdf);
+const bytesHash=await crypto.subtle.digest("SHA-256",pdf);
+const expectedHash=Buffer.from(bytesHash).toString("hex");
+assert.equal((await db.prepare("SELECT content_sha256 AS hash FROM item_attachments WHERE id=?").bind(file.id).first()).hash,expectedHash);
+const stored=await (await mf.getR2Bucket("BUCKET")).head("receipts/"+file.id+".bin");
+assert.equal(Buffer.from(stored.checksums.sha256).toString("hex"),expectedHash);
 await b('GET',doc,undefined,404,true);
 const share=(await a('POST',path+'/passes',{fields:['model'],expires_days:7},201)).pass;const pub='/api/public/'+share.url.split('/').at(-1);
 assert.deepEqual((await v('GET',pub)).item,{name:'闪光灯',model:'FL-20'});const saved=await b('POST',pub+'/save',{});assert.ok(saved.created);assert.ok(!(await b('POST',pub+'/save',{})).created);
@@ -67,6 +96,26 @@ const z=new Uint8Array(await(await a('GET',path+'/export.zip',undefined,200,true
 // Check the downloadable packet in the actual Worker, D1, and R2 runtime.
 const chosen=(await a('GET',path)).item;
 const selection={purpose:'repair',description:'快门偶发卡顿',request:'检查快门',fields:['model'],event_ids:[chosen.events[0].id],attachment_ids:[file.id],expected_updated_at:chosen.updated_at};
+// Private originals must agree with their upload receipts before they can be delivered.
+{
+  const bucket=await mf.getR2Bucket("BUCKET"),key="receipts/"+file.id+".bin";
+  const changed=Uint8Array.from(pdf);changed[13]^=1;
+  const digest=bytes=>crypto.subtle.digest("SHA-256",bytes);
+  assert.deepEqual(new Uint8Array((await bucket.head(key)).checksums.sha256),new Uint8Array(await digest(pdf)));
+  await bucket.put(key,changed,{sha256:await digest(changed)});
+  await a("GET",doc,undefined,410,true);
+  await a("GET",path+"/export.zip",undefined,410,true);
+  await a("POST",path+"/service-kit.zip",selection,410,true);
+  // An older stored object can lack a storage-side checksum. A mismatch must
+  // stop the stream rather than finish a ZIP containing the wrong original.
+  await bucket.put(key,changed);
+  await a("GET",doc,undefined,410,true);
+  for(const [verb,route,data] of [["GET",path+"/export.zip"],["POST",path+"/service-kit.zip",selection]]){
+    const packet=await a(verb,route,data,200,true);await assert.rejects(packet.arrayBuffer());
+  }
+  await bucket.put(key,pdf,{sha256:await digest(pdf)});
+  assert.deepEqual(new Uint8Array(await(await a("GET",doc,undefined,200,true)).arrayBuffer()),pdf);
+}
 await b('POST',path+'/service-kit.zip',selection,404,true);
 const sheet=Buffer.from(await(await a('POST',path+'/service-kit.zip',selection,200,true)).arrayBuffer());
 const unpack=spawnSync('python',['-c',`import io,sys,zipfile

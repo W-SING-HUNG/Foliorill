@@ -40,15 +40,39 @@ onAccountChange(operation=>{
   if(!accountId)identify().catch(()=>{});
 });
 function badge(state,label){card.dataset.state=state;$("badge-text").textContent=label;}
+const instantDay=new Intl.DateTimeFormat("zh-CN",{year:"numeric",month:"long",day:"numeric"});
+const instantClock=new Intl.DateTimeFormat("zh-CN",{hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+const instantZone=new Intl.DateTimeFormat("en",{timeZoneName:"shortOffset"});
 function timeField(id,value){
-  const field=$(id),parsed=new Date(value);
-  if(!Number.isFinite(parsed.getTime())){field.textContent="日期未提供";return;}
+  const field=$(id),parsed=new Date(typeof value==="string"?value:NaN);
+  if(!Number.isFinite(parsed.getTime())){field.removeAttribute("datetime");field.textContent="日期未提供";return null;}
   field.dateTime=parsed.toISOString();
   const day=document.createElement("span"),clock=document.createElement("span");
-  day.textContent=new Intl.DateTimeFormat("zh-CN",{dateStyle:"medium"}).format(parsed);
-  clock.textContent=new Intl.DateTimeFormat("zh-CN",{timeStyle:"short"}).format(parsed);
+  day.textContent=instantDay.format(parsed);
+  const local=instantClock.format(parsed),offset=instantZone.formatToParts(parsed).find(part=>part.type==="timeZoneName")?.value;
+  clock.textContent=offset?local+" ("+offset.replace(/^GMT/,"UTC")+")":local;
   field.replaceChildren(day,document.createTextNode(" "),clock);
-
+  return {iso:field.dateTime,day:day.textContent,clock:local,full:field.textContent};
+}
+function displaySnapshot(item){
+  const specs=$("specs"),dates=$("item-dates");
+  specs.replaceChildren();dates.replaceChildren();
+  for(const [key,label] of Object.entries(FIELDS)){
+    const value=item[key];
+    if(typeof value!=="string"||!value)continue;
+    const isDate=key==="purchased_on"||key==="warranty_until";
+    const row=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");
+    dt.textContent=label;
+    // A purchase or warranty date belongs to the item; it is not a local-time instant.
+    if(isDate&&/^\d{4}-\d{2}-\d{2}$/.test(value)){
+      const date=document.createElement("time");date.dateTime=value;date.textContent=value;dd.append(date);
+    }else dd.textContent=value;
+    row.append(dt,dd);(isDate?dates:specs).append(row);
+  }
+  const count=specs.childElementCount+dates.childElementCount;
+  $("specs-block").hidden=!specs.childElementCount;$("calendar-block").hidden=!dates.childElementCount;
+  $("fields").hidden=!count;$("name-only").hidden=Boolean(count);
+  $("field-count").textContent=count?"另含 "+count+" 项资料":"仅含名称";
 }
 function showError(expired,message){
   badge(expired?"expired":"error",expired?"链接已失效":"暂时不可用");
@@ -68,13 +92,13 @@ async function open(){
     const {item,created_at,expires_at}=await r.json();
     if(!item||typeof item.name!=="string")throw Error("无效物品资料");
     $("name").textContent=item.name;if(Array.from(item.name).length>50)card.dataset.nameDensity="long";document.title=item.name+" · 物品交接卡";
-    $("status").textContent="分享时保存的物品资料";
-    const dl=$("fields");dl.replaceChildren();
-    Object.entries(FIELDS).forEach(([k,label])=>{
-      if(typeof item[k]==="string"&&item[k]){const div=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=item[k];div.append(dt,dd);dl.append(div);}
-    });
-    dl.hidden=!dl.children.length;$("name-only").hidden=Boolean(dl.children.length);
-    timeField("issued-at",created_at);timeField("expires-at",expires_at);
+    displaySnapshot(item);
+    timeField("issued-at",created_at);
+    const end=timeField("expires-at",expires_at);
+    if(end){
+      const when=document.createElement("time");when.dateTime=end.iso;when.textContent=end.day+" "+end.clock;when.title=end.full;
+      $("status").replaceChildren(document.createTextNode("链接有效至 "),when);
+    }else $("status").textContent="分享时保存的物品资料";
     $("loading-art").hidden=true;$("details-block").hidden=false;$("bottom").hidden=false;badge("valid","有效链接");
   }catch{showError(false,"未能连接，请检查网络后重新读取。");}
   finally{opening=false;}

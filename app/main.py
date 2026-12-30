@@ -136,10 +136,11 @@ def health():
         row=c.execute("""SELECT COUNT(*) FROM sqlite_schema WHERE type='table'
              AND name IN ('users','auth_sessions','items','item_events','item_attachments',
                           'item_import_batches','passports','pass_receipts','calendar_links',
-                          'auth_email_checks','auth_verified_emails','auth_email_recovery','item_receipt_uploads')""").fetchone()
+                          'auth_email_checks','auth_verified_emails','auth_email_recovery','item_receipt_uploads','calendar_timezones')""").fetchone()
         fields=c.execute("PRAGMA table_info(items)").fetchall()
         checks=c.execute("SELECT count(*) FROM sqlite_schema WHERE name IN ('item_remember_removed_upload','item_receipt_upload_attachment','item_receipt_upload_expiry')").fetchone()[0]
-        if (row[0]!=13 or not any(r["name"]=="archived_at" for r in fields) or checks!=3
+        if (row[0]!=14 or not any(r["name"]=="archived_at" for r in fields) or checks!=3
+            or not any(r["name"]=="content_sha256" for r in c.execute("PRAGMA table_info(item_attachments)"))
             or not (db.data_root()/"item-files").is_dir()):
             raise HTTPException(503,"服务尚未就绪。",headers={"Retry-After":"10"})
     finally: c.close()

@@ -115,7 +115,7 @@ python scripts/personal_archive.py restore https://new.example.com ../my-items.z
    python scripts/backup.py restore ../backups/foliorill-2026-12-28.zip ../restored-data
    ```
 
-3. 备份创建时对数据库做完整性、数据引用及每份在册原件的长度检查，缺失原件时退出并保留现有资料。`verify` 在私有临时目录演练相同的恢复检查，校验 ZIP 内所有文件的长度和 SHA-256，结束时自动清理临时副本；空间不足时用 `--scratch-dir` 指定已存在且可写的私人目录。备份不收录未提交上传或已失效的孤立原件；早期整站备份内的这些额外文件会校验但不会在恢复时重新落盘。备份记录的是归档时存在的字节，若原件此前已损坏且长度未变，仍需对照原始凭证核验。
+3. 备份创建时对数据库做完整性、数据引用及每份在册原件的长度检查，缺失原件时退出并保留现有资料。`verify` 在私有临时目录演练相同的恢复检查，校验 ZIP 内所有文件的长度和 SHA-256，结束时自动清理临时副本；空间不足时用 `--scratch-dir` 指定已存在且可写的私人目录。备份不收录未提交上传或已失效的孤立原件；早期整站备份内的这些额外文件会校验但不会在恢复时重新落盘。新上传的原件在入库时记录 SHA-256。创建、验证和恢复整站备份时，文件即使长度不变，内容与上传记录不符也会报错；不会发布有误的备份或覆盖原目录。较早版本有上传回执的凭证也按回执校验。无上传校验值的旧凭证仍可恢复；这类凭证的归档前内容请对照手头原件确认。遇到不一致时保留当前数据目录，将可用的历史备份恢复到另一目录核对，再决定如何取回原件。
 4. 恢复命令只接受尚不存在的目标目录，使用同样的完整性与文件核对。用新目录启动一个独立本机实例，登录测试账户，逐个检查物品、原件和导出；验证后再切换服务数据路径。容器还需确认卷内目录仅允许 UID 10001 等实际运行身份读写。备份所在文件系统需要支持硬链接（如常见 Linux 文件系统或 NTFS），以便完整归档完成后原子保存且不覆盖旧包。
 5. 每次大版本升级前保留可恢复的成套备份，记录恢复用时。不要对使用中的服务执行 `docker compose down -v`，它会删除 Compose 管理的数据卷。
 
@@ -187,7 +187,7 @@ docker compose -p foliorill-restore -f compose.yaml -f deploy/compose.restore.ex
 ### 边缘部署升级
 
 1. 记录原 Worker 版本、数据绑定和迁移状态，安排维护窗口暂停写入。使用 [D1 的时间旅行及导出机制](https://developers.cloudflare.com/d1/reference/time-travel/) 保留一致的数据库恢复点，并以私有方式保存相应 R2 对象副本。数据库恢复点不会同步恢复 R2；只有两边对应时才能恢复凭证。
-2. 先在独立的测试 D1/R2 上跑通目标版本，按编号应用所有尚未执行的迁移。1.5.1 升级时新增 [`0008_receipt_uploads.sql`](../edge/migrations/0008_receipt_uploads.sql)，用于同一次凭证上传的重试。更早的版本还需依次完成先前的迁移。正式部署时先迁移 D1，再切换 Worker；保留既有 D1 和私有 R2 绑定，原件无需重新上传。
+2. 先在独立测试环境确认新版本可用，保留既有 D1 与私有 R2 绑定。按编号应用所有尚未执行的迁移，再切换 Worker。[0008](../edge/migrations/0008_receipt_uploads.sql) 支持凭证上传重试；1.7.0 新增 [0009 原件校验](../edge/migrations/0009_attachment_integrity.sql) 和 [0010 日历时区](../edge/migrations/0010_calendar_timezone.sql)。旧凭证沿用已有上传回执，不从存储副本反推原始校验值，也无需重新上传。
 3. 正式更新前再次核对备份、目标账号和绑定，部署新 Worker 后核验原账户登录、原件下载、已有交接卡/订阅以及新页面。升级失败时先保留当前数据，再考虑旧 Worker 版本回退；不要直接还原生产 D1 的历史状态或覆盖 R2 对象，也不要在接受新写入后用旧备份覆盖新资料。回退 Worker 不会还原数据库新增列；1.2.0 或更早版本可读取既有资料，但不会理解归档状态，活跃清单及日历可能重新包含这些物品。重新部署支持归档的版本后会继续识别保留的归档状态。
 
 官方参考：[Worker 配置](https://developers.cloudflare.com/workers/wrangler/configuration/) · [D1 迁移](https://developers.cloudflare.com/d1/reference/migrations/) · [R2 绑定](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)

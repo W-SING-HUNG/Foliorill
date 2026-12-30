@@ -53,4 +53,50 @@ class PortabilityTests(unittest.TestCase):
         self.assertEqual(a.delete(manage).status_code,204)
         with patch.dict(os.environ,FOLIORILL_CALENDAR_SUBSCRIPTIONS="1"):
             self.assertEqual(self.visitor.get(new).status_code,404);self.assertFalse(a.get(manage).json()["active"])
+
+    def test_calendar_subscription_uses_the_creation_zone_through_the_seasons(self):
+        from datetime import datetime
+        from app import db
+        from contextlib import closing
+
+        account=self.account()
+        path="/api/calendar/subscription"
+        with patch.dict(os.environ,FOLIORILL_CALENDAR_SUBSCRIPTIONS="1"):
+            for name,day in (("冬季截止","2027-12-05"),("夏季截止","2027-06-05")):
+                self.assertEqual(account.post("/api/items",json={"name":name,"return_until":day}).status_code,201)
+            for stamp,stale,current,title,expect_present in (
+                ("2027-12-06T04:30:00+00:00",-240,-300,"冬季截止",True),
+                ("2027-06-06T04:30:00+00:00",-300,-240,"夏季截止",False),
+            ):
+                def subscribe(data):
+                    result=account.post(path,json=data)
+                    self.assertEqual(result.status_code,201,result.text)
+                    return urlsplit(result.json()["url"]).path
+                legacy=subscribe({"tz_offset":stale})
+                with patch("app.passport.now",return_value=datetime.fromisoformat(stamp)):
+                    self.assertEqual(title in self.visitor.get(legacy).text,not expect_present)
+                other=self.account()
+                self.assertEqual(self.visitor.patch(path,json={"tz_name":"America/New_York"}).status_code,401)
+                self.assertEqual(other.patch(path,json={"tz_name":"America/New_York"}).status_code,404)
+                self.assertIsNone(account.get(path).json()["tz_name"])
+                self.assertEqual(account.patch(path,json={"tz_name":"Moon/Foliorill"}).status_code,422)
+                self.assertEqual(account.patch(path,json={"tz_offset":current,"tz_name":"America/New_York"}).status_code,204)
+                self.assertEqual(account.get(path).json()["tz_name"],"America/New_York")
+                with patch("app.passport.now",return_value=datetime.fromisoformat(stamp)):
+                    self.assertEqual(title in self.visitor.get(legacy).text,expect_present)
+                feed=subscribe({"tz_offset":stale,"tz_name":"America/New_York"})
+                self.assertEqual(self.visitor.get(legacy).status_code,404)
+                with patch("app.passport.now",return_value=datetime.fromisoformat(stamp)):
+                    for url in (feed,"/api/calendar.ics?tz_offset="+str(current)):
+                        response=(self.visitor if url==feed else account).get(url)
+                        self.assertEqual(response.status_code,200)
+                        self.assertIn("BEGIN:VCALENDAR",response.text)
+                        self.assertEqual(title in response.text,expect_present)
+                for invalid in ("../etc", "Moon/Foliorill", "localtime", 35, ""):
+                    self.assertEqual(account.post(path,json={"tz_name":invalid}).status_code,422)
+                    self.assertEqual(self.visitor.get(feed).status_code,200)
+            self.assertEqual(account.delete(path).status_code,204)
+            with closing(db.connection()) as c:
+                self.assertEqual(c.execute("select count(*) from calendar_timezones").fetchone()[0],0)
+
 if __name__=="__main__":unittest.main()

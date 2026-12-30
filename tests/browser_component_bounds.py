@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
 from browser_workspace import isolated_server
+from browser_record_navigation import check_record_navigation
 
 JS=r"""(mode)=>{
 const issues=[];
@@ -165,5 +166,6 @@ if __name__=="__main__":
     with isolated_server() as origin,sync_playwright() as p:
         executable=os.environ.get("CHROMIUM_EXECUTABLE") if engine=="chromium" else None
         with getattr(p,engine).launch(**({"executable_path":executable} if executable else {})) as browser:
+            check_record_navigation(browser,origin)
             for touch in (True,False):
                 audit(browser,engine,origin,touch,dest)

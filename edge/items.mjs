@@ -74,21 +74,61 @@ async function own(env,uid,iid){
   const r=await sql(env,`SELECT ${attrs.join(",")} FROM items WHERE owner_id=? AND id=?`,uid,iid).first();
   if(!r)miss();return r;
 }
-export async function itemDetail(env,uid,iid){
+export async function itemDetail(env,uid,iid,originals=null){
   if(!validID(iid))miss();
   const [item,events,files]=await env.DB.batch([
     sql(env,`SELECT ${attrs.join(",")} FROM items WHERE owner_id=? AND id=?`,uid,iid),
     sql(env,"SELECT id,kind,title,date,notes FROM item_events WHERE item_id IN (SELECT id FROM items WHERE owner_id=? AND id=?) ORDER BY date DESC,created_at DESC,id",uid,iid),
-    sql(env,"SELECT id,name,mime,size FROM item_attachments WHERE state='ready' AND item_id IN (SELECT id FROM items WHERE owner_id=? AND id=?) ORDER BY created_at,id",uid,iid)
+    sql(env,"SELECT id,name,mime,size"+(originals?",content_sha256":"")+" FROM item_attachments WHERE state='ready' AND item_id IN (SELECT id FROM items WHERE owner_id=? AND id=?) ORDER BY created_at,id",uid,iid)
   ]);
-  const base=item.results[0];if(!base)miss();return {...base,events:events.results,attachments:files.results};
+  const base=item.results[0];if(!base)miss();
+  const attachments=originals?files.results.map(({content_sha256,...file})=>{
+    originals.set(file.id,{...file,content_sha256});return file;
+  }):files.results;
+  return {...base,events:events.results,attachments};
+}
+const unavailable="凭证原件不完整，请从备份恢复或重新上传。";
+const checksumHex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");
+class OriginalUnavailable extends Error {}
+function inspectOriginal(object,meta){
+  if(!object)throw new OriginalUnavailable("凭证文件不可用，请重新上传原件。");
+  if(object.size!==meta.size||meta.size>MAX_FILE||meta.size<=0)throw new OriginalUnavailable(unavailable);
+  const checksum=object.checksums?.sha256;
+  if(meta.content_sha256&&checksum&&checksumHex(checksum)!==meta.content_sha256)throw new OriginalUnavailable(unavailable);
+  return !meta.content_sha256||!!checksum;
+}
+export async function checkOriginalHead(env,meta){
+  try{inspectOriginal(await env.BUCKET.head(objectKey(meta.id)),meta);}
+  catch(error){if(error instanceof OriginalUnavailable)fail(410,error.message);throw error;}
+}
+export async function readOriginal(env,meta){
+  const object=await env.BUCKET.get(objectKey(meta.id));
+  let trusted;
+  try{trusted=inspectOriginal(object,meta);}
+  catch(error){await object?.body?.cancel().catch(()=>{});throw error;}
+  if(!object.body)throw new OriginalUnavailable("凭证文件不可用，请重新上传原件。");
+  if(trusted)return object.body;
+  // Old R2 objects can have a trusted upload receipt but no native checksum.
+  // Verify one bounded original at a time, without buffering a complete dossier.
+  const bytes=new Uint8Array(meta.size),reader=object.body.getReader();let n=0;
+  try{
+    for(;;){const {done,value}=await reader.read();if(done)break;
+      if(value.byteLength>bytes.length-n)throw new OriginalUnavailable(unavailable);
+      bytes.set(value,n);n+=value.byteLength;}
+  }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+  if(n!==meta.size||checksumHex(await crypto.subtle.digest("SHA-256",bytes))!==meta.content_sha256)throw new OriginalUnavailable(unavailable);
+  return new Blob([bytes]).stream();
+}
+async function attachmentMeta(env,uid,iid,aid){
+  if(!validID(iid)||!validID(aid))miss();
+  const meta=await sql(env,"SELECT a.id,a.name,a.mime,a.size,a.content_sha256 FROM item_attachments a JOIN items i ON i.id=a.item_id WHERE a.state='ready' AND i.owner_id=? AND a.item_id=? AND a.id=?",uid,iid,aid).first();
+  if(!meta)miss();
+  return meta;
 }
 export async function getAttachment(env,uid,iid,aid){
-  if(!validID(iid)||!validID(aid))miss();
-  const meta=await sql(env,"SELECT a.id,a.name,a.mime,a.size FROM item_attachments a JOIN items i ON i.id=a.item_id WHERE a.state='ready' AND i.owner_id=? AND a.item_id=? AND a.id=?",uid,iid,aid).first();
-  if(!meta)miss();
-  const object=await env.BUCKET.get(objectKey(aid));
-  if(!object?.body)fail(410,"凭证文件不可用，请重新上传原件。");return {body:object.body,meta};
+  const meta=await attachmentMeta(env,uid,iid,aid);
+  try{return {body:await readOriginal(env,meta),meta};}
+  catch(error){if(error instanceof OriginalUnavailable)fail(410,error.message);throw error;}
 }
 /**
  * Capture an owner's document IDs inside the same D1 batch as a cascading deletion.
@@ -175,15 +215,16 @@ async function attachmentUpload(req,env,uid,iid){
   if(!file.size)fail(422,"文件为空，请选择凭证原件。");
   const {name,mime}=fileName(file.name), bytes=await file.arrayBuffer();
   verifyBytes(bytes,mime);
-  const digest=key===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
+  const checksum=await crypto.subtle.digest("SHA-256",bytes);
+  const digest=Array.from(new Uint8Array(checksum),x=>x.toString(16).padStart(2,"0")).join("");
   let aid=id();
-  const reserve=sql(env,`INSERT INTO item_attachments(id,item_id,name,mime,size,created_at,state)
-    SELECT ?,i.id,?,?,?,?,'staging' FROM items i WHERE i.id=? AND i.owner_id=?
+  const reserve=sql(env,`INSERT INTO item_attachments(id,item_id,name,mime,size,created_at,state,content_sha256)
+    SELECT ?,i.id,?,?,?,?,'staging',? FROM items i WHERE i.id=? AND i.owner_id=?
     AND NOT EXISTS(SELECT 1 FROM item_receipt_uploads u WHERE u.item_id=i.id AND u.upload_key=?
                    AND (u.expires_at IS NULL OR u.expires_at>unixepoch()))
     AND (SELECT count(*) FROM item_attachments WHERE item_id=i.id)<?
     AND (SELECT COALESCE(SUM(a.size),0) FROM item_attachments a JOIN items j ON j.id=a.item_id WHERE j.owner_id=?) + ? <= ?`,
-    aid,name,mime,file.size,now(),iid,uid,key,MAX_DOCS,uid,file.size,MAX_USER_BYTES);
+    aid,name,mime,file.size,now(),digest,iid,uid,key,MAX_DOCS,uid,file.size,MAX_USER_BYTES);
   const reserved=key===null?await reserve.run():(await env.DB.batch([
     reserve,
     sql(env,`INSERT INTO item_receipt_uploads(item_id,upload_key,attachment_id,upload_digest)
@@ -204,7 +245,7 @@ async function attachmentUpload(req,env,uid,iid){
     aid=saved.id;
   }
   try{
-    await env.BUCKET.put(objectKey(aid),bytes,{httpMetadata:{contentType:mime}});
+    await env.BUCKET.put(objectKey(aid),bytes,{sha256:checksum,httpMetadata:{contentType:mime}});
   }catch{
     // A transient object-store failure leaves a keyed reservation resumable.
     if(key===null){await sql(env,"DELETE FROM item_attachments WHERE id=? AND state='staging'",aid).run();await drain(env);}
@@ -231,6 +272,21 @@ export async function itemsRoute(req,env,path,user){
   const m=/^\/api\/items(?:\/([^/]+)(?:\/(events|attachments|archive)(?:\/([^/]+))?)?)?\/?$/.exec(path);
   if(!m)return null; if(!user?.id)fail(401,"请先登录。");
   const uid=user.id,iid=m[1],bucket=m[2],child=m[3],method=req.method.toUpperCase();
+  if(iid==="lookup-serial"&&!bucket&&method==="POST"){
+    const body=await jsonBody(req);
+    if(Object.keys(body).some(key=>key!=="query"))fail(422,"包含无法识别的查找条件。");
+    const serialKey=(v)=>v.normalize("NFKC").replace(/[ ‐‑‒–—-]/gu,"").toUpperCase();
+    if(typeof body.query!=="string"||[...body.query].length>180)fail(422,"请填写有效序列号。");
+    const key=serialKey(clean(body.query,"序列号",180,true));
+    if(!key)fail(422,"请输入序列号或末四位。");
+    const suffix=[...key].length===4;
+    const owned=await rows(sql(env,`SELECT id,name,brand,model,merchant,purchased_on,archived_at,serial
+      FROM items WHERE owner_id=? AND serial<>'' ORDER BY updated_at DESC,id`,uid));
+    return json({items:owned.flatMap(({serial,...summary})=>{
+      const value=serialKey(serial);
+      return value===key||(suffix&&value.endsWith(key))?[summary]:[];
+    })});
+  }
   if(iid==="export.csv"&&!bucket&&method==="GET")return inventorySheet(env,uid);
   if(iid==="import"&&!bucket&&method==="POST")return importBatch(req,env,uid);
   if(!iid){
@@ -240,7 +296,7 @@ export async function itemsRoute(req,env,path,user){
         (SELECT count(*) FROM item_events e WHERE e.item_id=i.id) AS event_count,
         (SELECT count(*) FROM item_attachments a WHERE a.item_id=i.id AND a.state='ready') AS attachment_count
         FROM items i WHERE i.owner_id=? ORDER BY i.updated_at DESC,i.id`,uid));
-      return json({items:records,capabilities:{archive_status:true,restore_empty:true,attachment_idempotency:true,creation_idempotency:true,event_idempotency:true,pass_idempotency:true}});
+      return json({items:records,capabilities:{archive_status:true,restore_empty:true,attachment_idempotency:true,creation_idempotency:true,event_idempotency:true,pass_idempotency:true,serial_lookup:true}});
     }
     if(method==="POST"){
       const data=itemInput(await jsonBody(req));if(!data.name)fail(422,"请填写物品名称。");checkDates(data);

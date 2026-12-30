@@ -114,6 +114,52 @@ class BackupTest(unittest.TestCase):
         self.assertFalse(self.archive.exists())
         self.assertEqual(list(self.root.glob('.foliorill-*')), [])
 
+    def test_detects_changed_original_even_when_size_and_archive_checksum_agree(self):
+        # An ordinary API upload without a retry key still records the exact source bytes.
+        self.create()
+        changed = PDF.replace(b'1 0 obj', b'2 0 obj')
+        self.assertNotEqual(changed, PDF)
+        self.assertEqual(len(changed), len(PDF))
+        self.doc.write_bytes(changed)
+        invalid = self.root / 'changed-original.zip'
+        failed = self.call('create', self.data, invalid, '--service-stopped', ok=False)
+        self.assertIn(self.doc_name, failed.stderr)
+        self.assertNotIn(EMAIL, failed.stderr)
+        self.assertFalse(invalid.exists())
+        self.assertEqual(self.doc.read_bytes(), changed)
+        self.rejects_archive(self.rewrite('changed-manifest.zip', {self.doc_name: changed}, True), self.root / 'wrong-original')
+        self.call('verify', self.archive)
+
+    def test_legacy_receipt_provenance_and_unknown_originals(self):
+        # A stopped pre-upgrade database can be backed up directly, without migrations.
+        digest = hashlib.sha256(PDF).hexdigest()
+        item_id = self.path.rsplit('/', 1)[-1]
+        with contextlib.closing(sqlite3.connect(self.data / 'foliorill.sqlite3')) as db, db:
+            db.execute('ALTER TABLE item_attachments DROP COLUMN content_sha256')
+            db.execute('INSERT INTO item_receipt_uploads(item_id,upload_key,attachment_id,upload_digest) VALUES (?,?,?,?)',
+                       (item_id, 'a' * 32, self.doc_id, digest))
+        self.create()
+        changed = PDF.replace(b'1 0 obj', b'2 0 obj')
+        self.doc.write_bytes(changed)
+        self.call('create', self.data, self.root / 'wrong.zip', '--service-stopped', ok=False)
+        self.rejects_archive(self.rewrite('old-altered.zip', {self.doc_name: changed}, True), self.root / 'bad-old')
+        with patch.dict(os.environ, {'FOLIORILL_DATA': str(self.data)}):
+            with TestClient(app):
+                with contextlib.closing(sqlite3.connect(self.data / 'foliorill.sqlite3')) as db:
+                    saved = db.execute('SELECT content_sha256 FROM item_attachments WHERE id=?',(self.doc_id,)).fetchone()[0]
+                    self.assertEqual(saved, digest)  # Migrated from upload, never from disk.
+        with contextlib.closing(sqlite3.connect(self.data / 'foliorill.sqlite3')) as db, db:
+            db.execute('ALTER TABLE item_attachments DROP COLUMN content_sha256')
+            db.execute('DROP TRIGGER item_remember_removed_upload')
+            db.execute('DROP TABLE item_receipt_uploads')
+        legacy = self.root / 'untracked.zip'
+        self.call('create', self.data, legacy, '--service-stopped')
+        self.call('verify', legacy)
+        with patch.dict(os.environ, {'FOLIORILL_DATA': str(self.data)}):
+            with TestClient(app):
+                with contextlib.closing(sqlite3.connect(self.data / 'foliorill.sqlite3')) as db:
+                    self.assertIsNone(db.execute('SELECT content_sha256 FROM item_attachments WHERE id=?',(self.doc_id,)).fetchone()[0])
+
     def test_rejects_valid_manifest_missing_an_original(self):
         self.create()
         bad = self.rewrite('missing-original.zip', {self.doc_name: None}, True)

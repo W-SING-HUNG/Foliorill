@@ -3674,3 +3674,122 @@ dialog[open] {
 @container item-date-fields (max-width:22.5rem) {
   .field:has(input[type="date"]), .field:has(input[name="model"]) {grid-column:1/-1;}
 }
+
+/* Private serial lookup */
+[data-serial-lookup]{display:flex;flex-direction:column;min-height:0;max-height:inherit}
+[data-serial-lookup] .serial-body{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;scrollbar-gutter:auto}
+[data-serial-lookup] form,[data-serial-list]{min-width:0}
+[data-serial-lookup] .field{margin:0 0 var(--space-2)}
+[data-serial-lookup] .serial-input{display:flex;align-items:stretch;gap:var(--space-3)}
+[data-serial-lookup] #serial-guide{margin:var(--space-3) 0 0}
+.serial-input input{font:inherit;min-width:0;flex:1;min-height:48px;padding:8px 12px;border:1px solid var(--line,#bfc8bd);border-radius:8px;background:var(--surface,#fff);color:inherit}
+.serial-input button{flex:none}
+[data-serial-status]{font-size:.9rem;margin:0}
+[data-serial-status]:empty,[data-serial-list]:empty{display:none}
+.serial-match{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 2px;text-align:start;text-decoration:none;color:inherit;border-bottom:1px solid var(--line,#d8dfd4)}
+.serial-match>span:first-child{min-width:0;flex:1;overflow-wrap:anywhere}
+.serial-match strong,.serial-match small{display:block}
+.serial-match small{margin-top:3px;font-size:.82rem;color:var(--muted,#515d53)}
+.serial-match>svg{flex:0 0 16px;width:16px;height:16px}
+.serial-state{font-size:.78rem;white-space:nowrap}
+[data-serial-list]>button{margin-top:12px}
+@media(prefers-reduced-motion:no-preference){.serial-match{transition:background-color .16s ease}}
+.serial-match:is(:hover,:focus-visible){background:var(--wash,#f0f5ed)}
+/* The status is always visible; changing an item's lifecycle is separate from
+   everyday record edits. Keep the reading/working area as the visual focus. */
+.workspace-shell .record-topline {
+  display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);
+  margin-bottom:var(--space-3);
+}
+.workspace-shell .record-topline .back {margin:0;min-height:40px;display:inline-flex;align-items:center;gap:8px}
+.workspace-shell .record-life-link {
+  display:inline-flex;align-items:center;gap:8px;min-height:40px;
+  border:1px solid transparent;border-radius:8px;padding-inline:10px;
+  color:var(--brand);background:transparent;font-size:.82rem;font-weight:630;
+  transition:background-color var(--motion-base) var(--ease),border-color var(--motion-base) var(--ease);
+}
+.workspace-shell .record-life-link:hover,.workspace-shell .record-life-link:focus-visible {background:#e5ecde;border-color:#bdcdb8;}
+.workspace-shell .record-life-link small {font-size:inherit;color:var(--muted);font-weight:550;}
+.workspace-shell .record-life-link .ico {width:14px;height:14px;transform:rotate(90deg);}
+.workspace-shell .record-life-indicator {width:8px;height:8px;border-radius:50%;background:#468155;flex:none;box-shadow:0 0 0 4px #e0ecda;}
+.workspace-shell .record-life-link.is-archived .record-life-indicator {background:#758478;box-shadow:0 0 0 4px #e6e9e1;}
+.workspace-shell .record-state#record-lifecycle {margin:var(--space-5) 0 var(--space-2);scroll-margin-block:var(--space-4);}
+.workspace-shell .record-state#record-lifecycle:focus-within {border-color:#779c80;}
+/* Equal-width anchors with a shared baseline, including important dates. On
+   short landscape viewports the navigation remains in flow, leaving room for
+   the data itself. These are section jumps, not tab panels. */
+.workspace-shell .record-nav {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--space-1);padding:var(--space-1) 0 var(--space-2);background:var(--paper);overflow:visible;}
+.workspace-shell .record-nav button {min-width:0;padding-inline:4px;min-height:40px;}
+.workspace-shell .record-nav button:active {background:#d6e4d1;color:var(--brand-strong);}
+.workspace-shell .record-nav button::after {
+  position:absolute;content:"";inset:auto 20% 3px;height:2px;border-radius:2px;background:var(--brand);
+  opacity:var(--record-marker,0);transform:scaleX(var(--record-marker-scale,.5));transition:opacity var(--motion-quick),transform var(--motion-base) var(--ease);
+}
+.workspace-shell .record-nav button {position:relative;}
+.workspace-shell .record-nav .ico {flex:none;}
+.workspace-shell .record-nav [aria-current="location"] {
+  color:var(--brand-strong);background:#e5ecde;
+  --record-marker:1;
+  --record-marker-scale:1;
+}
+.workspace-shell .detail-layout .panel:focus {outline:2px solid #7b9b76;outline-offset:2px;}
+.workspace-shell .record-nav button {font-size:.82rem;}
+@media (min-height:640px) {
+  .workspace-shell .record-nav {position:sticky;top:0;z-index:4;}
+  html:has(.record-nav) {scroll-padding-top:72px;}
+  .workspace-shell .detail-layout .panel,.workspace-shell .record-state#record-lifecycle {scroll-margin-top:12px;}
+}
+@media (max-width:760px) {
+  .workspace-shell .record-nav .record-wide-label {display:none;}
+  .workspace-shell .record-nav .record-short-label {display:inline;}
+  .workspace-shell .detail-hero .row-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2);max-width:none;}
+  .workspace-shell .detail-hero .row-actions:has(> :nth-child(3)) .btn-primary {grid-column:1/-1;}
+  .workspace-shell .detail-hero .row-actions .btn {justify-content:center;min-width:0;min-height:44px;white-space:normal;line-height:1.35;text-align:center;}
+}
+@media (max-width:440px) {
+  .workspace-shell .record-nav button .ico {display:block;width:16px;height:16px;}
+  .workspace-shell .record-nav button {flex-direction:column;gap:3px;padding:4px 2px 6px;min-height:52px;line-height:1.25;}
+  .workspace-shell .record-nav button::after {bottom:2px;}
+}
+@media (any-pointer:coarse) {
+  .workspace-shell .record-life-link,.workspace-shell .record-topline .back {min-height:44px;}
+  .workspace-shell .record-nav button {min-height:44px;}
+}
+@media (max-width:440px) and (any-pointer:coarse){.workspace-shell .record-nav button {min-height:52px;}}
+@media(prefers-reduced-motion:reduce) {
+  .workspace-shell .record-nav button::after,.workspace-shell .record-life-link {transition:none}
+}
+
+/* Serial lookup is a search action, rather than a second results heading.
+   The search input keeps its own name and the lookup remains a labelled button. */
+.workspace-shell .search-tools {
+  display:flex;align-items:stretch;gap:var(--space-2,8px);min-width:0;
+}
+.workspace-shell .search-tools .searchbox {flex:1;min-width:0;}
+.workspace-shell .search-tools .searchbox input {min-width:0;max-width:100%;flex:1;}
+.workspace-shell .search-tools .serial-tool {
+  min-height:44px;min-width:44px;flex:none;justify-content:center;
+  white-space:nowrap;padding-inline:10px;color:var(--brand);
+  background:#eaf0e4;border:1px solid var(--control-line);border-radius:8px;
+  font-size:.82rem;line-height:1.3;
+}
+.workspace-shell .search-tools .serial-tool:hover {background:#dfeadb;border-color:var(--control-line);}
+.workspace-shell .filter-options .filter-options-compact {display:none;}
+@media (max-width:850px) {
+  .workspace-shell .search-tools .searchbox input {width:100%;}
+}
+@media (max-width:680px) {
+  .workspace-shell .scope-row {margin-bottom:8px;}
+  .workspace-shell .workspace-toolbar {padding-bottom:8px;margin-bottom:8px;}
+  .workspace-shell .search-tools {gap:6px;}
+  .workspace-shell .search-tools .searchbox input {min-height:44px;}
+  .workspace-shell .collection .tools :is(.filter-options,#cat-filter,#sort) {min-height:44px;}
+  .workspace-shell .search-tools .serial-tool {padding-inline:8px;font-size:.78rem;}
+  .workspace-shell .search-tools .serial-tool .ico {display:none;}
+}
+@media (max-width:375px) {
+  .workspace-shell .filter-options .filter-options-label {display:none;}
+  .workspace-shell .filter-options .filter-options-compact {display:inline;}
+  .workspace-shell .search-tools .searchbox {gap:4px;padding-inline:8px;}
+  .workspace-shell .search-tools .searchbox .ico {display:none;}
+}

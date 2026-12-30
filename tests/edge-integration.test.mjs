@@ -114,7 +114,7 @@ test("a stale bound browser cannot write another account or clear its session",a
       const r=await current(method,p,body,h);
       assert.equal(r.status,409,p);assert.equal((await r.json()).code,"ACCOUNT_CHANGED");
     }
-    assert.deepEqual(await(await current("GET","/api/items")).json(),{items:[],capabilities:{archive_status:true,restore_empty:true,attachment_idempotency:true,creation_idempotency:true,event_idempotency:true,pass_idempotency:true}});
+    assert.deepEqual(await(await current("GET","/api/items")).json(),{items:[],capabilities:{archive_status:true,restore_empty:true,attachment_idempotency:true,creation_idempotency:true,event_idempotency:true,pass_idempotency:true,serial_lookup:true}});
     assert.equal((await(await current("GET","/api/auth/me")).json()).user.name,"current");
     assert.equal((await guest("GET","/api/items",undefined,h)).status,401);
     const recovery=await current("POST","/api/auth/recover",recover);
@@ -292,5 +292,123 @@ test("lost share confirmation retries the same snapshot and never revives a revo
     native.prepare("UPDATE passports SET expires_at='2000-01-01T00:00:00.000Z' WHERE id=?").run(second.id);
     assert.equal((await a("POST",url,body,{"Idempotency-Key":"8".repeat(32)})).status,410);
     assert.deepEqual((await(await a("GET",url)).json()).passes,[]);
+  }finally{native.close();}
+});
+
+test("calendar subscriptions follow their creation region across seasonal time changes",async()=>{
+  const {client,native,env}=fixture(),account=client(),visitor=client(),manage="/api/calendar/subscription";
+  const realNow=Date.now;
+  try{
+    env.FOLIORILL_PUBLIC_ORIGIN="https://foliorill.example";env.FOLIORILL_CALENDAR_SUBSCRIPTIONS="1";
+    assert.equal((await account("POST","/api/auth/register",{email:"calendar-zone@example.test",name:"嘉宁",password:"Across seasons 2027!"})).status,201);
+    for(const [name,return_until] of [["冬季截止","2027-12-05"],["夏季截止","2027-06-05"]])
+      assert.equal((await account("POST","/api/items",{name,return_until})).status,201);
+    const subscribe=async data=>{
+      const result=await account("POST",manage,data);assert.equal(result.status,201);
+      return new URL((await result.json()).url).pathname;
+    };
+    for(const [stamp,stale,name,present] of [["2027-12-06T04:30Z",-240,"冬季截止",true],["2027-06-06T04:30Z",-300,"夏季截止",false]]){
+      for(const tz_name of [null,"America/New_York"]){
+        const link=await subscribe(tz_name?{tz_offset:stale,tz_name}:{tz_offset:stale});
+        Date.now=()=>Date.parse(stamp);
+        try{
+          const reply=await visitor("GET",link);assert.equal(reply.status,200);
+          const contents=await reply.text();assert.match(contents,/BEGIN:VCALENDAR/);
+          assert.equal(contents.includes(name),tz_name?present:!present);
+        }finally{Date.now=realNow;}
+        assert.equal((await visitor("PATCH",manage,{tz_name:"America/New_York"})).status,401);
+        if(!tz_name){
+          assert.equal((await(await account("GET",manage)).json()).tz_name,null);
+          assert.equal((await account("PATCH",manage,{tz_name:"Moon/Foliorill"})).status,422);
+          assert.equal((await account("PATCH",manage,{tz_name:"America/New_York",tz_offset:stale})).status,204);
+          assert.equal((await(await account("GET",manage)).json()).tz_name,"America/New_York");
+          Date.now=()=>Date.parse(stamp);
+          try{const updated=await visitor("GET",link);assert.equal(updated.status,200);assert.equal((await updated.text()).includes(name),present);}
+          finally{Date.now=realNow;}
+        }
+        for(const invalid of ["../etc","Moon/Foliorill","localtime",35,""])
+          assert.equal((await account("POST",manage,{tz_name:invalid})).status,422);
+        assert.equal((await visitor("GET",link)).status,200);
+      }
+    }
+    assert.equal((await account("DELETE",manage)).status,204);
+    assert.equal(native.prepare("SELECT count(*) AS n FROM calendar_timezones").get().n,0);
+  }finally{Date.now=realNow;native.close();}
+});
+
+test("an incomplete original cannot be downloaded or included in a portable dossier",async()=>{
+  const {client,native,env}=fixture(),owner=client();
+  try{
+    const signup=await owner("POST","/api/auth/register",{name:"记录人",email:"reader@example.test",password:"Fields of clover 2027!"});assert.equal(signup.status,201);
+    const item=(await(await owner("POST","/api/items",{name:"复印机"})).json()).item,p="/api/items/"+item.id;
+    const original=new TextEncoder().encode("%PDF-1.4\n1 0 obj\n<< >>\nendobj\n%%EOF\n");
+    const form=new FormData();form.set("file",new Blob([original],{type:"application/pdf"}),"ticket.pdf");
+    const detail=(await(await owner("POST",p+"/attachments",form)).json()).item,file=detail.attachments[0];
+    assert.ok(!Object.hasOwn(file,"content_sha256"));
+    const selection={purpose:"repair",description:"",request:"",fields:[],event_ids:[],attachment_ids:[file.id],expected_updated_at:detail.updated_at};
+    const key="receipts/"+file.id+".bin",url=p+"/attachments/"+file.id;
+    for(const changed of [original.slice(0,-5),new Uint8Array([...original,0]),null]){
+      if(changed===null)await env.BUCKET.delete(key);else await env.BUCKET.put(key,changed);
+      for(const route of [url,p+"/export.zip",p+"/service-kit.zip"]){
+        const response=route.endsWith("/service-kit.zip")?await owner("POST",route,selection):await owner("GET",route);assert.equal(response.status,410,route);
+        assert.equal(response.headers.has("content-disposition"),false);
+      }
+    }
+    const modified=Uint8Array.from(original);modified[12]^=1;await env.BUCKET.put(key,modified);
+    // Existing objects with no storage-side checksum are verified during the read;
+    // an archive must not finish or produce a valid central directory.
+    assert.equal((await owner("GET",url)).status,410);
+    for(const [verb,route,body] of [["GET",p+"/export.zip"],["POST",p+"/service-kit.zip",selection]]){
+      const response=await owner(verb,route,body);assert.equal(response.status,200);
+      await assert.rejects(response.arrayBuffer());
+    }
+    // Failed reads must unlock their source, including an unexpectedly long
+    // body that still has bytes pending when it is rejected.
+    const actualGet=env.BUCKET.get;
+    const watched=[];
+    env.BUCKET.get=async(name)=>{
+      if(name!==key)return actualGet(name);
+      let canceled=false;
+      const body=new ReadableStream({start(c){c.enqueue(new Uint8Array([...modified,0]));},cancel(){canceled=true;}});
+      const probe={body,canceled:()=>canceled};watched.push(probe);
+      return {body,size:original.length};
+    };
+    try{
+      assert.equal((await owner("GET",url)).status,410);
+      const packet=await owner("GET",p+"/export.zip");
+      await assert.rejects(packet.arrayBuffer(),error=>error instanceof Error&&!(error instanceof Response));
+      assert.equal(watched.length,2);
+      assert.ok(watched.every(entry=>!entry.body.locked&&entry.canceled()));
+    }finally{env.BUCKET.get=actualGet;}
+    await env.BUCKET.put(key,original);
+    assert.deepEqual(new Uint8Array(await(await owner("GET",url)).arrayBuffer()),original);
+    const archive=await owner("GET",p+"/export.zip");
+    assert.match(archive.headers.get("cache-control"),/\bno-store\b/);
+    const check=spawnSync("python3",["-c","import io,sys,zipfile; z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())); assert z.testzip() is None; sys.stdout.buffer.write(z.read('files/01-ticket.pdf'))"],{input:Buffer.from(await archive.arrayBuffer())});
+    assert.equal(check.status,0,check.stderr.toString());assert.deepEqual(check.stdout,Buffer.from(original));
+  }finally{native.close();}
+});
+
+test("private serial lookup includes archived records and never returns serial values",async()=>{
+  const {client,native}=fixture(),owner=client(),other=client(),guest=client(),path="/api/items/lookup-serial";
+  try{
+    for(const [c,email] of [[owner,"owner@example.test"],[other,"visitor@example.test"]]){
+      assert.equal((await c("POST","/api/auth/register",{name:"林禾",email,password:"Look up a record 27!"})).status,201);
+    }
+    const make=async(c,serial)=>(await(await c("POST","/api/items",{name:"镜头",serial})).json()).item;
+    const one=await make(owner,"ABC-００１７"),past=await make(owner,"zz—0017");
+    await make(owner,"ABC9917");await make(other,"abc0017");
+    const archive=await owner("POST","/api/items/"+past.id+"/archive",{archived:true,expected_updated_at:past.updated_at});assert.equal(archive.status,200);
+    const find=async query=>(await(await owner("POST",path,{query})).json()).items;
+    const exact=await find("ａＢＣ 00-17");
+    assert.deepEqual(exact.map(r=>r.id),[one.id]);assert.deepEqual(Object.keys(exact[0]).sort(),["archived_at","brand","id","merchant","model","name","purchased_on"]);
+    const suffix=await find("００１７");
+    assert.deepEqual(new Set(suffix.map(r=>r.id)),new Set([one.id,past.id]));assert.equal(suffix.filter(r=>r.archived_at).length,1);
+    assert.deepEqual(await find("017"),[]);assert.deepEqual(await find("%0017"),[]);
+    for(const bad of ["","---","A".repeat(181),123,null]){
+      assert.equal((await owner("POST",path,{query:bad})).status,422);
+    }
+    assert.equal((await guest("POST",path,{query:"0017"})).status,401);
+    assert.equal(Object.hasOwn((await(await owner("GET","/api/items")).json()).items[0],"serial"),false);
   }finally{native.close();}
 });

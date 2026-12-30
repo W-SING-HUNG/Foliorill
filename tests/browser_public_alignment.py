@@ -9,6 +9,7 @@ from uuid import uuid4
 from playwright.sync_api import expect, sync_playwright
 
 from browser_workspace import isolated_server
+from browser_passport_summary import check_passport_summary
 
 PROFILES = (
     (1440, 900, False), (834, 1194, True), (768, 1024, True),
@@ -43,6 +44,7 @@ def source_pass(browser, origin):
 
 
 def check(browser, origin, dest=None):
+    check_passport_summary(browser, origin)
     share = source_pass(browser, origin)
     report = []
     for width, height, touch in PROFILES:

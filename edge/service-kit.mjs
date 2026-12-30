@@ -1,10 +1,11 @@
 /** Printable, private service documents containing only the selected item data. */
 import layout from "../app/service_kit_layout.json" with {type:"json"};
+import {checkOriginalHead,readOriginal} from "./items.mjs";
 import {zipStream} from "./archive.mjs";
 
 const fieldLabels=layout.fields, purposes=layout.purposes;
 const keys=["purpose","description","request","fields","event_ids","attachment_ids","expected_updated_at"];
-const changed="档案或所选资料已更新，请重新核对后生成。",missing="所选凭证原件暂不可用，请检查后重试。";
+const changed="档案或所选资料已更新，请重新核对后生成。";
 const fail=(code,detail)=>{throw Response.json({detail},{status:code});};
 const invalid=()=>fail(422,"请重新核对所选资料。");
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -60,7 +61,7 @@ export async function serviceKit(req,env,iid,uid,safeLeaf){
   const [items,ev,att]=await env.DB.batch([
     sql("SELECT "+cols.join(",")+" FROM items WHERE id=? AND owner_id=?",iid,uid),
     sql("SELECT id,date,kind,title FROM item_events WHERE "+byOwner,iid,uid,JSON.stringify(s.event_ids)),
-    sql("SELECT id,name,size FROM item_attachments WHERE state='ready' AND "+byOwner,iid,uid,JSON.stringify(s.attachment_ids))
+    sql("SELECT id,name,size,content_sha256 FROM item_attachments WHERE state='ready' AND "+byOwner,iid,uid,JSON.stringify(s.attachment_ids))
   ]);
   const row=items.results[0];
   if(!row)fail(404,"没有找到这件物品。");
@@ -70,17 +71,10 @@ export async function serviceKit(req,env,iid,uid,safeLeaf){
   const pairs=s.fields.filter(k=>row[k]!=null&&row[k]!=="").map(k=>[fieldLabels[k],String(row[k])+(k==="price"?" "+row.currency:"")]);
   // HEAD checks each immutable object before download begins. Only one object body is
   // opened at a time, even for a twelve-document packet. R2 enforces strong consistency.
-  for(const f of files){
-    const object=await env.BUCKET.head("receipts/"+f.id+".bin");
-    if(!object||object.size!==f.size)fail(410,missing);
-  }
+  for(const f of files)await checkOriginalHead(env,f);
   const {html,plain}=documents(row.name,s,pairs,events,files);
   const entries=[{name:"index.html",read:()=>html},{name:"request.txt",read:()=>plain},...files.map(f=>({
-    name:f.path,expectedSize:f.size,read:async()=>{
-      const object=await env.BUCKET.get("receipts/"+f.id+".bin");
-      if(!object?.body||object.size!==f.size)throw Error(missing);
-      return object.body;
-    }
+    name:f.path,expectedSize:f.size,read:()=>readOriginal(env,f)
   }))];
   return new Response(zipStream(entries),{headers:{"Content-Type":"application/zip","Content-Disposition":'attachment; filename="Foliorill-service-kit.zip"',"Cache-Control":"private, no-store"}});
 }

@@ -6,7 +6,7 @@
 
 **Keep receipts, warranty dates and repairs together, item by item.** When a camera needs a repair, find the original receipt and assemble the documents the shop needs. When you sell it, pass on only the information you choose.
 
-[Download the release](https://github.com/W-SING-HUNG/Foliorill/releases/latest) · [Run locally](#run-locally) · [Self-hosting guide](docs/deployment.md) · [1.6.3 release notes](docs/releases/v1.6.3.md) · [MIT license](LICENSE)
+[Download the release](https://github.com/W-SING-HUNG/Foliorill/releases/latest) · [Run locally](#run-locally) · [Self-hosting guide](docs/deployment.md) · [1.7.0 release notes](docs/releases/v1.7.0.md) · [MIT license](LICENSE)
 
 ![The private inventory on desktop, with items, upcoming deadlines and supporting documents](docs/media/workspace.jpg)
 
@@ -16,10 +16,17 @@
 | --- | --- |
 | Record a purchase | Start with the item name. Add a model, merchant, price, serial number or deadline. Import existing lists from CSV, TSV or a pasted spreadsheet. |
 | Check an original | Open an image receipt, fit it to the window or zoom in on a model number. Download the original file at any time. |
+| Identify a device | In the inventory, choose **查序列号** (Find by serial). Enter the full serial or its last four characters to locate the matching active or archived item and its records. |
 | Catch a deadline | Find upcoming returns or warranties and export an ICS calendar. Installations that enable subscriptions also offer a private calendar feed. |
 | Arrange a repair or return | Prepare a service packet. Review your selection, copy or print the summary, or download a ZIP containing just the selected originals. |
 | Pass an item on | Choose fields for a time-limited handoff. The recipient can save an independent copy; original receipts, purchase prices and personal notes stay in your archive. |
 | Retire an item or move your library | Archive items while keeping their records, or export your full personal library and restore it to an empty account on another installation. |
+
+### From a device label to its record
+
+In the inventory, choose **查序列号** (Find by serial). Enter the full serial or its final four characters, compare the model, seller, purchase date and archive state, then open the right documents and service history.
+
+![Two records with a matching serial suffix, distinct sellers and purchase dates](docs/media/serial-lookup.jpg)
 
 ### A packet for the service desk
 

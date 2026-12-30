@@ -14,6 +14,7 @@ from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from html import escape
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import Response, StreamingResponse
@@ -39,6 +40,10 @@ def init():
           CREATE TABLE IF NOT EXISTS calendar_links(
             owner_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
             digest TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL, tz_offset INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS calendar_timezones(
+    owner_id TEXT PRIMARY KEY REFERENCES calendar_links(owner_id) ON DELETE CASCADE,
+    zone_name TEXT NOT NULL
+);
           CREATE TABLE IF NOT EXISTS pass_receipts(
             pass_id TEXT NOT NULL REFERENCES passports(id) ON DELETE CASCADE,
             user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -154,8 +159,18 @@ def ics_fold(s):
         line+=ch; count+=size
     return "\r\n".join([*out,line])
 
-def calendar_for_owner(owner_id: str, tz_offset: int, subscribed: bool = False):
-    today=(now()+timedelta(minutes=tz_offset)).date()
+def calendar_zone(name: str):
+    if (not re.fullmatch(r"[A-Za-z][A-Za-z0-9_+\-]*(/[A-Za-z0-9_+\-]+)*", name)
+            or name.startswith(("posix/", "right/")) or name in ("localtime", "posixrules")):
+        raise HTTPException(422, "请选择有效的日历时区。")
+    try:
+        return ZoneInfo(name)
+    except (ValueError, ZoneInfoNotFoundError):
+        raise HTTPException(422, "请选择有效的日历时区。") from None
+
+def calendar_for_owner(owner_id: str, tz_offset: int, subscribed: bool = False, tz_name: str | None = None):
+    instant=now()
+    today=instant.astimezone(calendar_zone(tz_name)).date() if tz_name else (instant+timedelta(minutes=tz_offset)).date()
     with closing(db.connection()) as c:
         rows=c.execute("SELECT id,name,return_until,warranty_until,updated_at FROM items WHERE owner_id=? AND archived_at IS NULL ORDER BY id",(owner_id,)).fetchall()
     lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Foliorill//Calendar//ZH-CN","CALSCALE:GREGORIAN","METHOD:PUBLISH","X-WR-CALNAME:物续笺 · 到期日历"]
@@ -189,23 +204,41 @@ def subscription_origin():
 class CalendarLinkInput(BaseModel):
     model_config=ConfigDict(extra="forbid")
     tz_offset:int=Field(default=0,ge=-840,le=840,strict=True)
+    tz_name:str | None=Field(default=None,min_length=1,max_length=96,strict=True)
 
 @router.get("/api/calendar/subscription")
 def subscription_info(user=Depends(require_user)):
     with closing(db.connection()) as c:
-        r=c.execute("SELECT created_at FROM calendar_links WHERE owner_id=?",(user["id"],)).fetchone()
-    return {"available":bool(subscription_origin()),"active":bool(r),"created_at":r["created_at"] if r else None}
+        r=c.execute("SELECT l.created_at,l.tz_offset,z.zone_name FROM calendar_links l LEFT JOIN calendar_timezones z ON z.owner_id=l.owner_id WHERE l.owner_id=?",(user["id"],)).fetchone()
+    return {"available":bool(subscription_origin()),"active":bool(r),"created_at":r["created_at"] if r else None,
+            **({"tz_offset":r["tz_offset"],"tz_name":r["zone_name"]} if r else {})}
 
 @router.post("/api/calendar/subscription",status_code=201)
 def create_subscription(payload:CalendarLinkInput,user=Depends(require_user)):
     origin=subscription_origin()
     if not origin: raise HTTPException(409,"本站尚未开放日历订阅。")
+    if payload.tz_name is not None: calendar_zone(payload.tz_name)
     token=secrets.token_urlsafe(32); digest=hashlib.sha256(token.encode("ascii")).hexdigest(); stamp=now().isoformat()
     with closing(db.connection()) as c, c:
         c.execute("""INSERT INTO calendar_links(owner_id,digest,created_at,tz_offset) VALUES(?,?,?,?)
           ON CONFLICT(owner_id) DO UPDATE SET digest=excluded.digest, created_at=excluded.created_at,tz_offset=excluded.tz_offset""",
           (user["id"],digest,stamp,payload.tz_offset))
+        if payload.tz_name:
+            c.execute("INSERT INTO calendar_timezones(owner_id,zone_name) VALUES(?,?) ON CONFLICT(owner_id) DO UPDATE SET zone_name=excluded.zone_name", (user["id"],payload.tz_name))
+        else:
+            c.execute("DELETE FROM calendar_timezones WHERE owner_id=?", (user["id"],))
     return {"url":origin+"/calendar/"+token+".ics","created_at":stamp}
+
+@router.patch("/api/calendar/subscription", status_code=204)
+def update_subscription_zone(payload: CalendarLinkInput, user=Depends(require_user)):
+    if not subscription_origin(): raise HTTPException(409, "本站尚未开放日历订阅。")
+    if not payload.tz_name: raise HTTPException(422, "请选择有效的日历时区。")
+    calendar_zone(payload.tz_name)
+    with closing(db.connection()) as c, c:
+        updated=c.execute("UPDATE calendar_links SET tz_offset=? WHERE owner_id=?", (payload.tz_offset,user["id"]))
+        if not updated.rowcount: raise HTTPException(404, "还没有日历订阅。")
+        c.execute("INSERT INTO calendar_timezones(owner_id,zone_name) VALUES(?,?) ON CONFLICT(owner_id) DO UPDATE SET zone_name=excluded.zone_name",(user["id"],payload.tz_name))
+    return Response(status_code=204)
 
 @router.delete("/api/calendar/subscription",status_code=204)
 def revoke_subscription(user=Depends(require_user)):
@@ -217,9 +250,9 @@ def revoke_subscription(user=Depends(require_user)):
 def subscription(token:str):
     if subscription_origin() and re.fullmatch(r"[a-zA-Z0-9_-]{43}",token):
         with closing(db.connection()) as c:
-            r=c.execute("SELECT owner_id,tz_offset FROM calendar_links WHERE digest=?",
+            r=c.execute("SELECT l.owner_id,l.tz_offset,z.zone_name FROM calendar_links l LEFT JOIN calendar_timezones z ON z.owner_id=l.owner_id WHERE l.digest=?",
                 (hashlib.sha256(token.encode("ascii")).hexdigest(),)).fetchone()
-        if r: return calendar_for_owner(r["owner_id"],r["tz_offset"],True)
+        if r: return calendar_for_owner(r["owner_id"],r["tz_offset"],True,r["zone_name"])
     raise HTTPException(404,"订阅地址已失效。")
 
 def safe_leaf(name):
@@ -295,7 +328,15 @@ def export_pack(item_id:str,user=Depends(require_user)):
             for number,file in enumerate(item.get("attachments",[]),1):
                 p,meta=items.attachment_path(user["id"],item_id,file["id"])
                 arc=f"files/{number:02d}-"+safe_leaf(meta["name"])
-                z.write(p,arc,compress_type=zipfile.ZIP_STORED)
+                with items.open_original(p,meta["size"]) as source:
+                    # Keep the original's filesystem modification date, read from
+                    # the same open file that supplies the verified archive entry.
+                    stamp=datetime.fromtimestamp(os.fstat(source.fileno()).st_mtime)
+                    stamp=max(datetime(1980,1,1),min(stamp,datetime(2107,12,31,23,59,58)))
+                    member=zipfile.ZipInfo(arc,date_time=stamp.timetuple()[:6])
+                    member.compress_type=zipfile.ZIP_STORED
+                    with z.open(member,"w") as out:
+                        items.copy_original(source,out,meta["size"],meta["content_sha256"])
                 list_files.append((quote(arc,safe="/"),meta["name"]))
             z.writestr("index.html",report_html(item,list_files))
             z.writestr("inventory.json",json.dumps({"format":"foliorill.inventory.v1","exported_at":now().isoformat(),"item":item},ensure_ascii=False,indent=2))

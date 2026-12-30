@@ -88,4 +88,31 @@ class PassportTests(unittest.TestCase):
             self.assertIsNone(bundle.testzip());self.assertIsNotNone(bundle.getinfo("index.html"))
             docname=next(n for n in bundle.namelist() if n.startswith("files/"))
             self.assertEqual(bundle.read(docname),doc)
+    def test_original_and_dossier_reject_incomplete_storage_and_recover(self):
+        from app.items import attachment_path
+        owner=self.account()
+        uid=owner.get("/api/auth/me").json()["user"]["id"]
+        item=owner.post("/api/items",json={"name":"复印机"}).json()["item"]
+        iid=item["id"]; path="/api/items/"+iid
+        original=b"%PDF-1.4\n1 0 obj\n<< >>\nendobj\n%%EOF\n"
+        detail=owner.post(path+"/attachments",files={"file":("票据.pdf",original,"application/pdf")}).json()["item"]
+        file=detail["attachments"][0]
+        selection={"purpose":"repair","description":"","request":"","fields":[],"event_ids":[],
+                   "attachment_ids":[file["id"]],"expected_updated_at":detail["updated_at"]}
+        target,_=attachment_path(uid,iid,file["id"]); url=path+"/attachments/"+file["id"]
+        for bad in (original[:-5],original+b"extra",original.replace(b"obj",b"abj",1),None):
+            if bad is None: target.unlink()
+            else: target.write_bytes(bad)
+            for route in (url,path+"/export.zip",path+"/service-kit.zip"):
+                with self.subTest(route=route,bad=bad):
+                    result=owner.post(route,json=selection) if route.endswith("/service-kit.zip") else owner.get(route)
+                    self.assertEqual(result.status_code,410)
+                    self.assertNotIn("content-disposition",result.headers)
+        target.write_bytes(original)
+        self.assertEqual(owner.get(url).content,original)
+        archive=owner.get(path+"/export.zip")
+        self.assertEqual(archive.headers["cache-control"],"private, no-store")
+        with zipfile.ZipFile(io.BytesIO(archive.content)) as bundle:
+            self.assertIsNone(bundle.testzip())
+            self.assertEqual(bundle.read("files/01-票据.pdf"),original)
 if __name__=="__main__": unittest.main()

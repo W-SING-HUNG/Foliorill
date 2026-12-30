@@ -109,9 +109,48 @@ def check(browser,origin,*,touch=False):
         for width in [320,390,768,1024,1440]:
             page.set_viewport_size({"width":width,"height":940 if width>1000 else 844})
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+            if width in (320,390):
+                controls=page.evaluate("""()=>['.search-tools .searchbox','.search-tools [data-act=find-serial]','.tools [data-act=filter-options]'].map(selector=>{
+                    const el=document.querySelector(selector),r=el.getBoundingClientRect();
+                    const x=r.left+r.width/2,y=r.top+r.height/2,hit=document.elementFromPoint(x,y);
+                    return {selector,x:r.left,y:r.top,width:r.width,height:r.height,hit:el===hit||el.contains(hit)};
+                })""")
+                assert all(min(c["width"],c["height"])>=43.9 and c["hit"] for c in controls),(width,touch,controls)
+                for left,right in zip(controls,controls[1:]):
+                    assert left["x"]+left["width"]<=right["x"]+1,(width,touch,controls)
+                    assert abs(left["y"]+left["height"]/2-right["y"]-right["height"]/2)<=2,(width,touch,controls)
+                if touch:
+                    toggle=page.locator('[data-act=filter-options]')
+                    toggle.tap()
+                    for selector in ("#cat-filter","#sort"):
+                        choice=page.locator(selector)
+                        expect(choice).to_be_visible()
+                        box=choice.bounding_box()
+                        assert min(box["width"],box["height"])>=43.9,(width,selector,box)
+                        assert choice.evaluate("""el=>{
+                          const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+                          return el===hit||el.contains(hit);
+                        }"""),(width,selector,box)
+                    toggle.tap()
+                    expect(page.locator("#cat-filter")).not_to_be_visible()
+                    expect(page.locator("#sort")).not_to_be_visible()
+                    page.locator(".skip-link").focus()
             if width==390:
                 assert page.locator(".top-inner").bounding_box()["height"]<62
-                assert page.locator(".item-card").bounding_box()["y"]<620
+                first=page.locator(".item-card").bounding_box()["y"]
+                assert first<620,(width,touch,first,controls)
+                # The labelled serial action has not increased the former
+                # results-heading height, even after a successful text search.
+                group=page.locator(".group-heading").bounding_box()
+                heading=page.locator(".group-heading h2").bounding_box()
+                assert abs(group["height"]-heading["height"])<=1,(width,touch,group,heading)
+                page.locator("#q").fill("Field 35")
+                expect(page.locator(".item-card")).to_have_count(1)
+                found=page.locator(".item-card").bounding_box()["y"]
+                assert abs(found-first)<=1 and found<620,(first,found,width,touch)
+                expect(page.get_by_role("button",name="查序列号",exact=True)).to_have_count(1)
+                page.locator("#q").fill("")
+                page.locator(".skip-link").focus()
                 expect(page.locator(".workspace-menu summary")).to_be_visible()
                 page.locator(".workspace-menu summary").click()
                 expect(page.locator(".workspace-menu-links a[href='/backup']")).to_be_visible()

@@ -2,7 +2,6 @@
 import json
 import os
 import re
-import shutil
 import tempfile
 import unicodedata
 import zipfile
@@ -114,7 +113,7 @@ def service_kit(item_id: str, selection: Selection, user=Depends(require_user)):
                     raise HTTPException(409, _CHANGED)
                 pairs = [(FIELDS[k], str(row[k]) + (" " + row["currency"] if k=="price" else "")) for k in selection.fields if row[k] not in ("", None)]
                 events = _rows(c,"item_events","id,date,kind,title",selection.event_ids,item_id,uid)
-                files = _rows(c,"item_attachments","id,name,size",selection.attachment_ids,item_id,uid)
+                files = _rows(c,"item_attachments","id,name,size,content_sha256",selection.attachment_ids,item_id,uid)
                 root = items._storage_root(c)
                 # Pin immutable originals before producing the archive. A concurrent removal
                 # either fails the request here or leaves an already-opened file intact.
@@ -126,15 +125,15 @@ def service_kit(item_id: str, selection: Selection, user=Depends(require_user)):
                         raise HTTPException(410,_MISSING) from None
                     if os.fstat(source.fileno()).st_size != f["size"]:
                         raise HTTPException(410,_MISSING)
-                    docs.append((f"files/{i:02d}-"+safe_leaf(f["name"]), f["name"], source))
-            html, plain = _documents(row["name"],selection,pairs,events,[(p,n) for p,n,_ in docs])
+                    docs.append((f"files/{i:02d}-"+safe_leaf(f["name"]), f["name"], source, f))
+            html, plain = _documents(row["name"],selection,pairs,events,[(p,n) for p,n,_,_ in docs])
             handle = tempfile.TemporaryFile(mode="w+b")
             with zipfile.ZipFile(handle,"w",compression=zipfile.ZIP_STORED) as archive:
                 archive.writestr("index.html",html)
                 archive.writestr("request.txt",plain)
-                for path,_,source in docs:
+                for path,_,source,f in docs:
                     with archive.open(path,"w") as member:
-                        shutil.copyfileobj(source,member,256*1024)
+                        items.copy_original(source,member,f["size"],f["content_sha256"])
         return _ExportResponse(handle,uid,filename="Foliorill-service-kit.zip")
     except BaseException:
         _finish_export(uid,handle)

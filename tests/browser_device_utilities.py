@@ -9,6 +9,8 @@ from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
 from browser_workspace import isolated_server
+from browser_deadline_rollover import run_device_checks as check_local_deadlines
+from browser_serial_lookup import run_device_checks as check_serial_lookup
 
 
 DEVICES = (
@@ -292,12 +294,14 @@ def touch_feedback(browser,origin):
 if __name__=="__main__":
     with sync_playwright() as pw,isolated_server() as origin,tempfile.TemporaryDirectory() as directory:
         engine=os.environ.get("FOLIORILL_BROWSER_ENGINE","chromium")
-        exe=os.environ.get("CHROMIUM_EXECUTABLE") if engine=="chromium" else None
-        browser=getattr(pw,engine).launch(**({"executable_path":exe,"args":["--no-sandbox"]} if exe else {}))
+        exe=os.environ.get({"chromium":"CHROMIUM_EXECUTABLE","webkit":"WEBKIT_EXECUTABLE"}[engine])
+        browser=getattr(pw,engine).launch(**({"executable_path":exe} if exe else {}))
         try:
             touch_feedback(browser,origin)
             if not os.environ.get("FOLIORILL_TOUCH_FEEDBACK_ONLY"):
                 for device in DEVICES:
                     run(browser,origin,Path(directory),device)
+                check_local_deadlines(browser)
+                check_serial_lookup(browser)
         finally:
             browser.close()

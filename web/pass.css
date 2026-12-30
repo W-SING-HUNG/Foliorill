@@ -43,9 +43,6 @@
 .label-index{display:grid;place-items:center;width:28px;height:26px;border:1px solid #aec1ab;border-radius:6px;color:var(--brand);font-size:11px;font-variant-numeric:tabular-nums;flex:none}
 .section-heading h2{font-size:18px;line-height:1.3;margin:0;letter-spacing:-.03em}
 .section-note{color:var(--muted);font-size:12px;text-align:right;overflow-wrap:anywhere}
-.sheet #fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 30px;margin:4px 0 30px}
-.sheet #fields>div{padding:14px 2px 13px;border-bottom:1px solid var(--line-soft);min-width:0;animation:passport-reveal 340ms var(--pass-ease) both}
-.sheet #fields>div:nth-child(2){animation-delay:30ms}.sheet #fields>div:nth-child(3){animation-delay:60ms}.sheet #fields>div:nth-child(4){animation-delay:90ms}.sheet #fields>div:nth-child(5){animation-delay:120ms}
 .sheet dt,.fine,.pass-footer,.name-only{color:var(--muted);font-size:.83rem}
 .sheet dd{margin:4px 0 0;font-size:16px;font-weight:660;overflow-wrap:anywhere}
 .name-only{margin:14px 0 26px}
@@ -73,17 +70,17 @@
 .ticket-top{font-size:9px;letter-spacing:.055em}.ticket-divider{margin-inline:2px}.status-badge{font-size:11px;padding:4px 7px}
 .ticket-title h1{font-size:clamp(29px,7.7vw,42px)}#status{font-size:13px}.title-label{font-size:12px;margin-top:13px}
 .passport-art small{display:none}.passport-art svg{height:auto}.sheet-body{padding:22px 17px}
-.sheet #fields{gap:0 16px}.date-grid{gap:8px}.date-grid>div{padding:11px 9px}.date-grid dd{font-size:12px}
+.date-grid{gap:8px}.date-grid>div{padding:11px 9px}.date-grid dd{font-size:12px}
 .receive{grid-template-columns:1fr;gap:14px}.action-row{flex-direction:column}.receive-controls #saved{max-width:none}
 }
-@media(max-width:360px){.brand span{display:none}.passport-hero{grid-template-columns:minmax(0,1fr) 58px;gap:10px 4px}.ticket-top{font-size:8px}.sheet #fields{grid-template-columns:1fr}.section-note{font-size:11px}}
+@media(max-width:360px){.brand span{display:none}.passport-hero{grid-template-columns:minmax(0,1fr) 58px;gap:10px 4px}.ticket-top{font-size:8px}.section-note{font-size:11px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{
   html,body{background:white;color:#182721}.pass-nav,.pass-kicker,.pass-footer,.passport-art,.loading-art,.error-actions,.receive{display:none!important}
   .pass-main{margin:0;width:100%;max-width:none;padding:0}.sheet{box-shadow:none;border:0;border-radius:0;overflow:visible}
   .passport-hero{display:block;color:#182721;background:white;min-height:0;padding:14px 0 20px;border-bottom:2px solid var(--brand)}
   .passport-hero::before,.passport-hero::after{display:none}.ticket-title h1,#status,.title-label,.ticket-top{color:#182721}.status-badge{color:#182721!important;background:white!important;border-color:#777!important}
-  .sheet-body{padding:16px 0 0}.sheet #fields>div,.ticket-meta,.date-grid>div{break-inside:avoid}.date-grid>div{background:white}
+  .sheet-body{padding:16px 0 0}.field-groups dl>div,.ticket-meta,.date-grid>div{break-inside:avoid}.date-grid>div{background:white}
   *{animation:none!important;transition:none!important}
 }
 
@@ -104,8 +101,6 @@
 .passport-art svg{max-width:146px;max-height:130px}
 .passport-art small{margin-top:4px}
 .sheet-body{padding:24px 34px}
-.sheet #fields{margin:4px 0 18px}
-.sheet #fields>div{padding:10px 2px}
 .section-heading{padding-bottom:10px}
 .receive{padding:16px 20px;grid-template-columns:minmax(0,1fr) auto;margin:8px 0 26px;gap:14px 18px}
 .receive .eyebrow{font-size:11px}
@@ -128,7 +123,6 @@
  #status{margin:7px 0 0}
  .passport-art svg{max-height:82px}
  .sheet-body{padding:15px 15px}
- .sheet #fields>div{padding:8px 1px}
  .sheet dd{margin-top:3px;font-size:15px}
  .receive{padding:13px 12px;grid-template-columns:1fr;gap:10px;margin:5px 0 18px}
  .receive h2{font-size:19px;margin:3px 0 4px}
@@ -177,3 +171,36 @@
     .pass-main .sheet-body{padding-inline:12px}
   }
 }
+
+/* A shared passport separates the item's dates from the life of the link. */
+#status:has(time){max-width:none;line-height:1.5}
+#status time{display:inline-block;font-variant-numeric:tabular-nums}
+.field-groups{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start;gap:20px 36px;margin:16px 0 22px}
+.field-specs:has(+ [hidden]),.field-specs[hidden]+.field-calendar{grid-column:1/-1}
+.field-groups dl{margin:0}
+.field-specs dl>div{display:grid;grid-template-columns:minmax(4em,.42fr) minmax(0,1fr);align-items:baseline;gap:8px 16px;padding:9px 0;border-bottom:1px solid var(--line-soft)}
+.field-specs dl>div:first-child{padding-top:0}
+.field-specs dd,.field-calendar dd{margin:0;line-height:1.45}
+.field-calendar{padding:12px 16px;border-inline-start:3px solid var(--brand);background:#f2f4eb;border-radius:0 10px 10px 0}
+.field-calendar h3{margin:0 0 8px;color:var(--brand);font-size:12px;line-height:1.4;letter-spacing:.06em}
+.field-calendar dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(105px,100%),1fr));gap:8px 14px}
+.field-calendar dl>div{min-width:0}
+.field-calendar dd{margin-top:2px;font-variant-numeric:tabular-nums}
+.field-calendar time{white-space:nowrap}
+.field-calendar:not([hidden]){animation:passport-reveal 300ms var(--pass-ease) both}
+@media(max-width:640px){
+  .field-groups{grid-template-columns:minmax(0,1fr);gap:12px;margin:12px 0 15px}
+  .field-specs dl>div{grid-template-columns:minmax(4em,.38fr) minmax(0,1fr);padding:6px 0}
+  .field-calendar{padding:9px 11px}
+  .field-calendar h3{margin-bottom:5px}
+  .field-calendar dd{font-size:14px}
+}
+@media print{
+  #pass-card .status-badge{display:none}
+  .field-groups{break-inside:avoid}
+  .field-calendar{background:transparent;border:1px solid #768778;border-inline-start:3px solid #385548}
+}
+
+.record-dash{fill:none;stroke:#254b39;stroke-width:2;stroke-linecap:round;display:none}
+.sheet:not([data-state="valid"]) .record-checkline{display:none}
+.sheet:is([data-state="error"],[data-state="expired"]) .record-dash{display:block}

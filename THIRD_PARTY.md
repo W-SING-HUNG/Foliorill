@@ -31,3 +31,5 @@
 开发者运行 Node.js 24 下的 `npm ci` 与 `npm run check:motion` 核对本地模块与锁定依赖的可重复构建结果。需要重建时运行 `npm run vendor:motion`。生成的 `web/vendor/motion-15.0.3.js` 与对应 JSON 记录来源、实际编入的依赖及 SHA-256；本机运行无需 Node.js 或再次下载动效模块。
 
 [d3-interpolate-path 2.3.0](https://github.com/pbeshai/d3-interpolate-path/tree/v2.3.0) 由 Peter Beshai 发布，依据 [BSD 3-Clause 许可](https://github.com/pbeshai/d3-interpolate-path/blob/v2.3.0/LICENSE) 分发。其路径插值模块随站点本地提供；`Copyright 2016, Peter Beshai` 与完整许可保留在[分发文件](web/vendor/d3-interpolate-path-2.3.0.js)中。运行 `node scripts/build-folio-shapes.mjs --check` 可核对构建结果。
+
+Python 部署通过 [tzdata](https://github.com/python/tzdata) 提供缺少系统时区数据库时所需的 IANA 时区数据（包括 Windows）。该依赖沿用其发行包中的许可声明；版本由 `requirements.txt` 固定。

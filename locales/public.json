@@ -703,6 +703,10 @@
     "zh-CN": "确认恢复。",
     "en": "Confirm restore. "
   },
+  "public.guide.compare.same.name.originals": {
+    "zh-CN": "同件物品有多份同名文件时，档案资料、物品详情和售后资料单会显示相同的当前同名编号。档案资料另显示入档时刻，这是文件加入当前资料库的时间；恢复备份时记录新库的入档时间。同名编号随文件增删而更新。按相同编号打开对应原件，核对内容后再选择要带走的资料。",
+    "en": "When multiple files in an item have the same name, archive search, item details and the service packet use the same current numbering. Archive search also shows when the file was added to this library; restored files have the time they were added to the new library. Numbering updates when files are added or removed. Open the matching original and review its contents before including it in a service packet."
+  },
   "public.guide.create.an.item.record": {
     "zh-CN": "建立档案",
     "en": "Create an item record"
@@ -771,6 +775,10 @@
     "zh-CN": "填写示例",
     "en": "Example"
   },
+  "public.guide.find.materials.across.your.library": {
+    "zh-CN": "在物品库点击「查资料」，输入关键词后查找。也可以先在物品库搜索框输入关键词，再点击「查资料」；没有匹配物品时，可选择结果区的「在全部档案中查找」。文件按名称查找，使用记录按标题、类型和说明查找，例如记在文件名里的发票编号或使用记录里的维修单号。可按资料类型、物品状态筛选。核对结果中的所属物品及已填的商家、购买日期，点选结果即可定位原件或历史记录。返回档案查找可继续使用原来的关键词和筛选。",
+    "en": "In your item library, select Find materials, enter a search term and submit it. You can also type in the ordinary item search field and choose Find materials; if no items match, use Search all records in the results. Documents are matched by file name; history is matched by title, type or notes. Try an invoice number in a file name or a repair reference in a history entry. Filter by material type and item status. Compare the item and any saved merchant and purchase date, then open the result to locate the original or history entry. Return to archive search to keep your query and filters."
+  },
   "public.guide.find.the.steps.for.what.you.are": {
     "zh-CN": "根据你正在做的事，查找对应的方法。",
     "en": "Find the steps for what you are doing."
@@ -826,6 +834,10 @@
   "public.guide.how.do.i.correct.a.service.record": {
     "zh-CN": "如何更正使用记录？",
     "en": "How do I correct a service record?"
+  },
+  "public.guide.how.do.i.find.material.across.items": {
+    "zh-CN": "不知道凭证属于哪件物品，怎么查找？",
+    "en": "How do I find a document when I do not know its item?"
   },
   "public.guide.how.do.i.find.one.entry.in": {
     "zh-CN": "很多条维修记录，怎么找到需要的那一条？",
@@ -1080,8 +1092,8 @@
     "en": "backup migration export import zip full records originals restore new account switch server transfer personal data"
   },
   "public.guide.terms.care": {
-    "zh-CN": "图片 PDF 保修 凭证 收据 发票 维修 保养 更正 编辑 维修编号 工单 查找 筛选 长记录 分页 报修 商家 客服 办售后 退货 换货 带去门店 材料清单 售后资料单 原件 复制 导出 下载 打印 zip",
-    "en": "image PDF warranty receipt invoice proof repair maintenance correct edit repair number service ticket work order search filter long records pagination merchant support service return exchange store materials document original copy export download print zip"
+    "zh-CN": "图片 PDF 保修 凭证 收据 发票 维修 保养 更正 编辑 维修编号 工单 查找 筛选 长记录 分页 报修 商家 客服 办售后 退货 换货 带去门店 材料清单 售后资料单 原件 复制 导出 下载 打印 zip 档案资料 文件名 发票编号 全部档案",
+    "en": "image PDF warranty receipt invoice proof repair maintenance correct edit repair number service ticket work order search filter long records pagination merchant support service return exchange store materials document original copy export download print zip archive materials file name invoice number all records"
   },
   "public.guide.terms.dates": {
     "zh-CN": "日历 提醒 期限 退换 退货 保修 截止 即将到期 日程 ics 订阅 链接 更新 撤销 同步",

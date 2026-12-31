@@ -22,6 +22,8 @@ from browser_locale_workspace import run as check_locale_workspace
 from browser_locale_service import run as check_locale_service
 from browser_locale_transfer import run as check_locale_transfer, LOCALE_TRANSFER_VIEWPORTS
 from browser_workspace_locale_visual import check as check_locale_geometry
+from browser_material_lookup import run as check_material_lookup
+from browser_long_viewers import run as check_long_viewers
 
 
 DEVICES = (
@@ -339,5 +341,11 @@ if __name__=="__main__":
                         for width,height in sizes:check(browser,locale_origin,width,height)
                 with isolated_server() as locale_origin:
                     check_locale_geometry(browser,locale_origin)
+                # Material lookup uses a separate synthetic library within ordinary registration limits.
+                with isolated_server() as material_origin:
+                    check_material_lookup(browser,material_origin)
+                # Compact-viewer journeys use a fresh synthetic service and real account limits.
+                with isolated_server() as viewer_origin:
+                    check_long_viewers(browser,viewer_origin)
         finally:
             browser.close()

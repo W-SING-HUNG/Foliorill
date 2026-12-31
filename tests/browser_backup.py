@@ -46,6 +46,7 @@ async def network_test_app(scope,receive,send):
                 (root/(part+".capture")).write_text(json.dumps({
                     "type":headers.get(b"content-type",b"").decode("ascii"),
                     "key":headers.get(b"idempotency-key",b"").decode("ascii"),
+                    "response":headers.get(b"x-foliorill-response",b"").decode("ascii"),
                     "body":body.hex()
                 }),encoding="utf-8")
                 (root/(part+".ready")).touch()
@@ -585,10 +586,10 @@ def verify_late_recovery_requests(browser,origin,root,delay_root):
         item=ctx.request.get(path).json()["item"]
         actual=(len(item["events"]),len(item["attachments"]))
         assert actual==(2,2),actual
-        assert all(r["body"].get("replayed") is True for r in delivered),delivered
-        assert all(r["body"]["item"]["updated_at"]==before["updated_at"] for r in delivered),delivered
+        expected={"accepted":True,"item_id":item["id"],"updated_at":before["updated_at"],"replayed":True}
+        assert all(r["body"]==expected for r in delivered),delivered
         assert item==before
-        assert all(len(x["key"])==32 for x in captures.values())
+        assert all(len(x["key"])==32 and x["response"]=="receipt" for x in captures.values())
         for file in item["attachments"]:
             assert ctx.request.get(path+"/attachments/"+file["id"]).body()==PDF1
     finally:
@@ -596,6 +597,77 @@ def verify_late_recovery_requests(browser,origin,root,delay_root):
         ctx.close()
     print("PASS · complete delayed HTTP requests confirmed as replays; two intentional copies and unchanged revision")
 
+
+def verify_compact_receipt_boundary(browser,origin,root):
+    source=personal.Client(origin)
+    source.request("POST","/api/auth/register",{"email":"receipt-source@example.test","name":"资料来源","password":PASSWORD},expected=(201,))
+    source.login("receipt-source@example.test",PASSWORD)
+    item=source.request("POST","/api/items",{"name":"长期档案"},expected=(201,))["item"]
+    event={"kind":"维修","date":"2026-01-01","title":"检查镜头","notes":"实际原始说明"}
+    source.event(item["id"],event);source.attachment(item["id"],{"name":"凭证.pdf","mime":"application/pdf"},PDF1)
+    archive=root/"receipt-boundary.zip";personal.export_archive(source,archive);source.logout()
+    ctx,page=account(browser,origin,"receipt-target@example.test")
+    try:
+        page.evaluate("""() => {
+          const send=window.fetch.bind(window);window.receipts=[];
+          window.fetch=async(input,init)=>{
+            const url=new URL(input,location.href),part=url.pathname.split('/').at(-1);
+            const r=await send(input,init);
+            if(init?.method==='POST'&&['events','attachments'].includes(part)){
+              const ack=await r.clone().json();
+              window.receipts.push({part,status:r.status,request:new Headers(init.headers).get('X-Foliorill-Response'),ack});
+              if(part==='events')return new Response(JSON.stringify({...ack,updated_at:'2027-02-30T00:00:00.000Z'}),{status:r.status,headers:r.headers});
+            }
+            return r;
+          };
+        }""")
+        choose_archive(page,archive);expect(page.locator("#preview-items")).to_have_text("1")
+        page.locator("#confirm-restore").check();page.locator("#restore-button").click()
+        expect(page.locator("#backup-message")).to_contain_text("未收到完整保存回执")
+        expect(page.locator("#resume-note")).to_be_visible()
+        seen=page.evaluate("() => window.receipts")
+        rows=ctx.request.get(origin+"/api/items").json()["items"];assert len(rows)==1
+        path=origin+"/api/items/"+rows[0]["id"];current=ctx.request.get(path).json()["item"]
+        assert len(current["events"])==1 and not current["attachments"]
+        assert seen==[{"part":"events","status":201,"request":"receipt","ack":{"accepted":True,"item_id":current["id"],"updated_at":current["updated_at"],"replayed":False}}],seen
+        assert page.evaluate("Object.values(localStorage).some(s=>s.includes('foliorill.browser-restore/1'))")
+        # A server that advertises small receipts must not make the recovery
+        # client read a full history instead. The actual original may already
+        # have committed when its intentionally oversized reply is rejected.
+        page.reload()
+        page.evaluate("""() => {
+          const send=window.fetch.bind(window);window.receipts=[];
+          window.fetch=async(input,init)=>{
+            const url=new URL(input,location.href),r=await send(input,init);
+            if(init?.method==='POST'&&url.pathname.endsWith('/attachments')){
+              const ack=await r.clone().json();
+              window.receipts.push({status:r.status,request:new Headers(init.headers).get('X-Foliorill-Response'),ack});
+              return new Response(JSON.stringify({...ack,unexpected:'x'.repeat(2048)}),{status:r.status,headers:{'Content-Type':'application/json'}});
+            }
+            return r;
+          };
+        }""")
+        choose_archive(page,archive);expect(page.locator("#preview-items")).to_have_text("1")
+        page.locator("#confirm-restore").check();page.locator("#restore-button").click()
+        expect(page.locator("#backup-message")).to_contain_text("超过支持范围")
+        expect(page.locator("#resume-note")).to_be_visible()
+        stored=ctx.request.get(path).json()["item"]
+        seen=page.evaluate("() => window.receipts")
+        assert len(stored["events"])==1 and len(stored["attachments"])==1
+        assert seen==[{"status":201,"request":"receipt","ack":{"accepted":True,"item_id":stored["id"],"updated_at":stored["updated_at"],"replayed":False}}],seen
+        assert ctx.request.get(path+"/attachments/"+stored["attachments"][0]["id"]).body()==PDF1
+        assert page.evaluate("Object.values(localStorage).some(s=>s.includes('foliorill.browser-restore/1'))")
+        # Resume on a clean request boundary and re-read actual stored contents.
+        page.reload();choose_archive(page,archive);expect(page.locator("#preview-items")).to_have_text("1")
+        page.locator("#confirm-restore").check();page.locator("#restore-button").click()
+        expect(page.locator("#backup-message")).to_contain_text("恢复完成")
+        final=ctx.request.get(path).json()["item"]
+        assert len(final["events"])==1 and all(final["events"][0][k]==v for k,v in event.items())
+        assert len(final["attachments"])==1
+        assert ctx.request.get(path+"/attachments/"+final["attachments"][0]["id"]).body()==PDF1
+        assert not page.evaluate("Object.values(localStorage).some(s=>s.includes('foliorill.browser-restore/1'))")
+    finally:ctx.close()
+    print("PASS · invalid or oversized compact receipts pause recovery, preserve verified progress, and resume without duplicates")
 
 def verify_final_snapshot(browser,origin,root):
     # The second session changes only a private field. Membership and counts
@@ -651,4 +723,5 @@ if __name__=="__main__":
                 verify_final_snapshot(browser,base,Path(root))
                 verify_reconnect_status_generation(browser,base)
                 verify_late_recovery_requests(browser,base,Path(root),delay_root)
+                verify_compact_receipt_boundary(browser,base,Path(root))
             finally:browser.close()

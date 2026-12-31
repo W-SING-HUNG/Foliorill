@@ -1,0 +1,202 @@
+{
+  "materials.addedToLibrary": {
+    "en": "Added to library",
+    "zh-CN": "入档于"
+  },
+  "materials.archive": {
+    "en": "Archive materials",
+    "zh-CN": "档案资料"
+  },
+  "materials.archived": {
+    "en": "Archived",
+    "zh-CN": "已归档"
+  },
+  "materials.back": {
+    "en": "Back to archive search",
+    "zh-CN": "返回档案查找"
+  },
+  "materials.changed": {
+    "en": "This material has been updated. You’re viewing the current entry; search again after returning.",
+    "zh-CN": "这项资料已更新，当前显示最新档案；返回后可重新查找。"
+  },
+  "materials.checking": {
+    "en": "Searching",
+    "zh-CN": "正在查找"
+  },
+  "materials.collection": {
+    "en": "Current list",
+    "zh-CN": "当前清单"
+  },
+  "materials.description": {
+    "en": "Search file names, record titles, types and notes across active and archived items.",
+    "zh-CN": "查找在用及归档物品的文件名称、使用记录标题、类型和说明。"
+  },
+  "materials.downloadNamed": {
+    "en": "Download original: {name}",
+    "zh-CN": "下载原件：{name}"
+  },
+  "materials.empty": {
+    "en": "No matching materials",
+    "zh-CN": "未找到匹配的档案资料"
+  },
+  "materials.error": {
+    "en": "Search couldn’t be completed. Please try again.",
+    "zh-CN": "未能完成查找，请重试。"
+  },
+  "materials.examples": {
+    "en": "Try an invoice number, file name, repair task or maintenance note.",
+    "zh-CN": "例如发票编号、文件名称、维修项目或保养说明。"
+  },
+  "materials.file": {
+    "en": "Document",
+    "zh-CN": "凭证与文件"
+  },
+  "materials.find": {
+    "en": "Find materials",
+    "zh-CN": "查资料"
+  },
+  "materials.history": {
+    "en": "History",
+    "zh-CN": "使用记录"
+  },
+  "materials.historyLocated": {
+    "en": "Showing the history entry from your search.",
+    "zh-CN": "当前定位到查找的使用记录。"
+  },
+  "materials.invalid": {
+    "en": "Use up to six keywords separated by spaces.",
+    "zh-CN": "请输入不超过 6 个关键词，以空格分隔。"
+  },
+  "materials.loading": {
+    "en": "Searching records…",
+    "zh-CN": "正在查找资料…"
+  },
+  "materials.located": {
+    "en": "Located from archive search",
+    "zh-CN": "已定位到查找的资料"
+  },
+  "materials.match.kind": {
+    "en": "Record type",
+    "zh-CN": "记录类型"
+  },
+  "materials.match.name": {
+    "en": "File name",
+    "zh-CN": "文件名"
+  },
+  "materials.match.notes": {
+    "en": "Notes",
+    "zh-CN": "记录说明"
+  },
+  "materials.match.title": {
+    "en": "Title",
+    "zh-CN": "标题"
+  },
+  "materials.matchedBy": {
+    "en": "Matched: {fields}",
+    "zh-CN": "匹配：{fields}"
+  },
+  "materials.missing": {
+    "en": "This material has changed or been removed. Review the current record or return to search.",
+    "zh-CN": "这项资料已变更或删除。请查看最新档案或返回查找。"
+  },
+  "materials.moreAvailable": {
+    "en": "More results available",
+    "zh-CN": "还有更多结果"
+  },
+  "materials.next": {
+    "en": "Next",
+    "zh-CN": "下一页"
+  },
+  "materials.page": {
+    "en": "Page {page}",
+    "zh-CN": "第 {page} 页"
+  },
+  "materials.placeholder": {
+    "en": "File name, repair or care record…",
+    "zh-CN": "文件名、保养或维修记录…"
+  },
+  "materials.previous": {
+    "en": "Previous",
+    "zh-CN": "上一页"
+  },
+  "materials.prompt": {
+    "en": "Enter a query to search",
+    "zh-CN": "输入关键词后查找"
+  },
+  "materials.queryLabel": {
+    "en": "Find a document or record",
+    "zh-CN": "查找凭证或记录"
+  },
+  "materials.restoreHistory": {
+    "en": "Return to previous history view",
+    "zh-CN": "返回原记录视图"
+  },
+  "materials.resultChanged": {
+    "en": "The item record has changed. Search again for its current materials.",
+    "zh-CN": "该物品档案已变更，重新查找以获取最新资料。"
+  },
+  "materials.results": {
+    "en": "Archive materials",
+    "zh-CN": "档案资料"
+  },
+  "materials.resultsOutdated": {
+    "en": "{count} remaining on this page",
+    "zh-CN": "本页剩余 {count} 项"
+  },
+  "materials.retry": {
+    "en": "Search again",
+    "zh-CN": "重新查找"
+  },
+  "materials.scope.active": {
+    "en": "Active",
+    "zh-CN": "在用"
+  },
+  "materials.scope.all": {
+    "en": "All items",
+    "zh-CN": "全部物品"
+  },
+  "materials.scope.archived": {
+    "en": "Archived",
+    "zh-CN": "已归档"
+  },
+  "materials.searchArchive": {
+    "en": "Search all records",
+    "zh-CN": "在全部档案中查找"
+  },
+  "materials.searchScope": {
+    "en": "Search scope",
+    "zh-CN": "查找范围"
+  },
+  "materials.shown": {
+    "en": "Results {start}–{end}",
+    "zh-CN": "第 {start}–{end} 项"
+  },
+  "materials.statusLabel": {
+    "en": "Item status",
+    "zh-CN": "物品状态"
+  },
+  "materials.submit": {
+    "en": "Search",
+    "zh-CN": "查找资料"
+  },
+  "materials.tryOther": {
+    "en": "Try a different query, or search all materials and all items.",
+    "zh-CN": "尝试其他关键词，或选择全部资料及全部物品。"
+  },
+  "materials.type.all": {
+    "en": "All materials",
+    "zh-CN": "全部资料"
+  },
+  "materials.type.attachment": {
+    "en": "Documents",
+    "zh-CN": "文件"
+  },
+  "materials.type.event": {
+    "en": "History",
+    "zh-CN": "使用记录"
+  },
+  "materials.typeLabel": {
+    "en": "Material type",
+    "zh-CN": "资料类型"
+  }
+}

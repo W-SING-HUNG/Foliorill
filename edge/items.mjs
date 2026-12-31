@@ -91,6 +91,16 @@ export async function itemDetail(env,uid,iid,originals=null){
   }):files.results;
   return {...base,events:events.results,attachments};
 }
+// Recovery clients can explicitly request a small receipt rather than the
+// entire, increasingly large history. Retain the normal response by default.
+async function creationResult(env,uid,iid,compact,replayed){
+  if(compact){
+    const row=await sql(env,"SELECT id,updated_at FROM items WHERE owner_id=? AND id=?",uid,iid).first();
+    if(!row)itemMissing();
+    return json({accepted:true,item_id:row.id,updated_at:row.updated_at,replayed:replayed===true},201);
+  }
+  return json({item:await itemDetail(env,uid,iid),...(replayed===undefined?{}:{replayed})},201);
+}
 const unavailable="ORIGINAL_INTEGRITY_FAILED";
 const checksumHex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");
 class OriginalUnavailable extends Error {}
@@ -212,6 +222,7 @@ async function attachmentUpload(req,env,uid,iid){
   const cl=Number(req.headers.get("Content-Length")||0);if(cl>MAX_FILE+1048576)fail(413,"ATTACHMENT_SIZE_LIMIT");
   const key=req.headers.get("Idempotency-Key");
   if(key!==null&&!validID(key))fail(422,"UPLOAD_KEY_INVALID");
+  const compact=key!==null&&req.headers.get("X-Foliorill-Response")==="receipt";
   let form;try{form=await req.formData()}catch{fail(400,"UPLOAD_READ_FAILED")}
   const file=form.get("file");
   if(!file||typeof file.arrayBuffer!=="function"||form.getAll("file").length!==1)fail(422,"ATTACHMENT_SINGLE_REQUIRED");
@@ -244,7 +255,7 @@ async function attachmentUpload(req,env,uid,iid){
     if(saved.id===null)fail(410,"ATTACHMENT_REMOVED");
     if(saved.name!==name||saved.mime!==mime||saved.size!==file.size||saved.upload_digest!==digest)
       fail(409,"UPLOAD_INTENT_CONFLICT");
-    if(saved.state==="ready")return json({item:await itemDetail(env,uid,iid),replayed:true},201);
+    if(saved.state==="ready")return creationResult(env,uid,iid,compact,true);
     // Complete the same reservation if a previous request ended before the object was recorded.
     aid=saved.id;
   }
@@ -262,14 +273,82 @@ async function attachmentUpload(req,env,uid,iid){
   if(!changed(settled[0])){
     // Other in-flight retries put identical bytes. A committed original must not be removed by a late finisher.
     if(key!==null&&await sql(env,"SELECT 1 FROM item_attachments WHERE id=? AND item_id=? AND state='ready'",aid,iid).first())
-      return json({item:await itemDetail(env,uid,iid),replayed:true},201);
+      return creationResult(env,uid,iid,compact,true);
     await sql(env,"INSERT OR IGNORE INTO item_discard_queue(id) VALUES(?)",aid).run();await drain(env,[aid]);
     await own(env,uid,iid);
     if(key!==null&&await sql(env,"SELECT 1 FROM item_receipt_uploads WHERE item_id=? AND upload_key=? AND expires_at>unixepoch()",iid,key).first())
       fail(410,"ATTACHMENT_REMOVED");
     fail(503,"ATTACHMENT_SAVE_UNAVAILABLE");
   }
-  return json({item:await itemDetail(env,uid,iid)},201);
+  return creationResult(env,uid,iid,compact);
+}
+
+// Private metadata lookup: the query never enters the URL; the owner-first
+// query returns no serials, full notes, original contents or staging files.
+// The numbered same-name group uses item detail order and only reads siblings
+// of the bounded result page, not all of the owner's attachments a second time.
+const MATERIAL_PAGE=30,MATERIAL_MAX_OFFSET=MAX_ITEMS*MAX_DOCS+MAX_ACCOUNT_EVENTS;
+function materialTerms(query){
+  if(typeof query!=="string"||[...query].length>180||/[\x00-\x08\x0b-\x1f\x7f]/.test(query)||/[\t\n\r]/.test(query))fail(422,"MATERIAL_SEARCH_INVALID");
+  const trimmed=query.normalize("NFC").trim(),terms=trimmed?trimmed.split(/\s+/u):[];
+  if(!terms.length||terms.length>6)fail(422,"MATERIAL_SEARCH_INVALID");
+  return JSON.stringify([...new Set(terms)].map(term=>{
+    const folded=term.normalize("NFKC"),wide=folded.replace(/[!-~]/g,c=>String.fromCharCode(c.charCodeAt(0)+0xfee0));
+    return [...new Set([term,folded,wide].flatMap(v=>[v,v.toLowerCase(),v.toUpperCase()]).map(v=>v.replace(/[A-Z]/g,c=>c.toLowerCase())))];
+  }));
+}
+export const MATERIAL_LOOKUP_SQL=`WITH terms AS (SELECT value AS spellings FROM json_each(?)),
+    matches AS (
+      SELECT 'attachment' AS type,a.id,a.name AS label,NULL AS date,NULL AS kind,
+        a.mime,a.size,a.created_at,NULL AS sort_date,1 AS title_hit,0 AS kind_hit,0 AS notes_hit,
+        i.id AS item_id,i.name AS item_name,i.brand,i.model,i.merchant,i.purchased_on,i.archived_at,i.updated_at
+      FROM items i CROSS JOIN item_attachments a INDEXED BY item_attachments_by_item ON a.item_id=i.id
+      WHERE i.owner_id=? AND a.state='ready' AND ? IN ('all','attachment')
+        AND (?='all' OR (i.archived_at IS NULL AND ?='active') OR (i.archived_at IS NOT NULL AND ?='archived'))
+        AND NOT EXISTS(SELECT 1 FROM terms t WHERE NOT EXISTS(
+          SELECT 1 FROM json_each(t.spellings) v WHERE instr(lower(a.name),lower(v.value))>0))
+      UNION ALL
+      SELECT 'event',e.id,e.title,e.date,e.kind,NULL,NULL,e.created_at,e.date,
+        EXISTS(SELECT 1 FROM terms t,json_each(t.spellings) v WHERE instr(lower(e.title),lower(v.value))>0),
+        EXISTS(SELECT 1 FROM terms t,json_each(t.spellings) v WHERE instr(lower(e.kind),lower(v.value))>0),
+        EXISTS(SELECT 1 FROM terms t,json_each(t.spellings) v WHERE instr(lower(e.notes),lower(v.value))>0),
+        i.id,i.name,i.brand,i.model,i.merchant,i.purchased_on,i.archived_at,i.updated_at
+      FROM items i CROSS JOIN item_events e ON e.item_id=i.id
+      WHERE i.owner_id=? AND ? IN ('all','event')
+        AND (?='all' OR (i.archived_at IS NULL AND ?='active') OR (i.archived_at IS NOT NULL AND ?='archived'))
+        AND NOT EXISTS(SELECT 1 FROM terms t WHERE NOT EXISTS(
+          SELECT 1 FROM json_each(t.spellings) v WHERE instr(lower(e.title),lower(v.value))>0
+           OR instr(lower(e.kind),lower(v.value))>0 OR instr(lower(e.notes),lower(v.value))>0))
+    ), page AS MATERIALIZED (
+      SELECT * FROM matches ORDER BY title_hit DESC,coalesce(sort_date,substr(created_at,1,10)) DESC,
+        created_at DESC,id,type LIMIT ? OFFSET ?
+    )
+    SELECT page.*,
+      CASE WHEN page.type='attachment' THEN (
+        SELECT CASE WHEN count(*)>1 THEN json_object(
+          'number',sum(CASE WHEN d.created_at<page.created_at OR
+            (d.created_at=page.created_at AND d.id<=page.id) THEN 1 ELSE 0 END),
+          'total',count(*)) END
+        FROM item_attachments d INDEXED BY item_attachments_by_item
+        WHERE d.item_id=page.item_id AND d.state='ready' AND d.name=page.label COLLATE BINARY
+      ) END AS duplicate
+    FROM page ORDER BY title_hit DESC,coalesce(sort_date,substr(created_at,1,10)) DESC,
+      created_at DESC,id,type`;
+async function materialLookup(req,env,uid){
+  const body=await jsonBody(req);
+  if(Object.keys(body).some(k=>!["query","type","scope","offset"].includes(k)))fail(422,"SEARCH_FIELDS_INVALID");
+  const type=Object.hasOwn(body,"type")?body.type:"all",scope=Object.hasOwn(body,"scope")?body.scope:"all",offset=Object.hasOwn(body,"offset")?body.offset:0;
+  if(!["all","attachment","event"].includes(type)||!["all","active","archived"].includes(scope)||!Number.isInteger(offset)||offset<0||offset>MATERIAL_MAX_OFFSET)
+    fail(422,"MATERIAL_SEARCH_INVALID");
+  const terms=materialTerms(body.query);
+  const found=await rows(sql(env,MATERIAL_LOOKUP_SQL,
+      terms,uid,type,scope,scope,scope,uid,type,scope,scope,scope,MATERIAL_PAGE+1,offset));
+  return json({matches:found.slice(0,MATERIAL_PAGE).map(r=>({
+    type:r.type,id:r.id,label:r.label,date:r.date,kind:r.kind,mime:r.mime,size:r.size,created_at:r.created_at,
+    item:{id:r.item_id,name:r.item_name,brand:r.brand,model:r.model,merchant:r.merchant,purchased_on:r.purchased_on,archived_at:r.archived_at,updated_at:r.updated_at},
+    matched_fields:r.type==="attachment"?["name"]:["title","kind","notes"].filter(k=>r[k+"_hit"]),
+    duplicate:r.duplicate===null?null:JSON.parse(r.duplicate)
+  })),next_offset:found.length>MATERIAL_PAGE?offset+MATERIAL_PAGE:null});
 }
 
 export async function itemsRoute(req,env,path,user){
@@ -291,6 +370,7 @@ export async function itemsRoute(req,env,path,user){
       return value===key||(suffix&&value.endsWith(key))?[summary]:[];
     })});
   }
+  if(iid==="lookup-materials"&&!bucket&&method==="POST")return materialLookup(req,env,uid);
   if(iid==="export.csv"&&!bucket&&method==="GET")return inventorySheet(env,uid,exportLanguage(req));
   if(iid==="import"&&!bucket&&method==="POST")return importBatch(req,env,uid);
   if(!iid){
@@ -300,7 +380,7 @@ export async function itemsRoute(req,env,path,user){
         (SELECT count(*) FROM item_events e WHERE e.item_id=i.id) AS event_count,
         (SELECT count(*) FROM item_attachments a WHERE a.item_id=i.id AND a.state='ready') AS attachment_count
         FROM items i WHERE i.owner_id=? ORDER BY i.updated_at DESC,i.id`,uid));
-      return json({items:records,capabilities:{archive_status:true,restore_empty:true,attachment_idempotency:true,creation_idempotency:true,event_idempotency:true,pass_idempotency:true,serial_lookup:true}});
+      return json({items:records,capabilities:{archive_status:true,restore_empty:true,attachment_idempotency:true,creation_idempotency:true,event_idempotency:true,pass_idempotency:true,serial_lookup:true,material_lookup:true,compact_restore_receipts:true}});
     }
     if(method==="POST"){
       const data=itemInput(await jsonBody(req));if(!data.name)fail(422,"ITEM_NAME_REQUIRED");checkDates(data);
@@ -379,6 +459,7 @@ export async function itemsRoute(req,env,path,user){
       const title=clean(data.title,"title",160,true),kind=clean(data.kind,"kind",40)||"记录",notes=clean(data.notes,"event_notes",4000,false,true),eid=id(),t=now();
       const key=req.headers.get("Idempotency-Key");
       if(key!==null&&!validID(key))fail(422,"EVENT_KEY_INVALID");
+      const compact=key!==null&&req.headers.get("X-Foliorill-Response")==="receipt";
       const attempt=key?id():null,receipt=key?"event:"+key:null,hash=key?await digestString(JSON.stringify([iid,kind,title,dt,notes])):null;
       const admit=`FROM items i WHERE i.id=? AND i.owner_id=?
         AND (SELECT count(*) FROM item_events WHERE item_id=i.id)<?
@@ -401,7 +482,7 @@ export async function itemsRoute(req,env,path,user){
       if(prior){
         if(!prior.digest)fail(410,"EVENT_REMOVED_INTENT");
         if(prior.digest!==hash)fail(409,"EVENT_INTENT_CONFLICT");
-        return json({item:await itemDetail(env,uid,iid),replayed:prior.attempt!==attempt},201);
+        return creationResult(env,uid,iid,compact,prior.attempt!==attempt);
       }
       if(!changed(result[writeIndex])){
         await own(env,uid,iid);
@@ -409,7 +490,7 @@ export async function itemsRoute(req,env,path,user){
         if(Number(total.n)>=MAX_ACCOUNT_EVENTS)fail(409,"ACCOUNT_EVENT_CAPACITY_EDGE");
         fail(409,"ITEM_EVENT_CAPACITY_EDGE");
       }
-      return json({item:await itemDetail(env,uid,iid)},201);
+      return creationResult(env,uid,iid,compact);
     }
     if(method==="PATCH"&&child){
       if(!validID(child))eventMissing();

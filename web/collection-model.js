@@ -37,8 +37,9 @@ export function categoryOptions(items,scope,language="zh-CN") {
 }
 export const withinThirty=entry=>entry.d>=0&&entry.d<=30;
 const searchKey=value=>String(value||"").normalize("NFKC").toLocaleLowerCase();
+export const collectionQueryTerms=value=>searchKey(value).trim().split(/\s+/).filter(Boolean);
 export function selectItems(items,{scope="active",filter="all",category="",query="",sort="recent"}={},today=localDay(),language="zh-CN") {
-  const terms=searchKey(query).trim().split(/\s+/).filter(Boolean);
+  const terms=collectionQueryTerms(query);
   const records=[];
   for(const item of scopeItems(items,scope)){
     if(category&&item.category!==category)continue;

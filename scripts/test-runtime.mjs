@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFile,readdir} from 'node:fs/promises';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
+import {MATERIAL_LOOKUP_SQL} from '../edge/items.mjs';
 const mf=new Miniflare(convertV4MiniflareOptions({cf:false,modules:true,scriptPath:'dist/worker.mjs',compatibilityDate:'2026-12-01',port:0,bindings:{FOLIORILL_PUBLIC_ORIGIN:'https://foliorill.example',FOLIORILL_CALENDAR_SUBSCRIPTIONS:'1'},d1Databases:{DB:'foliorill'},r2Buckets:['BUCKET']}));
 try{
 const db=await mf.getD1Database('DB');
@@ -394,6 +395,174 @@ else:
  }
 }
 assert.deepEqual((await localeOwner("GET",kindPath)).item,kindLatest);
+// A real Worker search of an owner's private metadata. Originals are written
+// via actual R2, with a separate staging row that must never appear in results.
+{
+ const owner=client(),other=client(),endpoint="/api/items/lookup-materials";
+ const uid=(await owner("POST","/api/auth/register",{name:"Material owner",email:"runtime-material-owner@example.test",password:"Synthetic materials contract 2027!"},201)).user.id;
+ const otherID=(await other("POST","/api/auth/register",{name:"Another household",email:"runtime-material-other@example.test",password:"Synthetic materials contract 2027!"},201)).user.id;
+ const item=async(c,name)=>(await c("POST","/api/items",{name,model:"S-125",merchant:"Camera shop",serial:"PRIVATE-NATIVE-SERIAL",notes:"PRIVATE-NATIVE-ITEM",purchased_on:"2026-03-04"},201)).item;
+ const a=await item(owner,"同名相机"),archived=await item(owner,"同名相机"),b=await item(other,"Other household");
+ const original=new TextEncoder().encode("%PDF-1.4\n% runtime synthetic data\n%%EOF\n");
+ const upload=async(c,id,name,payload=original)=>{const f=new FormData();f.set("file",new Blob([payload],{type:"application/pdf"}),name);return (await c("POST","/api/items/"+id+"/attachments",f,201)).item;};
+ const latest=await upload(owner,a.id,"ECL-4972_%_invoice.pdf"),doc=latest.attachments[0];
+ const old=await upload(owner,archived.id,"RV-2061.pdf");
+ await owner("POST","/api/items/"+archived.id+"/archive",{archived:true,expected_updated_at:old.updated_at});
+ await upload(other,b.id,"ECL-4972_%_invoice.pdf");
+ const withRecord=(await owner("POST","/api/items/"+a.id+"/events",{kind:"维修",title:"Order R-108",date:"2026-04-02",notes:"复位对焦导轨\nPRIVATE-NATIVE-HISTORY"},201)).item,record=withRecord.events[0];
+ await other("POST","/api/items/"+b.id+"/events",{kind:"维修",title:"Other R-108",date:"2026-04-02",notes:"复位对焦导轨"},201);
+ await db.prepare("INSERT INTO item_attachments(id,item_id,name,mime,size,created_at,state) VALUES(?,?,?,?,?,?,?)").bind(crypto.randomUUID().replaceAll("-",""),a.id,"unfinished-native.pdf","application/pdf",23,new Date().toISOString(),"staging").run();
+ const search=async(query,extra={})=>owner("POST",endpoint,{query,...extra},200,false,en);
+ // Apply the actual search statement to real D1's planner. A state-only
+ // attachment index inside the owner loop scans every site's ready rows.
+ const plan=(await db.prepare("EXPLAIN QUERY PLAN "+MATERIAL_LOOKUP_SQL).bind(
+   JSON.stringify([["ecl-4972"]]),uid,"all","all","all","all",uid,"all","all","all","all",31,0).all()).results.map(r=>r.detail);
+ assert(plan.some(line=>line.includes("items_owner_updated")&&line.includes("owner_id=?")),plan);
+ assert(plan.some(line=>line.includes("SEARCH a ")&&line.includes("item_attachments_by_item")&&line.includes("item_id=?")),plan);
+ assert(plan.some(line=>line.includes("SEARCH d ")&&line.includes("item_attachments_by_item")&&line.includes("item_id=?")),plan);
+ assert(plan.some(line=>line.includes("MATERIALIZE page")),plan);
+ assert(plan.some(line=>line.includes("item_events_by_item")&&line.includes("item_id=?")),plan);
+ assert(!plan.some(line=>line.includes("item_attachments_staging")&&line.includes("state=?")),plan);
+ const result=await search("ＥＣＬ－４９７２",{type:"attachment"});
+ assert.equal(result.matches.length,1);assert.equal(result.matches[0].id,doc.id);assert.deepEqual(result.matches[0].matched_fields,["name"]);
+ assert.equal(result.matches[0].item.id,a.id);assert.equal(result.matches[0].item.updated_at,withRecord.updated_at);assert.equal(result.matches[0].date,null);assert.equal(result.matches[0].duplicate,null);assert.equal(result.next_offset,null);
+ assert.deepEqual(new Uint8Array(await(await owner("GET","/api/items/"+a.id+"/attachments/"+doc.id,undefined,200,true)).arrayBuffer()),original);
+ assert.deepEqual((await search("unfinished-native")).matches,[]);
+ assert.deepEqual((await search("runtime synthetic data")).matches,[]);
+ assert.equal((await search("RV-2061",{scope:"archived"})).matches[0].item.id,archived.id);
+ assert.deepEqual((await search("RV-2061",{scope:"active"})).matches,[]);
+ const events=await search("R-108 复位对焦导轨",{type:"event"});
+ assert.equal(events.matches.length,1);assert.equal(events.matches[0].id,record.id);assert.deepEqual(events.matches[0].matched_fields,["title","notes"]);assert.equal(events.matches[0].duplicate,null);
+ assert.doesNotMatch(JSON.stringify(events),/PRIVATE-NATIVE-HISTORY|PRIVATE-NATIVE-SERIAL|PRIVATE-NATIVE-ITEM/);
+ assert.deepEqual((await search("PRIVATE-NATIVE-SERIAL")).matches,[]);
+ assert.equal((await other("POST",endpoint,{query:"R-108 复位对焦导轨"},200,false,en)).matches[0].item.id,b.id);
+ await v("POST",endpoint,{query:"R-108"},401,true,en);
+ await owner("POST",endpoint,{query:"R-108"},409,true,{...en,"X-Foliorill-Account-ID":otherID});
+ const revision=(await owner("PATCH","/api/items/"+a.id+"/events/"+record.id,{notes:"changed native work details"},200,false,{"If-Match":'"'+withRecord.updated_at+'"'})).item.updated_at;
+ assert.notEqual(revision,withRecord.updated_at);
+ assert.deepEqual((await search("R-108 复位对焦导轨")).matches,[]);
+ const freshMatch=(await search("R-108 changed")).matches[0];assert.equal(freshMatch.id,record.id);assert.equal(freshMatch.item.updated_at,revision);
+ const key="Q_%",ids=new Set();
+ for(let n=0;n<32;n++){
+    const title="Native material "+n+" "+key,current=(await owner("POST","/api/items/"+a.id+"/events",{kind:"记录",title,date:"2026-05-"+String(n%28+1).padStart(2,"0"),notes:""},201)).item;
+    ids.add(current.events.find(e=>e.title===title).id);
+ }
+ await owner("POST","/api/items/"+a.id+"/events",{kind:"记录",title:"Different QXY",date:"2026-05-01",notes:""},201);
+ const first=await search(key),last=await search(key,{offset:30});assert.equal(first.matches.length,30);assert.equal(first.next_offset,30);
+ assert.equal(last.matches.length,2);assert.equal(last.next_offset,null);assert.deepEqual(new Set(first.matches.concat(last.matches).map(e=>e.id)),ids);
+ assert.deepEqual((await search("' OR 1=1 --")).matches,[]);
+ await owner("POST",endpoint,{query:"",scope:"all"},422,true,en);
+ const raw=await owner("POST",endpoint,{query:"ECL-4972"},200,true,en);assert.match(raw.headers.get("Cache-Control"),/no-store/);
+ await owner("DELETE","/api/items/"+a.id+"/attachments/"+doc.id,undefined,200);
+ assert.deepEqual((await search("ECL-4972")).matches,[]);
+ // Equal-name, equal-time, equal-length originals may contain different bytes.
+ // Keep the current sibling number independent of search pages, other names,
+ // other items/accounts and unfinished uploads.
+ const groupItem=await item(owner,"Duplicate camera"),anotherItem=await item(owner,"Another camera");
+ const duplicateName="DUPE-Q-042.pdf",pdf2=new TextEncoder().encode("%PDF-1.4\n% runtime different data\n%%EOF\n");
+ assert.equal(pdf2.length,original.length);assert.notDeepEqual(pdf2,original);
+ const firstDoc=(await upload(owner,groupItem.id,duplicateName)).attachments[0];
+ const secondDoc=(await upload(owner,groupItem.id,duplicateName,pdf2)).attachments.find(f=>f.id!==firstDoc.id);
+ const caseDoc=(await upload(owner,groupItem.id,"dupe-Q-042.pdf")).attachments.find(f=>f.name==="dupe-Q-042.pdf");
+ const elsewhere=(await upload(owner,anotherItem.id,duplicateName)).attachments[0],foreignDoc=(await upload(other,b.id,duplicateName)).attachments.find(f=>f.name===duplicateName);
+ const staged=crypto.randomUUID().replaceAll("-","");
+ await db.prepare("INSERT INTO item_attachments(id,item_id,name,mime,size,created_at,state) VALUES(?,?,?,?,?,?,?)").bind(staged,groupItem.id,duplicateName,"application/pdf",original.length,"2026-05-04T06:00:00.000Z","staging").run();
+ for(let n=0;n<29;n++)await owner("POST","/api/items/"+groupItem.id+"/events",{kind:"维修",title:"Record DUPE-Q-042 "+n,date:"2026-05-04",notes:""},201);
+ await db.batch([
+   ...[firstDoc.id,secondDoc.id].map(id=>db.prepare("UPDATE item_attachments SET created_at=? WHERE id=?").bind("2026-05-04T08:00:00.000Z",id)),
+   ...[caseDoc.id,elsewhere.id].map(id=>db.prepare("UPDATE item_attachments SET created_at=? WHERE id=?").bind("2026-05-04T07:00:00.000Z",id)),
+   db.prepare("UPDATE item_events SET created_at=? WHERE item_id=?").bind("2026-05-04T12:00:00.000Z",groupItem.id)
+ ]);
+ const groupPath="/api/items/"+groupItem.id,groupDetail=(await owner("GET",groupPath)).item;
+ const siblings=groupDetail.attachments.filter(f=>f.name===duplicateName);
+ assert.deepEqual(siblings.map(f=>f.id),[firstDoc.id,secondDoc.id].sort());
+ assert(groupDetail.attachments.every(f=>Object.keys(f).sort().join(",")==="id,mime,name,size"));
+ const duplicateFirst=await search("dupe-q-042"),duplicateLast=await search("dupe-q-042",{offset:30});
+ assert.equal(duplicateFirst.matches.length,30);assert.equal(duplicateFirst.next_offset,30);
+ assert.equal(duplicateLast.matches.length,3);assert.equal(duplicateLast.next_offset,null);
+ assert.equal(duplicateFirst.matches.at(-1).id,siblings[0].id);assert.equal(duplicateLast.matches[0].id,siblings[1].id);
+ const combined=new Map([...duplicateFirst.matches,...duplicateLast.matches].map(r=>[r.id,r]));
+ assert.equal(combined.size,33);assert(!combined.has(staged)&&!combined.has(foreignDoc.id));
+ assert.deepEqual(combined.get(siblings[0].id).duplicate,{number:1,total:2});
+ assert.deepEqual(combined.get(siblings[1].id).duplicate,{number:2,total:2});
+ assert.equal(combined.get(caseDoc.id).duplicate,null);assert.equal(combined.get(elsewhere.id).duplicate,null);
+ assert([...combined.values()].filter(r=>r.type==="event").every(r=>r.duplicate===null));
+ assert.doesNotMatch(JSON.stringify([...combined.values()]),/PRIVATE-NATIVE-HISTORY|PRIVATE-NATIVE-SERIAL|PRIVATE-NATIVE-ITEM|runtime synthetic data/);
+ const originals=new Map([[firstDoc.id,original],[secondDoc.id,pdf2]]);
+ for(const f of siblings){
+   assert.deepEqual(new Uint8Array(await(await owner("GET",groupPath+"/attachments/"+f.id,undefined,200,true)).arrayBuffer()),originals.get(f.id));
+   assert.equal(combined.get(f.id).item.updated_at,groupDetail.updated_at);
+ }
+ await other("GET",groupPath+"/attachments/"+firstDoc.id,undefined,404,true);
+ await owner("DELETE",groupPath+"/attachments/"+siblings[0].id,undefined,200);
+ const changedGroup=(await owner("GET",groupPath)).item;
+ assert.notEqual(changedGroup.updated_at,groupDetail.updated_at);
+ const unnumbered=(await search("dupe-q-042",{type:"attachment"})).matches;
+ assert(!unnumbered.some(r=>r.id===siblings[0].id));
+ const remaining=unnumbered.find(r=>r.id===siblings[1].id);
+ assert.equal(remaining.duplicate,null);assert.equal(remaining.item.updated_at,changedGroup.updated_at);
+ assert.deepEqual(new Uint8Array(await(await owner("GET",groupPath+"/attachments/"+remaining.id,undefined,200,true)).arrayBuffer()),originals.get(remaining.id));
+ assert.deepEqual((await other("POST",endpoint,{query:"dupe-q-042"},200,false,en)).matches.map(r=>[r.id,r.duplicate]),[[foreignDoc.id,null]]);
+ console.log("Passed native same-name originals: equal-length different bytes, exact sibling numbering across pages, ready-only scope, updated revision and original bytes.");
+ const list=await owner("GET","/api/items");assert.equal(list.capabilities.material_lookup,true);
+ assert(list.items.every(i=>!["events","attachments","notes","serial"].some(k=>Object.hasOwn(i,k))));
+}
+console.log("Passed native private material lookup: owner-first scope, Unicode/literal terms, ready original bytes, archived data, bounded pagination and unchanged lean collection.");
+// Long-history restores request a compact receipt explicitly; the normal API,
+// revisions, byte integrity, duplicate rejection and deleted receipts are unchanged.
+const compactItem=(await localeOwner("POST","/api/items",{name:"长期档案"},201)).item,compactPath="/api/items/"+compactItem.id;
+const capability=await localeOwner("GET","/api/items");
+assert.equal(capability.capabilities.compact_restore_receipts,true);
+const compactMode={"X-Foliorill-Response":"receipt"},compactEventKey={"Idempotency-Key":"7d".repeat(16)};
+const compactEvent={kind:"维修",title:"检查镜头",date:"2026-12-29",notes:"原始说明".repeat(200)};
+const compactHeads={...compactMode,...compactEventKey};
+await localeGuest("POST",compactPath+"/events",compactEvent,401,true,compactHeads);
+await localeOther("POST",compactPath+"/events",compactEvent,404,true,compactHeads);
+await localeOwner("POST",compactPath+"/events",compactEvent,409,true,{...compactHeads,"X-Foliorill-Account-ID":otherUid});
+await localeOwner("POST",compactPath+"/events",compactEvent,422,true,{...compactMode,"Idempotency-Key":"invalid"});
+const legacyOne=await localeOwner("POST",compactPath+"/events",compactEvent,201,false,compactMode);
+assert.deepEqual(Object.keys(legacyOne),["item"]);
+for(let offset=0;offset<498;offset+=50){
+ const group=Array.from({length:Math.min(50,498-offset)},(_,n)=>
+   db.prepare("INSERT INTO item_events(id,item_id,kind,title,date,notes,created_at) VALUES(?,?,?,?,?,?,?)")
+    .bind(crypto.randomUUID().replaceAll("-",""),compactItem.id,"维修","原历史 "+(offset+n),"2026-12-20","证".repeat(3999),"2026-12-20T00:00:00.000Z"));
+ await db.batch(group);
+}
+const compactFirst=await localeOwner("POST",compactPath+"/events",compactEvent,201,true,compactHeads);
+const compactBytes=new Uint8Array(await compactFirst.arrayBuffer()),compactAck=JSON.parse(new TextDecoder().decode(compactBytes));
+assert(compactBytes.length<160);
+assert.deepEqual(compactAck,{accepted:true,item_id:compactItem.id,updated_at:compactAck.updated_at,replayed:false});
+const fullReplay=await localeOwner("POST",compactPath+"/events",compactEvent,201,true,compactEventKey);
+const fullBytes=new Uint8Array(await fullReplay.arrayBuffer()),fullAck=JSON.parse(new TextDecoder().decode(fullBytes));
+assert(fullBytes.length>5*1024*1024);assert.equal(fullAck.replayed,true);assert.equal(fullAck.item.events.length,500);
+assert.equal(fullAck.item.updated_at,compactAck.updated_at);
+const compactRevision=(await localeOwner("PATCH",compactPath,{model:"另一窗口校对"})).item.updated_at;
+assert.deepEqual(await localeOwner("POST",compactPath+"/events",compactEvent,201,false,compactHeads),
+ {accepted:true,item_id:compactItem.id,updated_at:compactRevision,replayed:true});
+await localeOwner("POST",compactPath+"/events",{...compactEvent,title:"不同记录"},409,true,compactHeads);
+const newID=fullAck.item.events.find(e=>e.date==="2026-12-29"&&e.id!==legacyOne.item.events[0].id).id;
+await localeOwner("DELETE",compactPath+"/events/"+newID);
+await localeOwner("POST",compactPath+"/events",compactEvent,410,true,compactHeads);
+const compactPDF=new TextEncoder().encode("%PDF-1.4\n% original recovery receipt\n%%EOF\n");
+function compactForm(name="原始凭证.pdf"){const f=new FormData();f.set("file",new Blob([compactPDF],{type:"application/pdf"}),name);return f;}
+const compactFileKey={"Idempotency-Key":"8d".repeat(16)},compactFileHeads={...compactMode,...compactFileKey};
+await localeGuest("POST",compactPath+"/attachments",compactForm(),401,true,compactFileHeads);
+await localeOther("POST",compactPath+"/attachments",compactForm(),404,true,compactFileHeads);
+await localeOwner("POST",compactPath+"/attachments",compactForm(),409,true,{...compactFileHeads,"X-Foliorill-Account-ID":otherUid});
+await localeOwner("POST",compactPath+"/attachments",compactForm(),422,true,{...compactMode,"Idempotency-Key":"invalid"});
+const fileAck=await localeOwner("POST",compactPath+"/attachments",compactForm(),201,false,compactFileHeads);
+const afterFile=(await localeOwner("GET",compactPath)).item;
+assert.deepEqual(fileAck,{accepted:true,item_id:compactItem.id,updated_at:afterFile.updated_at,replayed:false});
+assert.equal(afterFile.attachments.length,1);
+assert.deepEqual(await localeOwner("POST",compactPath+"/attachments",compactForm(),201,false,compactFileHeads),{...fileAck,replayed:true});
+const oldFileAck=await localeOwner("POST",compactPath+"/attachments",compactForm(),201,false,compactFileKey);
+assert.deepEqual(oldFileAck,{item:afterFile,replayed:true});
+await localeOwner("POST",compactPath+"/attachments",compactForm("其他.pdf"),409,true,compactFileHeads);
+const original=await localeOwner("GET",compactPath+"/attachments/"+afterFile.attachments[0].id,undefined,200,true);
+assert.deepEqual(new Uint8Array(await original.arrayBuffer()),compactPDF);
+await localeOwner("DELETE",compactPath+"/attachments/"+afterFile.attachments[0].id);
+await localeOwner("POST",compactPath+"/attachments",compactForm(),410,true,compactFileHeads);
+console.log("Passed compact recovery receipt and legacy responses for a 500-record history, current revisions, scoped access, conflicts, deletion and exact original bytes.");
 console.log("Passed scoped missing resources with stable error codes; bilingual known record labels and exact custom values in offline documents, original data preserved.");
 console.log("Passed bilingual native routes, error isolation, old API compatibility, original ZIP and versioned CSV, language-only calendar updates with stable event identities.");
 console.log('Passed native Workerd + D1 + R2: own signup, sessions, protected pages, inventory, event, file roundtrip, account separation, revocable pass, transfer, calendar, ZIP, selective service packet, non-destructive archive/restore, pre-upgrade original, repeatable receipt migration and retried private upload, atomic empty-target restore guard, idempotent batch import.');

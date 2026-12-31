@@ -213,6 +213,16 @@ function batches(records){
   if(group.length)out.push(group);return out;
 }
 async function batchId(fingerprint,restoreId,i){return (await sha256(enc.encode(`foliorill.browser-restore/1\n${fingerprint}\n${restoreId}\n${i}`))).slice(0,32);}
+function validReceiptStamp(value){
+  if(typeof value!=="string"||value.trim()!==value||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)$/.test(value))return false;
+  const date=new Date(value);
+  return Number(value.slice(0,4))>=1&&Number.isFinite(date.getTime())&&date.toISOString().slice(0,19)===value.slice(0,19);
+}
+function confirmReceipt(ack,id){
+  need(keys(ack,["accepted","item_id","updated_at","replayed"])&&ack.accepted===true&&ack.item_id===id&&
+    typeof ack.replayed==="boolean"&&validReceiptStamp(ack.updated_at),t("backupCore.restore-acknowledgement-incomplete"));
+}
 async function recoveryEntryKey(restoreId,id,kind,position){
   // Include the archive position so two identical source entries remain distinct.
   return (await sha256(enc.encode(`foliorill.recovery-entry/1\n${restoreId}\n${id}\n${kind}\n${position}`))).slice(0,32);
@@ -246,7 +256,7 @@ export function checkpoint(owner,storage=localStorage){
 export async function restoreAccount(api,archive,owner,store,onProgress=()=>{}){
   const {zip,records,summary}=archive;
   need(records.length>0,t("backupCore.this-archive-contains-no-items-to-restore"));
-  const groups=batches(records),first=await list(api);
+  const groups=batches(records),first=await list(api),compact=first.capabilities?.compact_restore_receipts===true;
   need(first.capabilities?.archive_status===true||summary.archived===0,t("backupCore.the-destination-version-cannot-preserve-archived-status-upgrade-it-f"));
   need(first.capabilities?.restore_empty===true,t("backupCore.update-the-destination-to-a-version-that-supports-full-browser-resto"));
   let state=store.read();
@@ -286,7 +296,8 @@ export async function restoreAccount(api,archive,owner,store,onProgress=()=>{}){
     for(const [position,e] of [...r.events].reverse().entries()){
       const k=eventKey(e),n=actual.events.get(k)||0;
       if(n){actual.events.set(k,n-1);continue;}
-      await api("POST","/api/items/"+id+"/events",e,{retryKey:await recoveryEntryKey(state.restore_id,id,"event",position)});
+      const ack=await api("POST","/api/items/"+id+"/events",e,{retryKey:await recoveryEntryKey(state.restore_id,id,"event",position),receipt:compact});
+      if(compact)confirmReceipt(ack,id);
       onProgress(done,summary.items,t("backupCore.restoring-history-entries"));
     }
     for(const [position,doc] of r.attachments.entries()){
@@ -295,7 +306,8 @@ export async function restoreAccount(api,archive,owner,store,onProgress=()=>{}){
       const data=await zip.read(doc.entry);
       need(data.length===doc.size&&await sha256(data)===doc.sha256,t("backupCore.document-verification-failed-restore-stopped"));
       const form=new FormData();form.set("file",new Blob([data],{type:doc.mime}),doc.name);
-      await api("POST","/api/items/"+id+"/attachments",form,{retryKey:await recoveryEntryKey(state.restore_id,id,"attachment",position)});
+      const ack=await api("POST","/api/items/"+id+"/attachments",form,{retryKey:await recoveryEntryKey(state.restore_id,id,"attachment",position),receipt:compact});
+      if(compact)confirmReceipt(ack,id);
       onProgress(done,summary.items,t("backupCore.restoring-original-documents"));
     }
     checkContents(await contents(api,id),pair,true);

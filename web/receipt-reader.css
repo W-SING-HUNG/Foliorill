@@ -87,3 +87,33 @@
    gutter inherited from scrollable forms. Preserve its own zoom scrollbars. */
 .workspace-shell .receipt-image.reader-host {scrollbar-gutter:auto;}
 .reader-stage {scrollbar-gutter:stable both-edges;}
+
+/* A long original name or a short enlarged window can require outer
+   scrolling. Keep the full filename, reader controls and original download
+   reachable without clipping the image stage's own zoom scroll surface. */
+.workspace-shell #dialog.receipt-reader-dialog #dialog-body {overflow:auto;}
+/* The reader's context identifies the original; it is not an optional
+   summary. Preserve the complete translated label beside the close button. */
+.workspace-shell #dialog.receipt-reader-dialog .dhead .eyebrow {
+  min-inline-size:0;max-inline-size:100%;white-space:normal;
+  overflow:visible;text-overflow:clip;overflow-wrap:anywhere;
+}
+.workspace-shell :is(#dialog.receipt-reader-dialog,.case-lightbox) h2 {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;}
+.workspace-shell .case-lightbox {overflow:auto;}
+.workspace-shell #dialog.receipt-reader-dialog .receipt-image.reader-host,
+.workspace-shell .case-lightbox .case-image-frame.reader-host {flex:0 0 auto;min-width:0;overflow:visible;}
+.workspace-shell :is(#dialog.receipt-reader-dialog,.case-lightbox) .reader-stage {flex:0 0 auto;}
+.workspace-shell :is(#dialog.receipt-reader-dialog,.case-lightbox) .reader-controls {min-width:0;max-width:100%;flex-wrap:wrap;}
+.workspace-shell :is(#dialog.receipt-reader-dialog,.case-lightbox) .reader-controls .btn {max-width:100%;white-space:normal;overflow-wrap:anywhere;min-width:44px;min-height:44px;}
+.workspace-shell #dialog.receipt-reader-dialog .dfoot {flex-wrap:wrap;}
+.workspace-shell #dialog.receipt-reader-dialog .dfoot .btn,
+.workspace-shell .case-lightbox [data-case="close-image"],
+.workspace-shell #dialog.receipt-reader-dialog .dhead .icon-btn {
+  min-width:44px;min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;
+}
+@media(any-pointer:coarse){
+  .workspace-shell :is(#dialog.receipt-reader-dialog,.case-lightbox) .reader-controls .btn,
+  .workspace-shell #dialog.receipt-reader-dialog .dfoot .btn,
+  .workspace-shell .case-lightbox [data-case="close-image"],
+  .workspace-shell #dialog.receipt-reader-dialog .dhead .icon-btn {min-width:48px;min-height:48px;}
+}

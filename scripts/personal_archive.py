@@ -157,12 +157,14 @@ class Client:
         self.user_id=None
         self.archive_supported=False
         self.restore_empty_supported=False
-    def request(self,method,path,value=None,*,expected=(200,),binary=False,limit=MAX_RECORD_BYTES,multipart=None,retry_key=None):
+        self.compact_restore_receipts=False
+    def request(self,method,path,value=None,*,expected=(200,),binary=False,limit=MAX_RECORD_BYTES,multipart=None,retry_key=None,receipt=False):
         require(path.startswith("/api/") and not path.startswith("//") and "#" not in path,"请求路径无效。")
         heads={"Origin":self.origin,"User-Agent":"Foliorill personal archive/2","Accept":"*/*"}
         if retry_key is not None:
             require(ident(retry_key),"保存标记无效。")
             heads["Idempotency-Key"]=retry_key
+        if receipt:heads["X-Foliorill-Response"]="receipt"
         payload=None
         if multipart is not None:
             name,mime,data=multipart
@@ -199,6 +201,7 @@ class Client:
         capabilities=response.get("capabilities")
         self.archive_supported=isinstance(capabilities,dict) and capabilities.get("archive_status") is True
         self.restore_empty_supported=isinstance(capabilities,dict) and capabilities.get("restore_empty") is True
+        self.compact_restore_receipts=isinstance(capabilities,dict) and capabilities.get("compact_restore_receipts") is True
         rows=response.get("items")
         require(isinstance(rows,list) and len(rows)<=MAX_ITEMS and all(isinstance(x,dict) and ident(x.get("id")) for x in rows),"站点物品清单无效。")
         require(len({x["id"] for x in rows})==len(rows),"站点物品清单包含重复记录。")
@@ -219,10 +222,22 @@ class Client:
         payload={"import_id":import_id,"rows":rows}
         if require_empty:payload["require_empty"]=True
         return self.request("POST","/api/items/import",payload)
+    def _confirm_receipt(self,ack,iid):
+        valid=keys(ack,("accepted","item_id","updated_at","replayed")) and ack["accepted"] is True and ack["item_id"]==iid and type(ack["replayed"]) is bool
+        stamp=ack.get("updated_at") if valid else None
+        if isinstance(stamp,str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|\+00:00)",stamp):
+            try:
+                dt.datetime.fromisoformat(stamp.replace("Z","+00:00"));return
+            except ValueError:pass
+        raise ArchiveError("未收到完整保存回执，请使用原恢复进度继续。")
     def event(self,iid,value,retry_key=None):
-        self.request("POST",f"/api/items/{iid}/events",value,expected=(201,),retry_key=retry_key)
+        compact=self.compact_restore_receipts and retry_key is not None
+        ack=self.request("POST",f"/api/items/{iid}/events",value,expected=(201,),retry_key=retry_key,**({"receipt":True,"limit":1024} if compact else {}))
+        if compact:self._confirm_receipt(ack,iid)
     def attachment(self,iid,meta,data,retry_key=None):
-        self.request("POST",f"/api/items/{iid}/attachments",expected=(201,),multipart=(meta["name"],meta["mime"],data),retry_key=retry_key)
+        compact=self.compact_restore_receipts and retry_key is not None
+        ack=self.request("POST",f"/api/items/{iid}/attachments",expected=(201,),multipart=(meta["name"],meta["mime"],data),retry_key=retry_key,**({"receipt":True,"limit":1024} if compact else {}))
+        if compact:self._confirm_receipt(ack,iid)
 
 def write_private_new(archive,writer):
     path=Path(archive).expanduser().absolute()

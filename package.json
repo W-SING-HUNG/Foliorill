@@ -1,6 +1,6 @@
 {
   "name": "foliorill",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "private": true,
   "description": "Private records for purchased items, warranty dates and selective handoff.",
   "type": "module",

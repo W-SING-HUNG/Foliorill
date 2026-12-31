@@ -2,7 +2,7 @@ import {t,tn,locale,region,localeHeaders,formatCivilDate,formatAmount,formatInst
 import { mountWorkspaceRail } from "./workspace-shell.js";
 import { localDay, days, limits, best, attachmentN, scopeItems as scopedItems,
   categoryOptions as scopedCategories, selectItems, deadlineEntries as collectDeadlines,
-  summary as inventorySummary, collectionFingerprint } from "./collection-model.js";
+  summary as inventorySummary, collectionFingerprint, collectionQueryTerms } from "./collection-model.js";
 import { onAccountChange } from "./account-sync.js";
 import { mountServiceSheet, forgetServiceDraft } from "./case-sheet.js";
 import { play, enter, cancelWithin, cancelAll, reduced, stagger } from "./motion-runtime.js";
@@ -11,7 +11,8 @@ import { mountReceiptReader } from "./receipt-reader.js";
 import { intakeContent, mountReceiptIntake } from "./receipt-intake.js";
 import { itemEditorFields, mountItemEditor, readItemEditor } from "./item-editor.js";
 import { mountRecordSearch, recordSearchState, recordKindLabel } from "./event-search.js";
-import { canonicalRecordKind } from "./event-search-core.js";
+import { canonicalRecordKind, RECORD_PAGE_SIZE } from "./event-search-core.js";
+import { createMaterialLookup, localMaterialScope, materialEntry, attachmentDuplicates, attachmentDuplicateLabel } from "./material-lookup.js";
 import { captureRecordView, restoreRecordView, recordFingerprint } from "./record-view.js";
 mountWorkspaceRail("app");
 let releaseServiceSheet = null;
@@ -45,6 +46,7 @@ const S = {
   eventIdempotency: false,
   passIdempotency: false,
   serialLookup: false,
+  materialLookup: false,
   category: "",
   previousView: "cards",
   optionsOpen: false,
@@ -217,6 +219,145 @@ const icon = (n) =>
   '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="' +
   P[n] +
   '"/></svg>';
+const material=createMaterialLookup({
+  icon,
+  versionFor:id=>S.items.find(item=>item.id===id)?.updated_at||null,
+  request:(body,signal)=>api("/api/items/lookup-materials",{method:"POST",body,signal,readOnly:true,cache:"no-store"}),
+  current:()=>{const route=S.route,owner=S.viewer;return ()=>!S.stale&&S.route===route&&S.viewer===owner&&isCollectionPage();},
+  notifyView:animate=>{if(isCollectionPage()&&material.active)material.redraw(main.querySelector("#material-results"),animate);},
+});
+let materialVisit=null,materialComposing=false,materialCollectionPlace=null;
+const collectionKeys=["scope","query","category","filter","sort","view","previousView","limit","optionsOpen"];
+const materialReturnKeys=collectionKeys.filter(key=>key!=="query"&&key!=="limit");
+const collectionQueryKey=value=>collectionQueryTerms(value).join(" ");
+function rememberMaterialCollection(){
+  materialCollectionPlace={
+    query:collectionQueryKey(S.query),limit:S.limit,
+    settings:Object.fromEntries(materialReturnKeys.map(key=>[key,S[key]])),
+    viewer:S.viewer,language:locale(),regionalFormat:region(),day:localDay(),
+    fingerprint:collectionFingerprint(S.items),place:captureCollectionView()
+  };
+}
+function canRestoreMaterialCollection(mark,query){
+  return !!mark&&mark.query===collectionQueryKey(query)&&mark.viewer===S.viewer&&
+    mark.language===locale()&&mark.regionalFormat===region()&&mark.day===localDay()&&
+    materialReturnKeys.every(key=>mark.settings[key]===S[key])&&
+    mark.fingerprint===collectionFingerprint(S.items);
+}
+function leaveMaterial(){
+  material.reset();materialVisit=null;materialComposing=false;materialCollectionPlace=null;
+}
+function focusCollectionSearch(){
+  const target=main.querySelector("#q")||main.querySelector('[data-material-mode="materials"]');
+  if(!target)return;
+  target.focus({preventScroll:true});
+  const headerBottom=()=>Math.max(0,document.querySelector(".top")?.getBoundingClientRect().bottom||0);
+  const r=target.getBoundingClientRect();
+  // Preserve the restored reading position whenever the search control already
+  // fits. Keep the focus reachable if the viewport or text size has changed,
+  // including the single entry available when the selected scope is empty.
+  if(r.top<headerBottom()||r.bottom>innerHeight)target.scrollIntoView({block:"nearest",behavior:"instant"});
+  const visible=target.getBoundingClientRect();
+  if(visible.top+visible.height/2<headerBottom()||visible.top+visible.height/2>innerHeight)
+    target.scrollIntoView({block:"center",behavior:"instant"});
+}
+function materialMode(next) {
+  if(!isCollectionPage()||!S.materialLookup)return;
+  if(next==="materials"&&!material.active){
+    rememberMaterialCollection();
+    const composing=materialComposing;materialComposing=false;
+    material.enter(S.query);home();
+    main.querySelector("#q")?.focus({preventScroll:true});
+    if(material.draft.trim()&&!composing)void material.search();
+  }else if(next==="collection"&&material.active){
+    const mark=materialCollectionPlace,query=material.draft;
+    const restore=canRestoreMaterialCollection(mark,query);
+    S.query=query;S.limit=restore?mark.limit:24;leaveMaterial();home();
+    if(restore)restoreCollectionView({...mark.place,within:false});
+    focusCollectionSearch();
+  }
+}
+function openMaterial(type,id,button){
+  const row=material.result(type,id);
+  if(!row||!isCollectionPage()||S.stale)return;
+  materialVisit={row,collection:Object.fromEntries(collectionKeys.map(key=>[key,S[key]])),
+    place:captureCollectionView(),historyState:null,pointed:false,missing:false};
+  // Record the activated row even if the engine didn't assign focus on a tap.
+  materialVisit.place.within=true;
+  materialVisit.place.focus={material:id,type};
+  materialVisit.place.anchor={material:id,type};
+  materialVisit.place.top=button.getBoundingClientRect().top;
+  collectionPlace=null;
+  location.hash=itemUrl(row.item.id);
+}
+function visitMatchesRecord(){
+  return !!materialVisit&&materialVisit.row.item.id===S.item?.id;
+}
+function prepareMaterialHistory(item){
+  if(materialVisit?.row.item.id!==item.id||materialVisit.row.type!=="event"||materialVisit.historyState||materialVisit.historyReset)return;
+  const index=orderedHistory(item).findIndex(record=>record.id===materialVisit.row.id);
+  if(index>=0)materialVisit.historyState={...recordSearchState(),page:Math.floor(index/RECORD_PAGE_SIZE)};
+}
+function checkMaterialEntry(item){
+  if(!materialVisit||materialVisit.row.item.id!==item?.id)return;
+  const visit=materialVisit,{row}=visit;
+  const entry=(row.type==="event"?item.events:item.attachments)?.find(candidate=>candidate.id===row.id);
+  if(!entry){
+    if(!visit.missing)material.invalidateItem(row.item.id);
+    visit.missing=true;return;
+  }
+  const same=(a,b)=>String(a??"")===String(b??"");
+  const parentChanged=["name","brand","model","merchant","purchased_on","archived_at"].some(key=>!same(item[key],row.item[key]));
+  const entryChanged=row.type==="event"?
+    !same(entry.title,row.label)||!same(entry.date,row.date)||!same(entry.kind,row.kind):
+    !same(entry.name,row.label)||!same(entry.mime,row.mime)||!same(entry.size,row.size);
+  // Search results omit private notes. A changed observed revision is also a
+  // signal that the prior match may no longer be current, even with the same ID.
+  const revisionChanged=row.observedVersion&&item.updated_at&&!same(row.observedVersion,item.updated_at);
+  const currentGroup=row.type==="attachment"?attachmentDuplicates(item.attachments||[]).get(row.id):null;
+  const groupChanged=row.type==="attachment"&&(!same(currentGroup?.number,row.duplicate?.number)||!same(currentGroup?.total,row.duplicate?.total));
+  if(!visit.changed&&(parentChanged||entryChanged||revisionChanged||groupChanged)){
+    visit.changed=true;material.invalidateItem(row.item.id);
+  }
+}
+function materialNoticeKey(){
+  return materialVisit?.missing?"materials.missing":materialVisit?.changed?"materials.changed":"materials.located";
+}
+function materialNotice(){
+  if(!visitMatchesRecord())return "";
+  return '<p class="material-notice material-source-note" role="status">'+esc(t(materialNoticeKey()))+'</p>';
+}
+function pointMaterialEntry(){
+  if(!visitMatchesRecord()||materialVisit.pointed)return false;
+  const visit=materialVisit;visit.pointed=true;
+  const {row}=visit,type=row.type==="event"?"event":"file";
+  const target=[...main.querySelectorAll("[data-record-entry]")].find(n=>n.dataset.recordEntry===row.id&&n.dataset.recordEntryType===type);
+  const section=main.querySelector(row.type==="event"?"#events":"#files");
+  if(!target){
+    // The record was returned but no matching row was rendered: never focus
+    // a similarly named row or accidentally offer the wrong download.
+    notify(t("materials.missing"),true);
+  }else if(visit.changed){
+    notify(t("materials.changed"));
+  }
+  const node=target||section;
+  if(!node)return false;
+  const directory=main.querySelector(".record-nav");
+  if(directory&&getComputedStyle(directory).position==="sticky")
+    document.documentElement.style.setProperty("--record-navigation-offset",Math.ceil(directory.getBoundingClientRect().height)+12+"px");
+  if(target){
+    if(row.type==="event"&&row.matched_fields.includes("notes")){
+      const notes=target.querySelector("details.event-note-details");
+      if(notes)notes.open=true;
+    }
+    target.tabIndex=-1;target.classList.add("material-pointed");
+    play(target,[{backgroundColor:"#e3efde"},{backgroundColor:"transparent"}],{duration:340});
+  }
+  node.focus({preventScroll:true});
+  node.scrollIntoView({block:"start",behavior:"instant"});
+  queueRecordNavigation();
+  return true;
+}
 const btn = (id, label, sym = "plus", style = "", wrapLabel = false) =>
   '<button type="button" class="btn ' +
   style +
@@ -334,6 +475,7 @@ function stopOldAccount(message = t("app.the-signed-in-account-has-changed-reope
   retireRecordRead();
   historyControls=null;
   collectionPlace = null;
+  leaveMaterial();
   clearTimeout(toastTimer);
   const oldToast=document.querySelector("#toast");
   oldToast.hidden=true;oldToast.textContent="";
@@ -690,6 +832,7 @@ function resultSection() {
       : ("<section class=\"empty\"><h3>"+t("app.no-matching-items")+"</h3><p>") +
         (S.serialLookup && S.query.trim() ? t("app.if-you-entered-a-device-number-use-serial-lookup-above") : S.filter==="missing-files"&&!S.category&&!S.query.trim() ? t("app.all-items-in-this-collection-have-original-documents") : t("app.try-another-search-or-clear-the-filters")) +
         '</p><div class="row-actions">' +
+        (S.query.trim()?materialEntry(S.materialLookup):"")+
         btn("clear", t("app.clear-filters"), "x") +
         "</div></section>";
   return (
@@ -766,8 +909,11 @@ function home() {
     {active:all,archived,near,files}=stats;
   if (S.category && !categoryOptions().includes(S.category)) S.category = "";
   const focusBand = upcomingFocus(stats.upcoming);
+  const materialsEntry=!material.active&&scopeItems().length?localMaterialScope(S.materialLookup):"";
   main.innerHTML =
-    ("<div class=\"intro\"><div><h1>"+t("app.my-items")+"</h1><p class=\"description\">"+t("app.manage-original-documents-service-history-and-important-dates")+"</p></div><div class=\"intro-tools\"><div class=\"intro-actions\">") +
+    '<div class="intro"><div>'+(materialsEntry?'<div class="intro-heading">':"")+
+    ("<h1>"+t("app.my-items")+"</h1>")+(materialsEntry?materialsEntry+'</div>':"")+
+    ("<p class=\"description\">"+t("app.manage-original-documents-service-history-and-important-dates")+"</p></div><div class=\"intro-tools\"><div class=\"intro-actions\">") +
     (full.length
       ? ("<a class=\"btn btn-quiet intro-import\" href=\"/import\" aria-label=\""+t("app.import-a-spreadsheet")+"\">") +
         icon("doc") +
@@ -790,9 +936,9 @@ function home() {
       "clip",
     ) +
     "</section></div>" +
-    (full.length
+    (full.length||material.active&&S.materialLookup
       ? ("<section class=\"collection\" aria-label=\""+t("app.find-items")+"\">") +
-        (S.archiveAvailable
+        (material.active&&S.materialLookup?material.markup():(S.archiveAvailable
           ? ("<div class=\"scope-row\"><div class=\"inventory-scope\" role=\"group\" aria-label=\""+t("app.record-status")+"\">") +
             '<button type="button" data-act="scope-active" aria-pressed="' +
             (S.scope === "active") +
@@ -901,19 +1047,21 @@ function home() {
             ? '<section class="empty archive-empty">' +
               icon("archive") +
               ("<h2>"+t("app.no-archived-items-yet")+"</h2><p>"+t("app.archive-returned-handed-off-or-unused-items-while-keeping-their-orig")+"</p>") +
+              materialEntry(S.materialLookup)+
               btn("scope-active", t("app.back-to-active-items"), "arrow") +
               (S.serialLookup ? btn("find-serial",t("app.serial-lookup"),"search","btn-quiet") : "") +
               "</section>"
             : ("<section class=\"empty\"><h2>"+t("app.no-active-items")+"</h2><p>"+t("app.add-a-new-item-or-restore-one-from-the-archive")+"</p><div class=\"row-actions\">") +
               btn("add", t("app.add-item"), "plus", "btn-primary") +
               btn("scope-archived", t("app.view-archive"), "archive") +
+              materialEntry(S.materialLookup)+
               (S.serialLookup ? btn("find-serial",t("app.serial-lookup"),"search","btn-quiet") : "") +
-              "</div></section>") +
+              "</div></section>")) +
         "</section>"
       : welcome());
 }
 const capabilityKeys = {
-  serialLookup:"serial_lookup", archiveAvailable:"archive_status", attachmentIdempotency:"attachment_idempotency",
+  serialLookup:"serial_lookup", materialLookup:"material_lookup",archiveAvailable:"archive_status", attachmentIdempotency:"attachment_idempotency",
   creationIdempotency:"creation_idempotency",eventIdempotency:"event_idempotency",passIdempotency:"pass_idempotency",
 };
 function applyInventory(reply) {
@@ -924,6 +1072,7 @@ function applyInventory(reply) {
   S.items=reply.items;
   for(const [key,cap] of Object.entries(capabilityKeys)) S[key]=reply.capabilities?.[cap]===true;
   if(!S.archiveAvailable) S.scope="active";
+  if(!S.materialLookup&&material.active)leaveMaterial();
   S.ready=true;
   return changed;
 }
@@ -943,6 +1092,10 @@ function identity(node) {
   if(!node||node===main)return null;
   const link=node.closest(sourceLinks);
   if(link&&main.contains(link))return {link:link.getAttribute("href"),kind:sourceType(link),term:link.dataset.term||""};
+  const materialRow=node.closest("[data-material-result]");
+  if(materialRow)return {material:materialRow.dataset.materialResult,type:materialRow.dataset.materialType};
+  if(node.matches("[data-material-mode]"))return {materialMode:node.dataset.materialMode};
+  if(node.matches("[data-material-submit]"))return {materialSubmit:true};
   if(node.id)return {id:node.id};
   if(node.dataset.filter)return {filter:node.dataset.filter};
   if(node.dataset.act)return {act:node.dataset.act};
@@ -951,6 +1104,9 @@ function identity(node) {
 }
 function resolveIdentity(mark) {
   if(!mark)return null;
+  if(mark.material)return [...main.querySelectorAll("[data-material-result]")].find(n=>n.dataset.materialResult===mark.material&&n.dataset.materialType===mark.type);
+  if(mark.materialMode)return [...main.querySelectorAll(".material-scope [data-material-mode]")].find(n=>n.dataset.materialMode===mark.materialMode);
+  if(mark.materialSubmit)return main.querySelector("[data-material-submit]");
   if(mark.link)return [...main.querySelectorAll(sourceLinks)].find(n=>n.getAttribute("href")===mark.link&&sourceType(n)===mark.kind&&(n.dataset.term||"")===mark.term);
   if(mark.id){const node=document.getElementById(mark.id);return node&&main.contains(node)?node:null;}
   if(mark.filter)return [...main.querySelectorAll("[data-filter]")].find(n=>n.dataset.filter===mark.filter);
@@ -965,7 +1121,9 @@ function captureCollectionView() {
   const headerBottom=document.querySelector(".top")?.getBoundingClientRect().bottom||0;
   const inView=n=>{const r=n.getBoundingClientRect();return r.bottom>Math.max(0,headerBottom)&&r.top<innerHeight;};
   const focusedRecord=within?focused.closest(sourceLinks):null;
-  const visible=focusedRecord&&inView(focusedRecord)?focusedRecord:[...main.querySelectorAll(sourceLinks)].find(inView);
+  const materialRow=within?focused.closest("[data-material-result]"):null;
+  const visible=material.active?(materialRow&&inView(materialRow)?materialRow:[...main.querySelectorAll("[data-material-result]")].find(inView)):
+    focusedRecord&&inView(focusedRecord)?focusedRecord:[...main.querySelectorAll(sourceLinks)].find(inView);
   const peers=focusedRecord?[...main.querySelectorAll(sourceLinks)].filter(n=>sourceType(n)===focus.kind):[];
   return {within,focus,range,focusIndex:peers.indexOf(focusedRecord),focusTop:focusedRecord?.getBoundingClientRect().top,
     anchor:identity(visible),top:visible?.getBoundingClientRect().top,y:scrollY};
@@ -984,7 +1142,7 @@ function restoreCollectionView(mark) {
     node=peers[Math.min(mark.focusIndex,peers.length-1)];
     if(node&&Number.isFinite(mark.focusTop))window.scrollBy({top:node.getBoundingClientRect().top-mark.focusTop,behavior:"instant"});
   }
-  node ||= main.querySelector(".group-heading h2")||main;
+  node ||= main.querySelector("#material-status,.group-heading h2")||main;
   if(node.matches("h2"))node.tabIndex=-1;
   if(!original){
     const r=node.getBoundingClientRect(),top=Math.max(0,document.querySelector(".top")?.getBoundingClientRect().bottom||0);
@@ -1039,6 +1197,12 @@ function refreshDetailView(item,passes) {
     if(current&&nextPart){cancelWithin(current);current.replaceWith(nextPart);}
   }
   if(recordFingerprint(old.events||[])!==recordFingerprint(item.events||[]))historyControls?.updateRecords(orderedHistory(item));
+  if(visitMatchesRecord()){
+    checkMaterialEntry(item);
+    const warning=main.querySelector(".material-source-note");
+    if(warning)warning.textContent=t(materialNoticeKey());
+    if(materialVisit.missing)main.querySelector(".material-history-note")?.remove();
+  }
   document.title=item.name+(" "+t("app.foliorill"));
   queueRecordNavigation();restoreRecordView(main,view);
   return true;
@@ -1076,6 +1240,7 @@ async function refreshRecord() {
     if(error.status===404){
       if(page==="case"){releaseServiceSheet?.missing?.();return;}
       listRevision++;S.items=S.items.filter(i=>i.id!==ticket.id);
+      if(materialVisit?.row.item.id===ticket.id)material.invalidateItem(ticket.id);
       location.hash="items";
       notify(t("app.this-item-no-longer-exists-in-your-records-returned-to-the-collectio"),true);
     }else if(page==="case")releaseServiceSheet?.unavailable?.();
@@ -1088,6 +1253,8 @@ async function refreshRecord() {
 async function route() {
   if (S.stale) return;
   retireRecordRead();
+  material.retire();
+  materialComposing=false;
   historyControls=null;
   const tick = ++S.route;
   finishRecordTransition();
@@ -1108,7 +1275,14 @@ async function route() {
       if(needsRead&&!await ensureList())return;
       if (tick === S.route) {
         const fromRecord = Boolean(S.item);
+        const materialPlace=materialVisit?.place;
+        if(materialVisit){Object.assign(S,materialVisit.collection);materialVisit=null;}
         home();
+        if(materialPlace&&material.active&&S.materialLookup){
+          restoreCollectionView(materialPlace);
+          if(!needsRead&&tick>1)void refreshCollection();
+          return;
+        }
         const restored=restoreCollectionLink();
         if(!needsRead&&tick>1)void refreshCollection();
         if(restored)return;
@@ -1128,6 +1302,7 @@ async function route() {
     } catch {
       throw Error(t("app.the-item-link-is-invalid"));
     }
+    if(material.active&&(!materialVisit||materialVisit.row.item.id!==id))leaveMaterial();
     if (collectionPlace && collectionPlace.href !== itemUrl(id)) collectionPlace = null;
     const focusedLink = document.activeElement?.closest(sourceLinks);
     if (!collectionPlace && !S.item && focusedLink && main.contains(focusedLink) &&
@@ -1150,6 +1325,8 @@ async function route() {
     ]);
     if (tick !== S.route) return;
     S.item = j.item;
+    checkMaterialEntry(j.item);
+    prepareMaterialHistory(j.item);
     if (Boolean(j.item.archived_at) !== (S.scope === "archived")) {
       S.scope = j.item.archived_at ? "archived" : "active";
       S.category = "";
@@ -1233,6 +1410,7 @@ async function route() {
       }
     }
     detail();
+    if(pointMaterialEntry())return;
     arrival(".detail-hero,.quick-dates,.quick-export,.detail-main>.panel");
     if(source&&motionOK()){
       const actual=main.querySelector(".detail-hero .item-art .object");
@@ -1245,13 +1423,17 @@ async function route() {
     window.scrollTo(0, 0);
   } catch (e) {
     if (tick === S.route) main.removeAttribute("aria-busy");
-    if (tick === S.route)
+    if(tick===S.route&&materialVisit&&e.status===404){
+      material.invalidateItem(materialVisit.row.item.id);
+      main.innerHTML='<section class="fail-state"><h2>'+esc(t("materials.missing"))+'</h2><a class="btn" href="#items">'+esc(t("materials.back"))+'</a></section>';
+      main.focus({preventScroll:true});
+    }else if (tick === S.route)
       main.innerHTML =
         ("<section class=\"fail-state\"><h2>"+t("app.unable-to-open-right-now")+"</h2><p>") +
         esc(safeError(e)) +
         '</p><div class="row-actions" style="justify-content:center;margin-top:14px">' +
         btn("retry", t("app.try-again"), "arrow") +
-        ("<a class=\"btn\" href=\"/app\">"+t("app.back-to-collection")+"</a></div></section>");
+        ('<a class="btn" href="'+(materialVisit?"#items":"/app")+'">'+t(materialVisit?"materials.back":"app.back-to-collection")+"</a></div></section>");
   }
 }
 const ib = (act, id, label, sym) =>
@@ -1401,36 +1583,34 @@ function eventRows(a) {
     : ("<p class=\"muted-empty\">"+t("app.keep-a-dated-record-of-replacement-parts-repairs-and-maintenance")+"</p>");
 }
 function fileList(i) {
-  const a = i.attachments || [];
+  const a = i.attachments || [],groups=attachmentDuplicates(a);
   return a.length
     ? '<ul class="files">' +
-        a
-          .map(
-            (f) =>
-              '<li class="file-row" data-record-entry-type="file" data-record-entry="'+esc(f.id)+'"><span class="file-mark">' +
+        a.map(f=>{
+          const duplicate=attachmentDuplicateLabel(groups.get(f.id));
+          const access=label=>duplicate?[label,duplicate].join(locale()==="en"?", ":"，"):label;
+          return '<li class="file-row'+(duplicate?' file-shared-name':'')+'" data-record-entry-type="file" data-record-entry="'+esc(f.id)+'"><span class="file-mark">' +
               icon("doc") +
               '</span><div class="file-info"><strong class="file-name"><a href="' +
               path(i.id) +
               "/attachments/" +
               encodeURIComponent(f.id) +
-              '" download>' +
+              '" download'+(duplicate?' aria-label="'+esc(access(t("materials.downloadNamed",{name:f.name})))+'"':'')+'>' +
               esc(f.name) +
-              '</a></strong><p class="file-meta">' +
+              '</a></strong><p class="file-meta">'+
+              (duplicate?'<span class="file-duplicate">'+esc(duplicate)+'</span>':"")+
               esc(size(f.size)) +
               (" "+t("app.private-file")+"</p></div>") +
               (["image/png", "image/jpeg", "image/webp"].includes(f.mime)
                 ? '<button type="button" class="btn receipt-peek" data-act="preview-file" data-id="' +
                   esc(f.id) +
-                  ("\" aria-label=\""+t("app.view-document")) +
-                  esc(f.name) +
-                  '">' +
+                  '" aria-label="'+esc(access(t("app.view-document")+(locale()==="en"?" ":"")+f.name))+'">' +
                   icon("eye") +
                   (t("app.view")+"</button>")
                 : "") +
-              ib("delete-file", f.id, t("app.removeAttachmentTitle",{title:f.name}), "trash") +
-              "</li>",
-          )
-          .join("") +
+              ib("delete-file", f.id, access(t("app.removeAttachmentTitle",{title:f.name})), "trash") +
+              "</li>";
+        }).join("") +
         "</ul>"
     : ("<p class=\"muted-empty\">"+t("app.keep-invoices-receipts-and-warranty-documents-here")+"</p>");
 }
@@ -1548,7 +1728,7 @@ main.addEventListener("focusout", queueRecordNavigation);
 function detailMarkup(i,passes) {
   return '<div class="record-topline"><a class="back" href="#items">' +
     icon("back") +
-    (t("app.my-items")+"</a>") +
+    (t(visitMatchesRecord()?"materials.back":"app.my-items")+"</a>") +
     (S.archiveAvailable
       ? '<button type="button" class="record-life-link ' +
         (i.archived_at ? "is-archived" : "") +
@@ -1558,7 +1738,7 @@ function detailMarkup(i,passes) {
         (i.archived_at ? t("app.archived") : t("app.active-record")) +
         ("</span><small>"+t("app.manage")+"</small>") + icon("arrow") + '</button>'
       : "") +
-    '</div><div class="detail-hero">' +
+    "</div>"+materialNotice()+'<div class="detail-hero">' +
     art(i) +
     ("<div class=\"detail-title\"><span class=\"eyebrow\">"+t("app.item-record-2")+"</span><h1>") +
     esc(i.name) +
@@ -1625,6 +1805,8 @@ function detailMarkup(i,passes) {
     ('<span class="record-panel-label">'+t("app.history")+"</span></h2>") +
     btn("event", t("app.add-record"), "plus", "", true) +
     "</div>" +
+    (visitMatchesRecord()&&materialVisit.historyState&&!materialVisit.historyReset&&!materialVisit.missing?
+      '<div class="material-notice material-history-note"><span>'+esc(t("materials.historyLocated"))+'</span><button type="button" class="btn" data-material-history-reset>'+esc(t("materials.restoreHistory"))+'</button></div>':"")+
     '<div data-record-search></div>' +
     '</section><section class="panel" id="passes" tabindex="-1" aria-labelledby="passes-heading"><div class="panel-heading"><h2 id="passes-heading">' +
     icon("share") +
@@ -1664,13 +1846,14 @@ const orderedHistory=i=>(i.events||[]).slice().sort((a,b)=>String(b.date).locale
 function detail() {
   const i = S.item;
   if (!i) return;
+  checkMaterialEntry(i);
   document.title = i.name + (" "+t("app.foliorill"));
   document.querySelector("#workspace-location-text").textContent = t("app.item-record");
   main.innerHTML=detailMarkup(i,S.passes);
   if (!historyBrowse || historyBrowse.id!==i.id || historyBrowse.account!==S.viewer)
     historyBrowse={id:i.id,account:S.viewer,state:recordSearchState()};
   historyControls=mountRecordSearch(main.querySelector("#events [data-record-search]"),{
-    records:orderedHistory(i),state:historyBrowse.state,renderRows:eventRows,onLayout:queueRecordNavigation,
+    records:orderedHistory(i),state:visitMatchesRecord()&&materialVisit.historyState&&!materialVisit.historyReset?materialVisit.historyState:historyBrowse.state,renderRows:eventRows,onLayout:queueRecordNavigation,
     locked:()=>S.stale,
   });
   queueRecordNavigation();
@@ -1802,7 +1985,7 @@ function releaseIntake() {
 function clearReceiptPreview() {
   receiptReader?.destroy();
   receiptReader = null;
-  dialog.classList.remove("receipt-reader-dialog");
+  dialog.classList.remove("receipt-reader-dialog","same-name-preview");
   if (receiptPreviewURL) {
     URL.revokeObjectURL(receiptPreviewURL);
     receiptPreviewURL = null;
@@ -1813,21 +1996,29 @@ async function receiptPreview(id) {
     f = i?.attachments?.find((x) => x.id === id);
   if (!f || !["image/png", "image/jpeg", "image/webp"].includes(f.mime)) return;
   const tick = S.route;
+  const duplicate=attachmentDuplicateLabel(attachmentDuplicates(i.attachments||[]).get(id));
+  const visibleName=duplicate?[f.name,duplicate].join(locale()==="en"?", ":"，"):f.name;
+  const identity=duplicate?
+    '<div class="file-preview-kicker"><span class="eyebrow">'+t("app.original-document")+'</span><span class="file-duplicate">'+esc(duplicate)+'</span></div>'+
+    '<h2 id="dialog-title" aria-label="'+esc(visibleName)+'">'+esc(f.name)+'</h2>':
+    '<span class="eyebrow">'+t("app.original-document")+'</span><h2 id="dialog-title">'+esc(f.name)+'</h2>';
   openModal(
-    ("<div class=\"dhead\"><div><span class=\"eyebrow\">"+t("app.original-document")+"</span><h2 id=\"dialog-title\">") +
-      esc(f.name) +
-      "</h2></div>" +
+    '<div class="dhead"><div>'+identity+"</div>" +
       ib("close", "", t("app.close"), "x") +
       ("</div><div class=\"dbody receipt-image reader-host\"></div><div class=\"dfoot\"><button type=\"button\" class=\"btn\" data-act=\"close\">"+t("app.close")+"</button><a class=\"btn btn-primary\" href=\"") +
       path(i.id) +
       "/attachments/" +
       encodeURIComponent(id) +
-      '" download>' +
+      '" download'+(duplicate?' aria-label="'+esc([t("materials.downloadNamed",{name:f.name}),duplicate].join(locale()==="en"?", ":"，"))+'"':"")+'>' +
       icon("down") +
       (t("app.download-original")+"</a></div>"),
     null,
   );
   dialog.classList.add("receipt-reader-dialog");
+  dialog.classList.toggle("same-name-preview",Boolean(duplicate));
+  // A different preview starts with its own original name and controls.
+  dialogBody.scrollTop=0;
+  dialogBody.scrollLeft=0;
   const frame = dialogBody.querySelector(".receipt-image"), reader=mountReceiptReader(frame);
   receiptReader=reader;
   const current = () =>
@@ -1839,7 +2030,7 @@ async function receiptPreview(id) {
     );
     if (!current()) return;
     receiptPreviewURL = URL.createObjectURL(blob);
-    reader.show(receiptPreviewURL,f.name);
+    reader.show(receiptPreviewURL,visibleName);
   } catch (err) {
     if (current()) reader.fail(safeError(err));
   }
@@ -2236,7 +2427,7 @@ function displayLink(u) {
         t("app.handoff-link"),
         '<input readonly autofocus id="share-value" value="' + esc(u) + '">',
       ) +
-      '<span id="copy-result" role="status" aria-live="polite" class="hint"></span></div><div class="dfoot"><a class="btn" href="' +
+      '<span id="copy-result" role="status" aria-live="polite" class="hint"></span></div><div class="dfoot handoff-link-actions"><a class="btn" href="' +
       esc(u) +
       ("\" target=\"_blank\" rel=\"noopener noreferrer\">"+t("app.view-handoff-card")+"</a>") +
       btn("copy-shown", t("app.copy-link"), "copy", "btn-primary") +
@@ -2589,10 +2780,12 @@ function destructive(act, id) {
     record = (i[key] || []).find((x) => x.id === id);
   if (!record) return;
   let revision=i.updated_at;
+  const duplicate=file?attachmentDuplicateLabel(attachmentDuplicates(i.attachments||[]).get(id)):"";
+  const description=(duplicate?duplicate+" · ":"")+"「"+(file?record.name:record.title)+"」"+
+      (file?(duplicate&&locale()==="en"?" ":""):"（"+[fmtDate(record.date),recordKindLabel(record.kind)].join(" · ")+"）")+t("app.will-be-removed-from-this-item-record");
   confirmAction(
     file ? t("app.delete-this-file") : t("app.delete-this-entry"),
-    "「" + (file ? record.name : record.title) + "」"+
-      (file?"":"（"+[fmtDate(record.date),recordKindLabel(record.kind)].join(" · ")+"）")+t("app.will-be-removed-from-this-item-record"),
+    description,
     file ? t("app.delete-file") : t("app.delete-entry"),
     async (form) => {
       let j;
@@ -2623,15 +2816,48 @@ function destructive(act, id) {
       upsert(newItem);
       detail();
       notify(file ? t("app.file-deleted") : t("app.entry-deleted"));
-    },file?"":"delete-record",
+    },file?"delete-file":"delete-record",
   );
   if (act==="delete-event") dialogOpener={act,id,item:i.id};
 }
+main.addEventListener("click",event=>{
+  const button=event.target.closest("[data-material-mode],[data-material-result],[data-material-page],[data-material-retry],[data-material-history-reset]");
+  if(!button||S.stale)return;
+  if(button.hasAttribute("data-material-mode"))materialMode(button.dataset.materialMode);
+  else if(button.hasAttribute("data-material-result"))openMaterial(button.dataset.materialType,button.dataset.materialResult,button);
+  else if(button.hasAttribute("data-material-page")&&!button.disabled)void material.page(button.dataset.materialPage);
+  else if(button.hasAttribute("data-material-retry"))void material.retry();
+  else if(button.hasAttribute("data-material-history-reset")&&visitMatchesRecord()){
+    materialVisit.historyReset=true;
+    detail();const target=main.querySelector("#events input")||main.querySelector("#events");
+    target?.focus({preventScroll:true});target?.scrollIntoView({block:"start",behavior:"instant"});
+  }
+});
+main.addEventListener("compositionstart",event=>{if(event.target.id==="q")materialComposing=true;});
+main.addEventListener("compositionend",event=>{
+  if(event.target.id==="q"){materialComposing=false;if(material.active)material.edit(event.target.value);}
+});
+main.addEventListener("keydown",event=>{
+  if(event.target.id==="q"&&event.key==="Enter"&&(materialComposing||event.isComposing||event.keyCode===229))event.preventDefault();
+});
+main.addEventListener("submit",event=>{
+  if(event.target.id!=="material-form")return;
+  event.preventDefault();
+  if(S.stale||materialComposing||!material.active)return;
+  material.edit(event.target.querySelector("#q").value);
+  void material.search();
+});
+main.addEventListener("change",event=>{
+  if(S.stale||!material.active)return;
+  if(event.target.id==="material-type")material.choose(event.target.value,"type");
+  if(event.target.id==="material-archive")material.choose(event.target.value,"scope");
+});
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act],[data-filter]");
   if (!el) return;
   const a = el.dataset.act || el.dataset.filter;
   if (el.dataset.filter || ["all", "soon", "files"].includes(a)) {
+    if(material.active)leaveMaterial();
     const previous = rememberResults();
     S.filter = a;
     S.limit = 24;
@@ -2825,6 +3051,7 @@ document.addEventListener("input", (e) => {
   const form = e.target.closest("#modal-form");
   if (form && !receiptIntake) setDirty(comparableForm(form) !== cleanForm);
   if (e.target.id === "q") {
+    if(material.active){material.edit(e.target.value);return;}
     S.query = e.target.value;
     S.limit = 24;
     refreshResults(false);
@@ -2915,6 +3142,28 @@ dialog.addEventListener("close", () => {
       dialogOpener===closedOpener&&S.route===closedRoute&&S.item?.id===closedOpener.item&&recordSection.isConnected;
     const target=()=>findOpener(recordSection)||recordSection.querySelector(".record-search-controls input")||
       recordSection.querySelector('[data-act="event"]');
+    const reachable=next=>{
+      const rect=next.getBoundingClientRect(),shell=document.querySelector(".top")?.getBoundingClientRect(),
+        nav=main.querySelector(".record-nav")?.getBoundingClientRect();
+      const edge=Math.max(0,shell?.bottom||0,nav&&nav.top<(shell?.bottom||0)+4?nav.bottom:0);
+      let left=Math.max(0,rect.left),right=Math.min(innerWidth,rect.right),
+        top=Math.max(edge,rect.top),bottom=Math.min(innerHeight,rect.bottom);
+      for(let parent=next.parentElement;parent;parent=parent.parentElement){
+        const style=getComputedStyle(parent),box=parent.getBoundingClientRect(),
+          x=box.left+parent.clientLeft,y=box.top+parent.clientTop;
+        if(/^(auto|scroll|hidden|clip)$/.test(style.overflowX)){
+          left=Math.max(left,x);right=Math.min(right,x+parent.clientWidth);
+        }
+        if(/^(auto|scroll|hidden|clip)$/.test(style.overflowY)){
+          top=Math.max(top,y);bottom=Math.min(bottom,y+parent.clientHeight);
+        }
+      }
+      const minimum=matchMedia("(any-pointer:coarse)").matches?48:44;
+      if(right-left<Math.min(rect.width,minimum)-.5||bottom-top<Math.min(rect.height,minimum)-.5||
+        right<=left||bottom<=top)return false;
+      const hit=document.elementFromPoint((left+right)/2,(top+bottom)/2);
+      return hit===next||next.contains(hit);
+    };
     const options={capture:true,signal:guard.signal};
     document.addEventListener("pointerdown",stop,options);
     document.addEventListener("keydown",stop,options);
@@ -2930,13 +3179,19 @@ dialog.addEventListener("close", () => {
       }
       if(!next)return;
       next.focus({preventScroll:true});
-      const rect=next.getBoundingClientRect();
-      const top=Math.max(0,document.querySelector(".top")?.getBoundingClientRect().bottom||0,
-        main.querySelector(".record-nav")?.getBoundingClientRect().bottom||0);
-      if(rect.top<top+4 || rect.bottom>innerHeight-4)
-        next.scrollIntoView({block:"center",behavior:"instant"});
+      // A delayed native-dialog focus fallback must not move an already
+      // reachable action under an approaching pointer. Scroll only when the
+      // real visible hit area is insufficient or obstructed.
+      if(!reachable(next)){
+        next.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+        if(!reachable(next))next.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
+      }
     };
     restore();
+    // After the immediate focus attempt, deliberate reading gestures take
+    // precedence over any late restoration.
+    document.addEventListener("wheel",stop,{...options,passive:true});
+    document.addEventListener("touchstart",stop,{...options,passive:true});
     requestAnimationFrame(restore);
     setTimeout(restore,64);
     setTimeout(()=>{restore();stop();},140);
@@ -3083,7 +3338,7 @@ function refreshLocalDate() {
 }
 document.addEventListener("visibilitychange", refreshLocalDate);
 window.addEventListener("focus", refreshLocalDate);
-window.addEventListener("pagehide", () => clearTimeout(dayTimer));
+window.addEventListener("pagehide", () => {clearTimeout(dayTimer);leaveMaterial();});
 refreshLocalDate();
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden)finishRecordTransition();

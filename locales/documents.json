@@ -1,0 +1,206 @@
+{
+  "documents.sheet.name": {
+    "zh-CN": "物品名称",
+    "en": "Item name"
+  },
+  "documents.sheet.category": {
+    "zh-CN": "分类",
+    "en": "Category"
+  },
+  "documents.sheet.brand": {
+    "zh-CN": "品牌",
+    "en": "Brand"
+  },
+  "documents.sheet.model": {
+    "zh-CN": "型号",
+    "en": "Model"
+  },
+  "documents.sheet.purchased_on": {
+    "zh-CN": "购买日期",
+    "en": "Purchase date"
+  },
+  "documents.sheet.return_until": {
+    "zh-CN": "退货截止日",
+    "en": "Return deadline"
+  },
+  "documents.sheet.warranty_until": {
+    "zh-CN": "保修截止日",
+    "en": "Warranty deadline"
+  },
+  "documents.sheet.merchant": {
+    "zh-CN": "商家",
+    "en": "Seller"
+  },
+  "documents.sheet.currency": {
+    "zh-CN": "币种",
+    "en": "Currency"
+  },
+  "documents.sheet.price": {
+    "zh-CN": "实付金额",
+    "en": "Amount paid"
+  },
+  "documents.sheet.serial": {
+    "zh-CN": "序列号",
+    "en": "Serial number"
+  },
+  "documents.sheet.notes": {
+    "zh-CN": "备注",
+    "en": "Notes"
+  },
+  "documents.sheet.archived_at": {
+    "zh-CN": "归档时间",
+    "en": "Archived at"
+  },
+  "documents.sheet.format": {
+    "zh-CN": "清单格式",
+    "en": "Foliorill format"
+  },
+  "documents.report.name": {
+    "zh-CN": "物品",
+    "en": "Item"
+  },
+  "documents.report.category": {
+    "zh-CN": "类别",
+    "en": "Category"
+  },
+  "documents.report.brand": {
+    "zh-CN": "品牌",
+    "en": "Brand"
+  },
+  "documents.report.model": {
+    "zh-CN": "型号",
+    "en": "Model"
+  },
+  "documents.report.purchased_on": {
+    "zh-CN": "购入日期",
+    "en": "Purchase date"
+  },
+  "documents.report.warranty_until": {
+    "zh-CN": "保修截止日",
+    "en": "Warranty deadline"
+  },
+  "documents.report.return_until": {
+    "zh-CN": "退换截止日",
+    "en": "Return deadline"
+  },
+  "documents.report.merchant": {
+    "zh-CN": "购买渠道",
+    "en": "Seller"
+  },
+  "documents.report.serial": {
+    "zh-CN": "序列号",
+    "en": "Serial number"
+  },
+  "documents.report.price": {
+    "zh-CN": "购入金额",
+    "en": "Amount paid"
+  },
+  "documents.report.currency": {
+    "zh-CN": "币种",
+    "en": "Currency"
+  },
+  "documents.report.notes": {
+    "zh-CN": "备注",
+    "en": "Notes"
+  },
+  "documents.report.archived_at": {
+    "zh-CN": "归档时间",
+    "en": "Archived at"
+  },
+  "documents.report.title_suffix": {
+    "zh-CN": " · 物品档案 · 物续笺",
+    "en": " · Item record · Foliorill"
+  },
+  "documents.report.brandline": {
+    "zh-CN": "FOLIORILL / 物续笺",
+    "en": "FOLIORILL"
+  },
+  "documents.report.prepared": {
+    "zh-CN": "物品档案 · 整理于 ",
+    "en": "Item record · Prepared on "
+  },
+  "documents.report.facts": {
+    "zh-CN": "物品资料",
+    "en": "Item details"
+  },
+  "documents.report.events": {
+    "zh-CN": "售后记录",
+    "en": "Service records"
+  },
+  "documents.report.documents": {
+    "zh-CN": "随附凭证",
+    "en": "Original documents"
+  },
+  "documents.report.no_events": {
+    "zh-CN": "尚未记录售后事件",
+    "en": "No service records yet"
+  },
+  "documents.report.no_documents": {
+    "zh-CN": "尚无凭证",
+    "en": "No documents yet"
+  },
+  "documents.report.csv_item": {
+    "zh-CN": "项目",
+    "en": "Field"
+  },
+  "documents.report.csv_content": {
+    "zh-CN": "内容",
+    "en": "Value"
+  },
+  "documents.report.csv_date": {
+    "zh-CN": "日期",
+    "en": "Date"
+  },
+  "documents.report.csv_kind": {
+    "zh-CN": "类型",
+    "en": "Type"
+  },
+  "documents.report.csv_title": {
+    "zh-CN": "标题",
+    "en": "Title"
+  },
+  "documents.report.csv_notes": {
+    "zh-CN": "记录",
+    "en": "Notes"
+  },
+  "documents.calendar.name": {
+    "zh-CN": "物续笺 · 到期日历",
+    "en": "Foliorill · Deadlines"
+  },
+  "documents.calendar.return": {
+    "zh-CN": "退换截止",
+    "en": "Return deadline"
+  },
+  "documents.calendar.warranty": {
+    "zh-CN": "保修截止",
+    "en": "Warranty deadline"
+  },
+  "documents.mail.brand": {
+    "zh-CN": "物续笺 Foliorill",
+    "en": "Foliorill"
+  },
+  "documents.mail.code_subject": {
+    "zh-CN": "物续笺 · 邮箱验证码",
+    "en": "Foliorill · Email verification code"
+  },
+  "documents.mail.code_body": {
+    "zh-CN": "你的物续笺邮箱验证码是：{code}\n\n请回到原页面输入，10 分钟内有效。如果不是你本人发起，可忽略此邮件。\n",
+    "en": "Your Foliorill email verification code is: {code}\n\nEnter it on the original page. It expires in 10 minutes. If you did not request this, you can ignore this email.\n"
+  },
+  "documents.mail.recovery_subject": {
+    "zh-CN": "物续笺 · 重设密码验证码",
+    "en": "Foliorill · Password reset code"
+  },
+  "documents.mail.recovery_body": {
+    "zh-CN": "你的物续笺密码重设验证码是：{code}\n\n请在你发起找回的页面输入，10 分钟内有效、仅可使用一次。不要向他人透露此验证码。如果不是你本人发起，无需采取操作。\n",
+    "en": "Your Foliorill password reset code is: {code}\n\nEnter it on the recovery page. It is valid for 10 minutes and can be used once. Do not share this code. If you did not request it, no action is needed.\n"
+  },
+  "documents.mail.reset_subject": {
+    "zh-CN": "物续笺 · 密码已重设",
+    "en": "Foliorill · Password reset completed"
+  },
+  "documents.mail.reset_body": {
+    "zh-CN": "你的物续笺账户密码刚刚重设，原有登录已退出。请使用新密码登录。\n\n如果不是你本人操作，请尽快保护邮箱账户，并联系部署方的账户支持。\n",
+    "en": "Your Foliorill account password has just been reset, and previous sessions have ended. Sign in with the new password.\n\nIf you did not do this, secure your email account promptly and contact your installation’s account support.\n"
+  }
+}

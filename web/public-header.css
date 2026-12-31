@@ -124,3 +124,34 @@
 @media screen {
   .topbar .brandmark,.pass-nav .brand,body:not(.workspace-shell)>.mast .brand{min-height:44px}
 }
+
+/* One language entry on desktop; mobile reuses the existing directory. */
+@media screen {
+ .locale-switch {position:relative;flex:none}
+ .locale-switch summary {display:flex;align-items:center;gap:6px;list-style:none;cursor:pointer;min-height:44px;min-width:44px;padding:7px 8px;border-radius:7px;color:var(--brand-strong);font-size:13px;white-space:nowrap}
+ .locale-switch summary::-webkit-details-marker {display:none}
+ .locale-switch summary:is(:hover,:focus-visible),.locale-switch[open] summary {background:#e7eedf}
+ .locale-switch>.locale-links {display:grid;position:absolute;top:calc(100% + 5px);right:0;z-index:40;min-width:146px;padding:6px;background:var(--surface);border:1px solid #bac9bd;border-radius:9px;box-shadow:var(--shadow-raised)}
+ .locale-switch:not([open])>.locale-links {display:none}
+ .locale-switch>.locale-links a {justify-content:flex-start}
+ .overview-menu-panel .locale-links {border-top:1px solid var(--line);margin-top:4px;padding-top:4px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .topbar .overview-menu-panel .locale-links a {justify-content:center;padding-inline:5px;font-size:12px}
+ .footer>.locale-links,.status-footer>.locale-links {flex:none}
+ .footer>.locale-links a,.status-footer>.locale-links a {font-size:12px}
+ :lang(en) .topbar .brandmark>span {display:none}
+ :lang(en) .topbar .nav-inner nav {gap:clamp(12px,1.5vw,22px)}
+ :lang(en) .topbar .nav-inner .nav-cta {gap:6px}
+ @media (min-width:761px) and (max-width:970px) {
+   .topbar .nav-inner nav,.product-overview .nav-inner nav {gap:12px}
+   .locale-switch summary {padding-inline:4px}
+ }
+ @media (max-width:760px) {
+   .locale-switch {display:none}
+   :lang(en) .topbar .nav-inner nav {gap:8px}
+   .footer>.locale-links {margin-left:0}
+ }
+ @media (max-width:359px) {
+   :lang(en) .topbar .nav-inner nav {gap:4px}
+   :lang(en) .topbar .nav-inner .nav-cta {padding-inline:7px}
+ }
+}

@@ -8,7 +8,7 @@
     />
     <meta name="theme-color" content="#f6f5f0" />
     <meta name="robots" content="noindex,nofollow" />
-    <title>我的物品 · 物续笺 Foliorill</title>
+    <title data-l10n="app.my-items-foliorill">我的物品 · 物续笺 Foliorill</title>
     <link rel="icon" href="/assets/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/assets/design.css" />
     <link rel="stylesheet" href="/assets/app.css" />
@@ -19,43 +19,43 @@
     <link rel="stylesheet" href="/assets/item-editor.css" />
   </head>
   <body>
-    <a class="skip-link" href="#main">跳到主要内容</a>
+    <a class="skip-link" href="#main" data-l10n="app.skip">跳到主要内容</a>
     <header class="top">
-      <nav class="frame top-inner" aria-label="主导航">
-        <a href="/" class="brand-home" aria-label="物续笺 Foliorill 官网"
-          ><img src="/assets/mark.svg" width="32" height="32" alt="" /><span
+      <nav class="frame top-inner" aria-label="主导航" data-l10n-attr="aria-label:app.mainNavigation">
+        <a href="/" class="brand-home" aria-label="物续笺 Foliorill 官网" data-l10n-attr="aria-label:app.officialSite"
+          ><img src="/assets/mark.svg" width="32" height="32" alt="" /><span data-l10n="public.brand"
             >物续笺</span
           ><span class="latin-brand" lang="en">Foliorill</span></a
         >
         <span class="workspace-location"
-          ><span aria-hidden="true">▦</span> 工作台
+          ><span aria-hidden="true">▦</span> <span data-l10n="app.workspace">工作台</span>
           <span aria-hidden="true"> / </span
-          ><span id="workspace-location-text">我的物品</span></span
+          ><span id="workspace-location-text" data-l10n="app.my-items">我的物品</span></span
         >
         <span class="nav-rule" aria-hidden="true"></span
-        ><a class="work-link" href="/app" aria-current="page">我的物品</a>
+        ><a class="work-link" href="/app" aria-current="page" data-l10n="app.my-items">我的物品</a>
 
-        <a class="account-link" href="/account"
-          ><span class="workspace-account-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" class="workspace-icon"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg></span><span>账户</span></a
+        <a class="account-link" href="/account" aria-label="账户" data-l10n-attr="aria-label:app.account"
+          ><span class="workspace-account-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" class="workspace-icon"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg></span><span data-l10n="app.account">账户</span></a
         >
       </nav>
     </header>
     <main id="main" class="frame main" tabindex="-1">
       <div class="loading-state" role="status">
-        <span class="busy-dot"></span>正在打开物品档案…
+        <span class="busy-dot"></span><span data-l10n="app.openRecords">正在打开物品档案…</span>
       </div>
     </main>
     <noscript
       ><p class="frame">
-        物品库需要启用 JavaScript 才能编辑档案。<a href="/guide"
+        <span data-l10n="app.jsRequired">物品库需要启用 JavaScript 才能编辑档案。</span><a href="/guide" data-l10n="app.guide"
           >查看使用指南</a
         >
       </p></noscript
     >
     <footer class="frame foot">
       <span>物续笺 <span lang="en">Foliorill</span></span
-      ><a href="/">产品首页</a><a href="/guide">使用指南</a
-      ><a href="/account">账户设置</a>
+      ><a href="/" data-l10n="app.productHome">产品首页</a><a href="/guide" data-l10n="app.guide">使用指南</a
+      ><a href="/account" data-l10n="app.accountSettings">账户设置</a>
     </footer>
     <dialog id="dialog" aria-labelledby="dialog-title">
       <div id="dialog-body"></div>

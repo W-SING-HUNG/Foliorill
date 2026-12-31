@@ -13,8 +13,8 @@ export function days(value,today=localDay()) {
   return a===null||b===null?null:Math.round((a-b)/dayMs);
 }
 export function limits(item,today=localDay()) {
-  return [["退货",item.return_until],["保修",item.warranty_until]].flatMap(([label,date])=>{
-    const d=days(date,today);return d===null?[]:[{label,date,d,item}];
+  return [["return","退货",item.return_until],["warranty","保修",item.warranty_until]].flatMap(([key,label,date])=>{
+    const d=days(date,today);return d===null?[]:[{key,label,date,d,item}];
   });
 }
 const byDate=(a,b)=>a.date.localeCompare(b.date)||String(a.item.name).localeCompare(String(b.item.name),"zh");
@@ -32,12 +32,12 @@ export const eventN=item=>Number.isInteger(item.event_count)?item.event_count:(i
 export function scopeItems(items,scope="active") {
   return items.filter(item=>Boolean(item.archived_at)===(scope==="archived"));
 }
-export function categoryOptions(items,scope) {
-  return [...new Set(scopeItems(items,scope).map(i=>i.category).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),"zh"));
+export function categoryOptions(items,scope,language="zh-CN") {
+  return [...new Set(scopeItems(items,scope).map(i=>i.category).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),language));
 }
 export const withinThirty=entry=>entry.d>=0&&entry.d<=30;
 const searchKey=value=>String(value||"").normalize("NFKC").toLocaleLowerCase();
-export function selectItems(items,{scope="active",filter="all",category="",query="",sort="recent"}={},today=localDay()) {
+export function selectItems(items,{scope="active",filter="all",category="",query="",sort="recent"}={},today=localDay(),language="zh-CN") {
   const terms=searchKey(query).trim().split(/\s+/).filter(Boolean);
   const records=[];
   for(const item of scopeItems(items,scope)){
@@ -51,7 +51,7 @@ export function selectItems(items,{scope="active",filter="all",category="",query
        filter==="files"&&attachmentN(item)===0||filter==="missing-files"&&attachmentN(item)>0)continue;
     records.push({item,deadline:sort==="date"?firstDeadline(entries):null});
   }
-  if(sort==="name")records.sort((a,b)=>String(a.item.name).localeCompare(String(b.item.name),"zh"));
+  if(sort==="name")records.sort((a,b)=>String(a.item.name).localeCompare(String(b.item.name),language));
   else if(sort==="date"&&scope==="active")records.sort((a,b)=>compareDeadlines(a.deadline,b.deadline));
   else records.sort((a,b)=>String(b.item.updated_at||"").localeCompare(String(a.item.updated_at||"")));
   return records.map(x=>x.item);

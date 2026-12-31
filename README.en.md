@@ -6,9 +6,17 @@
 
 **Keep receipts, warranty dates and repairs together, item by item.** When a camera needs a repair, find the original receipt and assemble the documents the shop needs. When you sell it, pass on only the information you choose.
 
-[Download the release](https://github.com/W-SING-HUNG/Foliorill/releases/latest) · [Run locally](#run-locally) · [Self-hosting guide](docs/deployment.md) · [1.9.0 release notes](docs/releases/v1.9.0.md) · [MIT license](LICENSE)
+[Download the release](https://github.com/W-SING-HUNG/Foliorill/releases/latest) · [Run locally](#run-locally) · [Self-hosting guide](docs/deployment.en.md) · [2.0.0 release notes](docs/releases/v2.0.0.md) · [MIT license](LICENSE)
 
-![The private inventory on desktop, with items, upcoming deadlines and supporting documents](docs/media/workspace.jpg)
+![English service packet: a repair request, selected item details, and a live document preview](web/showcase/service-workspace-en.webp)
+
+[English tablet example](web/showcase/service-workspace-tablet-en.webp) · [English phone example](web/showcase/service-sheet-phone-en.webp) · [Private inventory in Simplified Chinese](docs/media/workspace.jpg)
+
+## One library, two languages
+
+Use Foliorill in English or Simplified Chinese, from the public site and account screens to the collection, service history and handoff cards. Choose a language in the navigation or **Account → Language & region**. The China, United States and United Kingdom regional formats are independent of interface language. These choices change presentation, not your item names, notes, original files, dates or currencies.
+
+Prepare service packets, inventory CSVs, item reports and calendar files in the appropriate language. An existing private calendar subscription can change its language without replacing its URL. See the [language and data contract](docs/architecture.en.md#language-regional-format-and-output-contract).
 
 ## From purchase to handoff
 
@@ -16,28 +24,28 @@
 | --- | --- |
 | Record a purchase | Start with the item name. Add a model, merchant, price, serial number or deadline. Import CSV, TSV or a pasted spreadsheet. Full serial labels distinguish otherwise identical devices in the same sheet. |
 | Check an original | Open an image receipt, fit it to the window or zoom in on a model number. Download the original file at any time. |
-| Identify a device | In the inventory, choose **查序列号** (Find by serial). Enter the full serial or its last four characters to locate the matching active or archived item and its records. |
+| Identify a device | In the inventory, choose **Serial lookup**. Enter the full serial or its last four characters to locate the matching active or archived item and its records. |
 | Catch a deadline | Find upcoming returns or warranties and export an ICS calendar. Installations that enable subscriptions also offer a private calendar feed. |
 | Arrange a repair or return | Prepare a service packet. Download a PDF to check it before making a selection. Copy or print the summary, or export a ZIP containing just the selected originals. If the record changes, review the affected selections before continuing. |
 | Correct a service record | Find the original entry by title, date, repair number, or type. Edit its details in place, and expand long notes for reading. |
 | Pass an item on | Review the actual item name and selected values for a time-limited handoff. The recipient can save an independent copy; original receipts, purchase prices and personal notes stay in your archive. |
 | Retire an item or move your library | Archive items while keeping their records, or export your full personal library and restore it to an empty account on another installation. |
 
-[See the phone item editor](docs/media/item-editor-mobile.jpg). Categories can be reused or created, currencies can be searched by code or name, and the **无凭证** filter finds items without documents. Returning to the collection or an open item checks for changes made from another session while retaining the reading position and in-progress edits. A service packet with changed materials pauses output for review. [See the update notice on a phone](docs/media/service-update-mobile.png) and [the service record editor](docs/media/event-editor-mobile.png).
+[See the phone item editor](docs/media/item-editor-mobile.jpg). Categories can be reused or created, currencies can be searched by code or name, and the **No files** filter finds items without documents. Returning to the collection or an open item checks for changes made from another session while retaining the reading position and in-progress edits. A service packet with changed materials pauses output for review. [See the update notice on a phone](docs/media/service-update-mobile.png) and [the service record editor](docs/media/event-editor-mobile.png).
 
 ### From a device label to its record
 
-In the inventory, choose **查序列号** (Find by serial). Enter the full serial or its final four characters, compare the model, seller, purchase date and archive state, then open the right documents and service history.
+In the inventory, choose **Serial lookup**. Enter the full serial or its final four characters, compare the model, seller, purchase date and archive state, then open the right documents and service history.
 
 ![Two records with a matching serial suffix, distinct sellers and purchase dates](docs/media/serial-lookup.jpg)
 
 ### A packet for the service desk
 
-For a camera repair, include the model, a description of the fault and the invoice, leaving unrelated records out. Review the selection beside the form on desktop or tap **核对资料单** on a phone. Print the selected information, or take the ZIP with the selected originals.
+For a camera repair, include the model, a description of the fault and the invoice, leaving unrelated records out. Review the selection beside the form on desktop or tap **Review packet** on a phone. Print the selected information, or take the ZIP with the selected originals.
 
-![Preparing a service packet with a live preview](docs/media/service-sheet.jpg)
+![Preparing a service packet with a live preview, in English](web/showcase/service-workspace-tablet-en.webp)
 
-Two originals named `invoice.pdf`? Choose **下载核对** to download each one for review. Matching numbers in the list and download names help you select the right invoice for the merchant. [See the phone view](docs/media/service-pdf-check-mobile.png)
+Two originals named `invoice.pdf`? Choose **Download to check** to download each one for review. Matching numbers in the list and download names help you select the right invoice for the merchant. [See the phone view](docs/media/service-pdf-check-mobile.png)
 
 [See search and correction in a long mobile history](docs/media/history-search-mobile.png)
 
@@ -49,11 +57,11 @@ Open an image receipt from an item or service packet. Fit it to the window, zoom
 
 [Phone reader](docs/media/receipt-reader-mobile.jpg) · [Tablet reader](docs/media/receipt-reader-tablet.jpg) · [Responsive homepage](docs/media/home-devices.jpg) · [Interactive example layouts](docs/media/demo-devices.jpg)
 
-The application interface is in Simplified Chinese. The [English quickstart](docs/quickstart.en.md) explains the main controls.
+The [English quickstart](docs/quickstart.en.md) covers first launch and everyday tasks. Some linked screenshots illustrate the equivalent Simplified Chinese interface.
 
 ### Collect the documents from one purchase
 
-Open an item and choose **保存购买凭证** (Save purchase documents), or **凭证与文件 → 添加文件** (Documents → Add files). Select your receipt, warranty card and delivery photo together, then save. Each file shows its own result; the progress counts only server-confirmed originals. Pause after the current file, or retry unfinished files without re-uploading the saved ones. On a phone, use the system file picker; on a computer, you can also drop files into the collector.
+Open an item and choose **Save original documents**, or **Documents & files → Add files**. Select your receipt, warranty card and delivery photo together, then save. Each file shows its own result; the progress counts only server-confirmed originals. Pause after the current file, or retry unfinished files without re-uploading the saved ones. On a phone, use the system file picker; on a computer, you can also drop files into the collector.
 
 ![Three documents selected for the same item, ready to save](docs/media/receipt-collector.jpg)
 
@@ -77,9 +85,9 @@ py -3.12 scripts/start.py
 python3.12 scripts/start.py
 ```
 
-When application startup completes, open **http://127.0.0.1:8000**. Explore the fictional public example or create an account and save your recovery key. The first launch prepares a project-local environment using the locked dependencies; later starts can reuse it offline. Your records live in `data/`, and the launcher listens on loopback only. Press Ctrl+C to stop, use `--port 8001` if you need a different port, or choose your own storage directory with `--data-dir`.
+When application startup completes, choose English on **http://127.0.0.1:8000**, or open [the English homepage](http://127.0.0.1:8000/?lang=en). Explore the fictional public example or create an account and save your recovery key. The first launch prepares a project-local environment using the locked dependencies; later starts can reuse it offline. Your records live in `data/`, and the launcher listens on loopback only. Press Ctrl+C to stop, use `--port 8001` if you need a different port, or choose your own storage directory with `--data-dir`.
 
-For a GitHub download, choose the versioned `Foliorill-…-source.zip` and its matching `.sha256` asset. See [download verification and installation troubleshooting](docs/quickstart.en.md#verify-the-download). Upgrading an existing library? Keep the old data directory and follow the [upgrade guide](docs/deployment.md#从旧版本升级); a newly extracted source folder initially has its own empty library.
+For a GitHub download, choose the versioned `Foliorill-…-source.zip` and its matching `.sha256` asset. See [download verification and installation troubleshooting](docs/quickstart.en.md#verify-the-download). Upgrading an existing library? Keep the old data directory and follow the [upgrade guide](docs/deployment.en.md#upgrade-from-an-older-version); a newly extracted source folder initially has its own empty library.
 
 ### Docker
 
@@ -89,7 +97,7 @@ With Docker Engine and Compose installed:
 docker compose --env-file .env.example up --build --detach --wait --wait-timeout 180
 ```
 
-The default port is local only. Use `docker compose stop` to stop the service. For hosted installations, see [deployment and configuration checks](docs/deployment.md).
+The default port is local only. Use `docker compose stop` to stop the service. For hosted installations, see [deployment and configuration checks](docs/deployment.en.md).
 
 <details>
 <summary>Manual developer setup</summary>
@@ -119,7 +127,7 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 [Home and example](docs/media/home.jpg) · [Item record](docs/media/item.jpg) · [Archived items](docs/media/workspace-archived.jpg)<br>
 [Handoff settings](docs/media/handoff.jpg) · [Public handoff](docs/media/public-pass.jpg) · [Personal backup](docs/media/backup.jpg) · [Mobile backup](docs/media/backup-mobile.jpg)
 
-Screenshots show the running application with fictional records.
+Screenshots show fictional records. The English examples above illustrate the localized interface; the following screenshots show the equivalent Chinese workspace.
 
 ![Account sign-in](docs/media/login.jpg)
 
@@ -135,13 +143,13 @@ Screenshots show the running application with fictional records.
 
 ## Choose a deployment
 
-- **Self-hosted:** FastAPI, SQLite and local files, with optional SMTP verification and password recovery for verified mailboxes. [Deployment and backups](docs/deployment.md).
-- **Edge:** the same application interface on Workers, D1 and R2. [Edge setup](docs/deployment.md#边缘运行).
-- **Data:** items are private by default. A handoff card is a selected snapshot; revoking it stops future access, while previously saved copies remain independent. Individual archives, inventory exports and full personal-record migration serve different purposes. See [the English quickstart](docs/quickstart.en.md) and [personal archive instructions](docs/deployment.md#在两个部署间迁移自己的完整资料).
+- **Self-hosted:** FastAPI, SQLite and local files, with optional bilingual SMTP verification and password recovery for verified mailboxes. [Deployment and backups](docs/deployment.en.md).
+- **Edge:** the same application interface on Workers, D1 and R2. [Edge setup](docs/deployment.en.md#edge-deployment).
+- **Data:** items are private by default. A handoff card is a selected snapshot; revoking it stops future access, while previously saved copies remain independent. Individual archives, inventory exports and full personal-record migration serve different purposes. See [the English quickstart](docs/quickstart.en.md) and [personal archive instructions](docs/deployment.en.md#move-your-full-personal-library-between-installations).
 
 ## Documentation and contribution
 
-[English quickstart](docs/quickstart.en.md) · [Architecture](docs/architecture.md) · [Accounts](docs/accounts.md) · [Interface conventions](docs/interface.md) · [Browser checks](docs/browser-checks.md) · [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Support](SUPPORT.md) · [Security](SECURITY.md) · [Third-party software](THIRD_PARTY.md).
+[English quickstart](docs/quickstart.en.md) · [Architecture](docs/architecture.en.md) · [Accounts and SMTP](docs/deployment.en.md#accounts-and-calendar-subscriptions) · [Interface conventions (中文)](docs/interface.md) · [Browser checks (中文)](docs/browser-checks.md) · [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Support](SUPPORT.md) · [Security](SECURITY.md) · [Third-party software](THIRD_PARTY.md).
 
 The repository includes automated checks for the Python application, JavaScript and native edge runtime, plus browser workflows. Node.js 24 is used for edge development and JavaScript checks.
 

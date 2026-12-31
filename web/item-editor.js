@@ -1,11 +1,12 @@
+import {t,tn,locale,currencyName} from "./locale.js";
 import currencyCodes from "./currencies.json" with {type:"json"};
 import {play, cancelWithin} from "./motion-runtime.js";
 
 const commonCurrencies = ["CNY","USD","EUR","GBP","HKD","JPY","SGD","CAD","AUD"];
-const dateFields = [["return_until","退货截止日"],["warranty_until","保修截止日"]];
+const dateFields = ()=> [["return_until",t("itemEditor.return-deadline")],["warranty_until",t("itemEditor.warranty-deadline")]];
 
 export function editorCategories(defaults, known, current) {
-  const used=[...new Set([...known,current].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"zh"));
+  const used=[...new Set([...known,current].filter(Boolean))].sort((a,b)=>a.localeCompare(b,locale()));
   const suggested=defaults.filter(value=>!used.includes(value));
   // Reserve a selector value that cannot collide with a user's existing category.
   let create="__new_category__";
@@ -15,7 +16,7 @@ export function editorCategories(defaults, known, current) {
 
 function currencyOptions(current, esc) {
   let names;
-  try {names=new Intl.DisplayNames(["zh-CN"],{type:"currency",fallback:"code"});}
+  try {names=new Intl.DisplayNames([locale()],{type:"currency",fallback:"code"});}
   catch {}
   const all=[...new Set([...currencyCodes,current].filter(Boolean))];
   const promoted=commonCurrencies.filter(code=>all.includes(code));
@@ -25,8 +26,8 @@ function currencyOptions(current, esc) {
     try {name=names?.of(code)||code;}catch {}
     return '<option value="'+esc(code)+'"'+(code===current?' selected':'')+'>'+esc(code+(name===code?"":" · "+name))+'</option>';
   };
-  return '<optgroup label="常用币种">'+promoted.map(option).join("")+'</optgroup>'+
-    '<optgroup label="其他币种（按代码排列）">'+rest.map(option).join("")+'</optgroup>';
+  return ("<optgroup label=\""+t("itemEditor.common-currencies")+"\">")+promoted.map(option).join("")+'</optgroup>'+
+    ("<optgroup label=\""+t("itemEditor.other-currencies-by-code")+"\">")+rest.map(option).join("")+'</optgroup>';
 }
 
 const searchIcon='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></svg>';
@@ -34,11 +35,11 @@ function searchablePicker(name,title,options,create="") {
   const id="item-"+name,search="item-"+name+"-search",query=search+"-query";
   return '<div class="editor-searchable" data-editor-picker="'+name+'"><div class="field editor-picker-field"><label for="'+id+'">'+title+'</label>'+
     '<div class="editor-picker-row"><select id="'+id+'" name="'+name+'"'+(create?' data-new-value="'+create+'"':'')+'>'+options+'</select>'+
-    '<button type="button" class="btn editor-picker-toggle" aria-label="查找'+title+'" aria-controls="'+search+'" aria-expanded="false">'+searchIcon+'</button></div></div>'+
+    '<button type="button" class="btn editor-picker-toggle" aria-label="'+t("itemEditor.find",{field:title})+'" aria-controls="'+search+'" aria-expanded="false">'+searchIcon+'</button></div></div>'+
     '<div id="'+search+'" class="field editor-picker-panel" hidden>'+
-    '<label for="'+query+'">'+(name==="currency"?"按代码或名称查找币种":"按名称查找分类")+'</label>'+
-    '<input type="search" id="'+query+'" data-picker-query placeholder="'+(name==="currency"?"例如：CHF、瑞士法郎":"例如：摄影器材")+'" autocomplete="off">'+
-    '<div class="editor-picker-results" data-picker-results role="group" aria-label="'+title+'搜索结果"></div>'+
+    '<label for="'+query+'">'+(name==="currency"?t("itemEditor.find-a-currency-by-code-or-name"):t("itemEditor.find-a-category-by-name"))+'</label>'+
+    '<input type="search" id="'+query+'" data-picker-query placeholder="'+(name==="currency"?t("itemEditor.e-g-chf-swiss-franc"):t("itemEditor.e-g-photography-equipment"))+'" autocomplete="off">'+
+    '<div class="editor-picker-results" data-picker-results role="group" aria-label="'+t("itemEditor.results",{field:title})+'"></div>'+
     '<p class="hint" data-picker-note role="status" aria-live="polite"></p></div></div>';
 }
 
@@ -47,8 +48,8 @@ export function findPickerChoices(choices, text) {
   const q=normal(text);
   if(!q)return [];
   return choices.map((choice,index)=>{
-    const code=normal(choice.value),label=normal(choice.label);
-    const rank=code===q||label===q?0:code.startsWith(q)||label.startsWith(q)?1:label.includes(q)||code.includes(q)?2:3;
+    const code=normal(choice.value),label=normal(choice.label),aliases=(choice.aliases||[]).map(normal);
+    const rank=code===q||label===q?0:code.startsWith(q)||label.startsWith(q)?1:label.includes(q)||code.includes(q)||aliases.some(a=>a.includes(q))?2:3;
     return {choice,rank,index};
   }).filter(result=>result.rank<3).sort((a,b)=>a.rank-b.rank||a.index-b.index).map(result=>result.choice);
 }
@@ -58,7 +59,7 @@ function mountPicker(root, onCreate) {
     panel=root.querySelector(".editor-picker-panel"), query=panel.querySelector("[data-picker-query]"),
     results=panel.querySelector("[data-picker-results]"), note=panel.querySelector("[data-picker-note]");
   const create=select.dataset.newValue;
-  const choices=[...select.options].filter(option=>option.value&&option.value!==create).map(option=>({value:option.value,label:option.textContent}));
+  const choices=[...select.options].filter(option=>option.value&&option.value!==create).map(option=>({value:option.value,label:option.textContent,aliases:select.name==="currency"?[currencyName(option.value,"zh-CN"),currencyName(option.value,"en")]:[]}));
   function close(focus=false) {
     panel.hidden=true;toggle.setAttribute("aria-expanded","false");cancelWithin(panel);
     query.value="";results.replaceChildren();note.textContent="";
@@ -77,11 +78,11 @@ function mountPicker(root, onCreate) {
     }
     if(onCreate&&text.length>0&&text.length<=48&&!choices.some(option=>option.value===text)) {
       const button=document.createElement("button");button.type="button";button.className="editor-picker-result editor-picker-create";
-      button.textContent="新建分类："+text;button.addEventListener("click",()=>{if(select.disabled)return;close();onCreate(text);});results.append(button);
+      button.textContent=t("itemEditor.create",{name:text});button.addEventListener("click",()=>{if(select.disabled)return;close();onCreate(text);});results.append(button);
     }
-    note.textContent=!text?"输入代码或名称，快速定位。":
-      matches.length>6?("找到 "+matches.length+" 项，显示前 6 项。"):
-      matches.length?("找到 "+matches.length+" 项。"):"没有匹配项。";
+    note.textContent=!text?t("itemEditor.enter-a-code-or-name-to-find-a-match"):
+      matches.length>6?tn("itemEditor.matchesMore",matches.length):
+      matches.length?tn("itemEditor.matches",matches.length):t("itemEditor.no-matching-results");
   }
   toggle.addEventListener("click",()=>{
     if(select.disabled)return;
@@ -129,38 +130,38 @@ export function itemEditorFields(item, {defaults, known, label, fi, opts, esc}) 
   const category=item.category||"", currency=item.currency||"CNY";
   const {used,suggested,create}=editorCategories(defaults,known,category);
   const groups=(name,values)=>values.length?'<optgroup label="'+name+'">'+opts(values,category)+'</optgroup>':"";
-  const name=label('物品名称 <span aria-hidden="true">*</span>',
-    fi("name",item.name,'required maxlength="160" autofocus placeholder="例如：降噪耳机"'));
-  const chooseCategory=searchablePicker("category","分类",'<option value="">暂不分类</option>'+
-    '<option value="'+esc(create)+'">新建分类…</option>'+groups("已有分类",used)+groups("常用分类",suggested),create);
-  const custom='<div class="editor-custom-category" hidden>'+label("新分类名称",
-    fi("category_draft","","disabled maxlength=\"48\" placeholder=\"例如：摄影器材\" aria-describedby=\"new-category-hint\""))+
-    '<small id="new-category-hint" class="hint">保存后可以在其他物品中选用。</small></div>';
+  const name=label((t("itemEditor.item-name")+" <span aria-hidden=\"true\">*</span>"),
+    fi("name",item.name,("required maxlength=\"160\" autofocus placeholder=\""+t("itemEditor.e-g-noise-cancelling-headphones")+"\"")));
+  const chooseCategory=searchablePicker("category",t("itemEditor.category"),("<option value=\"\">"+t("itemEditor.uncategorized")+"</option>")+
+    '<option value="'+esc(create)+("\">"+t("itemEditor.create-category")+"</option>")+groups(t("itemEditor.your-categories"),used)+groups(t("itemEditor.suggested-categories"),suggested),create);
+  const custom='<div class="editor-custom-category" hidden>'+label(t("itemEditor.new-category-name"),
+    fi("category_draft","",("disabled maxlength=\"48\" placeholder=\""+t("itemEditor.e-g-photography-equipment")+"\" aria-describedby=\"new-category-hint\"")))+
+    ("<small id=\"new-category-hint\" class=\"hint\">"+t("itemEditor.after-saving-you-can-use-this-category-for-other-items")+"</small></div>");
   const dateInput=(key)=>fi(key,item[key],'type="date" aria-describedby="item-date-hint item-date-error"');
-  return '<fieldset class="editor-group editor-identity" data-entry-mode="'+(item.id?"edit":"new")+'"><legend>基本信息</legend><div class="editor-name-row">'+name+chooseCategory+custom+'</div>'+
-    '<div class="editor-pair">'+label("品牌",fi("brand",item.brand,'maxlength="120" placeholder="选填"'))+
-    label("型号",fi("model",item.model,'maxlength="160" placeholder="选填"'))+'</div></fieldset>'+
-    '<fieldset class="editor-group editor-dates"><legend><span class="editor-legend-line">购买与期限 <small>选填</small></span></legend>'+
-    '<div class="editor-date-grid">'+label("购买日期",dateInput("purchased_on"))+
-    dateFields.map(([key,title])=>label(title,dateInput(key))).join("")+'</div>'+
-    '<p id="item-date-hint" class="hint">按商家列明的日期填写，暂未确定可留空。</p>'+
+  return '<fieldset class="editor-group editor-identity" data-entry-mode="'+(item.id?"edit":"new")+("\"><legend>"+t("itemEditor.basic-details")+"</legend><div class=\"editor-name-row\">")+name+chooseCategory+custom+'</div>'+
+    '<div class="editor-pair">'+label(t("itemEditor.brand"),fi("brand",item.brand,("maxlength=\"120\" placeholder=\""+t("itemEditor.optional")+"\"")))+
+    label(t("itemEditor.model"),fi("model",item.model,("maxlength=\"160\" placeholder=\""+t("itemEditor.optional")+"\"")))+'</div></fieldset>'+
+    ("<fieldset class=\"editor-group editor-dates\"><legend><span class=\"editor-legend-line\">"+t("itemEditor.purchase-deadlines")+" <small>"+t("itemEditor.optional")+"</small></span></legend>")+
+    '<div class="editor-date-grid">'+label(t("itemEditor.purchase-date"),dateInput("purchased_on"))+
+    dateFields().map(([key,title])=>label(title,dateInput(key))).join("")+'</div>'+
+    ("<p id=\"item-date-hint\" class=\"hint\">"+t("itemEditor.use-the-dates-provided-by-the-seller-leave-unknown-dates-blank")+"</p>")+
     '<p id="item-date-error" class="editor-date-error" role="status" aria-live="polite" hidden></p></fieldset>'+
-    '<details class="dmore editor-more"'+(item.id?' open':'')+'><summary><span><strong>更多资料</strong><small>商家、序列号、金额和备注</small></span><span class="editor-more-status"><span class="editor-filled-count" hidden></span><span class="editor-chevron" aria-hidden="true"></span></span></summary>'+
-    '<div class="editor-more-content"><div class="editor-pair">'+label("商家",fi("merchant",item.merchant,'maxlength="200"'))+
-    label("序列号",fi("serial",item.serial,'maxlength="180"'))+'</div><div class="editor-price-row">'+
-    label("购买价格",fi("price",item.price,'type="number" min="0" max="999999999999.9999" step="0.0001" inputmode="decimal"'))+
-    searchablePicker("currency","币种",currencyOptions(currency,esc))+'</div>'+
-    label("备注",'<textarea name="notes" rows="3" maxlength="8000">'+esc(item.notes)+'</textarea>')+'</div></details>';
+    '<details class="dmore editor-more"'+(item.id?' open':'')+("><summary><span><strong>"+t("itemEditor.more-details")+"</strong><small>"+t("itemEditor.seller-serial-amount-and-notes")+"</small></span><span class=\"editor-more-status\"><span class=\"editor-filled-count\" hidden></span><span class=\"editor-chevron\" aria-hidden=\"true\"></span></span></summary>")+
+    '<div class="editor-more-content"><div class="editor-pair">'+label(t("itemEditor.seller"),fi("merchant",item.merchant,'maxlength="200"'))+
+    label(t("itemEditor.serial-number"),fi("serial",item.serial,'maxlength="180"'))+'</div><div class="editor-price-row">'+
+    label(t("itemEditor.amount-paid"),fi("price",item.price,'type="number" min="0" max="999999999999.9999" step="0.0001" inputmode="decimal"'))+
+    searchablePicker("currency",t("itemEditor.currency"),currencyOptions(currency,esc))+'</div>'+
+    label(t("itemEditor.notes"),'<textarea name="notes" rows="3" maxlength="8000">'+esc(item.notes)+'</textarea>')+'</div></details>';
 }
 
 export function readItemEditor(form) {
   const data=Object.fromEntries(new FormData(form));
   data.name=data.name.trim();
-  if(!data.name)throw Error("请填写物品名称。");
+  if(!data.name)throw Error(t("itemEditor.enter-an-item-name"));
   const select=form.elements.category;
   if(data.category===select.dataset.newValue) {
     data.category=(data.category_draft||"").trim();
-    if(!data.category)throw Error("请填写新分类名称。");
+    if(!data.category)throw Error(t("itemEditor.enter-a-new-category-name"));
   }
   delete data.category_draft;
   for(const key of ["purchased_on","warranty_until","return_until","price"])
@@ -183,12 +184,12 @@ export function mountItemEditor(form) {
   }
   function updateDates() {
     const purchased=form.elements.purchased_on.value, bad=[];
-    for(const [key,title] of dateFields){
+    for(const [key,title] of dateFields()){
       const input=form.elements[key],invalid=Boolean(purchased&&input.value&&input.value<purchased);
       if(invalid){input.setAttribute("aria-invalid","true");bad.push(title);}
       else input.removeAttribute("aria-invalid");
     }
-    const message=bad.length===2?"退货和保修截止日不能早于购买日期。":bad.length?bad[0]+"不能早于购买日期。":"";
+    const message=bad.length===2?t("itemEditor.return-and-warranty-deadlines-cannot-precede-the-purchase-date"):bad.length?t("itemEditor.invalidDeadline",{field:bad[0]}):"";
     // The existing server-side check remains authoritative and covers imports too.
     if(warning.textContent!==message)warning.textContent=message;
     warning.hidden=!message;
@@ -199,7 +200,7 @@ export function mountItemEditor(form) {
     const value=["merchant","serial","price","notes"].filter(key=>form.elements[key].value.trim()!=="").length;
     if(value===filled)return;
     filled=value;count.hidden=!filled;
-    count.textContent=filled?filled+" 项已填写":"";
+    count.textContent=filled?tn("itemEditor.filled",filled):"";
     if(filled&&animate)play(count,[{transform:"translateY(3px)",opacity:.92},{transform:"translateY(0)",opacity:1}],{duration:240,easing:"spring",spring:{visualDuration:.22,bounce:0}});
   }
   category.addEventListener("change",()=>updateCategory(true));

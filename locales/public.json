@@ -1,0 +1,2026 @@
+{
+  "nav.account": {
+    "zh-CN": "账户",
+    "en": "Account"
+  },
+  "nav.close": {
+    "zh-CN": "关闭{title}",
+    "en": "Close {title}"
+  },
+  "nav.demo": {
+    "zh-CN": "体验样例",
+    "en": "Try demo"
+  },
+  "nav.features": {
+    "zh-CN": "产品功能",
+    "en": "Features"
+  },
+  "nav.footer": {
+    "zh-CN": "页脚",
+    "en": "Footer"
+  },
+  "nav.goItems": {
+    "zh-CN": "进入我的物品",
+    "en": "Go to my items"
+  },
+  "nav.guide": {
+    "zh-CN": "使用指南",
+    "en": "Guide"
+  },
+  "nav.home": {
+    "zh-CN": "首页",
+    "en": "Home"
+  },
+  "nav.items": {
+    "zh-CN": "我的物品",
+    "en": "My items"
+  },
+  "nav.login": {
+    "zh-CN": "登录",
+    "en": "Log in"
+  },
+  "nav.main": {
+    "zh-CN": "主导航",
+    "en": "Main navigation"
+  },
+  "nav.open": {
+    "zh-CN": "打开{title}",
+    "en": "Open {title}"
+  },
+  "nav.openItems": {
+    "zh-CN": "进入我的物品档案",
+    "en": "Open my items"
+  },
+  "nav.openProduct": {
+    "zh-CN": "打开产品导航",
+    "en": "Open product navigation"
+  },
+  "nav.privacy": {
+    "zh-CN": "资料与隐私",
+    "en": "Data & privacy"
+  },
+  "nav.product": {
+    "zh-CN": "产品导航",
+    "en": "product navigation"
+  },
+  "nav.signup": {
+    "zh-CN": "创建账户",
+    "en": "Sign up"
+  },
+  "nav.skip": {
+    "zh-CN": "跳到正文",
+    "en": "Skip to content"
+  },
+  "nav.viewItems": {
+    "zh-CN": "查看自己的档案",
+    "en": "View my items"
+  },
+  "nav.workspace": {
+    "zh-CN": "工作区导航",
+    "en": "workspace navigation"
+  },
+  "public.brand": {
+    "zh-CN": "物续笺",
+    "en": "Foliorill"
+  },
+  "public.brandHome": {
+    "zh-CN": "物续笺 Foliorill 首页",
+    "en": "Foliorill home"
+  },
+  "public.demo.01.purchase": {
+    "zh-CN": "01 / 购买档案",
+    "en": "01 / Purchase"
+  },
+  "public.demo.02.history": {
+    "zh-CN": "02 / 维修记录",
+    "en": "02 / History"
+  },
+  "public.demo.03.service": {
+    "zh-CN": "03 / 售后资料",
+    "en": "03 / Service"
+  },
+  "public.demo.04.handoff": {
+    "zh-CN": "04 / 物品交接",
+    "en": "04 / Handoff"
+  },
+  "public.demo.1.file": {
+    "zh-CN": "1 份",
+    "en": "1 file"
+  },
+  "public.demo.2.records": {
+    "zh-CN": "2 条",
+    "en": "2 records"
+  },
+  "public.demo.2.selected": {
+    "zh-CN": "已选 2 项",
+    "en": "2 selected"
+  },
+  "public.demo.3.selected": {
+    "zh-CN": "已选择 3 项",
+    "en": "3 selected"
+  },
+  "public.demo.add.record": {
+    "zh-CN": "＋ 添加记录",
+    "en": "+ Add record"
+  },
+  "public.demo.another.task.handoff": {
+    "zh-CN": "另一个场景：物品交接",
+    "en": "Another task: handoff"
+  },
+  "public.demo.cancel": {
+    "zh-CN": "取消",
+    "en": "Cancel"
+  },
+  "public.demo.choose.a.task.check.a.receipt.note": {
+    "zh-CN": "选一个场景，试着查收据、记维修、整理售后资料或制作交接卡。相机和资料都是虚构的，修改保留在本次页面。",
+    "en": "Choose a task: check a receipt, note a repair, prepare a service packet or make a handoff card. The camera and records are fictional; changes remain on this page."
+  },
+  "public.demo.contents": {
+    "zh-CN": "交付内容",
+    "en": "Contents"
+  },
+  "public.demo.copy.text": {
+    "zh-CN": "复制说明",
+    "en": "Copy text"
+  },
+  "public.demo.copy.the.text.for.the.repair.provider": {
+    "zh-CN": "直接复制给客服，或打印成纸单。需要附上文件时，可下载含所选原件的 ZIP。",
+    "en": "Copy the text for the repair provider or print the sheet. To include files, download a ZIP with selected originals."
+  },
+  "public.demo.create.my.record": {
+    "zh-CN": "创建自己的档案",
+    "en": "Create my record"
+  },
+  "public.demo.create.service.packet": {
+    "zh-CN": "制作售后资料单",
+    "en": "Create service packet"
+  },
+  "public.demo.date": {
+    "zh-CN": "日期",
+    "en": "Date"
+  },
+  "public.demo.date.1ca2dd": {
+    "zh-CN": "发生日期",
+    "en": "Date"
+  },
+  "public.demo.demo": {
+    "zh-CN": "样例",
+    "en": "Demo"
+  },
+  "public.demo.demo.foliorill": {
+    "zh-CN": "体验样例 · 物续笺 Foliorill",
+    "en": "Demo · Foliorill"
+  },
+  "public.demo.demo.views": {
+    "zh-CN": "样例视图",
+    "en": "Demo views"
+  },
+  "public.demo.describe.the.issue.choose.item.details.and": {
+    "zh-CN": "填写问题，挑出需要发送的物品信息和原始文件，再核对最终说明。",
+    "en": "Describe the issue, choose item details and originals to send, then review the final sheet."
+  },
+  "public.demo.download.sample.packet": {
+    "zh-CN": "下载示例售后资料单 ↓",
+    "en": "Download sample packet ↓"
+  },
+  "public.demo.download.sample.receipt.png": {
+    "zh-CN": "下载示例收据（PNG）↓",
+    "en": "Download sample receipt (PNG) ↓"
+  },
+  "public.demo.download.selected.handoff.card": {
+    "zh-CN": "下载所选交接卡 ↓",
+    "en": "Download selected handoff card ↓"
+  },
+  "public.demo.e.g.replace.shutter.button": {
+    "zh-CN": "例如：更换快门按键",
+    "en": "e.g. Replace shutter button"
+  },
+  "public.demo.entries.added.here.the.service.packet.and": {
+    "zh-CN": "本页添加的记录、售后资料单和交接字段将还原，已下载的文件不受影响。",
+    "en": "Entries added here, the service packet and handoff fields will be reset. Downloaded files are unaffected."
+  },
+  "public.demo.eventCount.one": {
+    "zh-CN": "{count} 条",
+    "en": "{count} record"
+  },
+  "public.demo.eventCount.other": {
+    "zh-CN": "{count} 条",
+    "en": "{count} records"
+  },
+  "public.demo.example.repair": {
+    "zh-CN": "示例 · 维修",
+    "en": "Example · Repair"
+  },
+  "public.demo.fictional.receipt.hillside.goods.field.35.camera": {
+    "zh-CN": "虚构收据：山间器物店，Field 35 相机，2026 年 9 月 12 日，实付人民币 2680 元",
+    "en": "Fictional receipt: Hillside Goods, Field 35 camera, 12 September 2026, paid CNY 2,680"
+  },
+  "public.demo.field.35.purchase.receipt": {
+    "zh-CN": "Field 35 购买收据",
+    "en": "Field 35 purchase receipt"
+  },
+  "public.demo.find.purchase.details.return.and.warranty.dates": {
+    "zh-CN": "查找购买信息、退货和保修日期，以及最初保存的收据。",
+    "en": "Find purchase details, return and warranty dates, and the original saved receipt."
+  },
+  "public.demo.full.sample.archive": {
+    "zh-CN": "完整样例资料包",
+    "en": "Full sample archive"
+  },
+  "public.demo.handoff.card.preview.for.selected.details": {
+    "zh-CN": "选中资料的交接卡预览",
+    "en": "Handoff card preview for selected details"
+  },
+  "public.demo.handoff.details": {
+    "zh-CN": "交接信息",
+    "en": "Handoff details"
+  },
+  "public.demo.hillside.goods.sample.receipt": {
+    "zh-CN": "山间器物店 · 示例收据",
+    "en": "Hillside Goods · Sample receipt"
+  },
+  "public.demo.html.opens.offline": {
+    "zh-CN": "HTML · 可离线打开",
+    "en": "HTML · Opens offline"
+  },
+  "public.demo.illustration.of.a.silver.green.field.35": {
+    "zh-CN": "银绿色 Field 35 便携相机插画",
+    "en": "Illustration of a silver-green Field 35 compact camera"
+  },
+  "public.demo.image.receipt.fictional.example": {
+    "zh-CN": "图片凭证 · 虚构样例",
+    "en": "Image receipt · Fictional example"
+  },
+  "public.demo.independent.copy": {
+    "zh-CN": "独立资料副本",
+    "en": "Independent copy"
+  },
+  "public.demo.interactive.demo": {
+    "zh-CN": "可交互样例",
+    "en": "Interactive demo"
+  },
+  "public.demo.item": {
+    "zh-CN": "品名",
+    "en": "Item"
+  },
+  "public.demo.keep.a.history.of.maintenance.and.repairs": {
+    "zh-CN": "每次保养和维修的日期都有迹可查。试着添加一笔新的记录。",
+    "en": "Keep a history of maintenance and repairs by date. Try adding a new entry."
+  },
+  "public.demo.keep.changes": {
+    "zh-CN": "保留修改",
+    "en": "Keep changes"
+  },
+  "public.demo.name.always.included": {
+    "zh-CN": "名称始终保留",
+    "en": "Name always included"
+  },
+  "public.demo.newest.first": {
+    "zh-CN": "按日期从近到远排列",
+    "en": "Newest first"
+  },
+  "public.demo.next.prepare.a.service.packet": {
+    "zh-CN": "下一步：准备售后资料",
+    "en": "Next: prepare a service packet"
+  },
+  "public.demo.next.record.a.repair": {
+    "zh-CN": "下一步：记一次维修",
+    "en": "Next: record a repair"
+  },
+  "public.demo.note.the.outcome.or.next.steps": {
+    "zh-CN": "记下处理结果或约定事项",
+    "en": "Note the outcome or next steps"
+  },
+  "public.demo.optional": {
+    "zh-CN": "选填",
+    "en": "Optional"
+  },
+  "public.demo.packFailed": {
+    "zh-CN": "资料包未生成，请检查网络后重试。",
+    "en": "Could not create the record pack. Check your connection and try again."
+  },
+  "public.demo.packFile": {
+    "zh-CN": "Field35-示例资料包.zip",
+    "en": "Field35-sample-record.zip"
+  },
+  "public.demo.packReady.one": {
+    "zh-CN": "已生成包含 {count} 条记录的资料包",
+    "en": "Record pack ready with {count} entry"
+  },
+  "public.demo.packReady.other": {
+    "zh-CN": "已生成包含 {count} 条记录的资料包",
+    "en": "Record pack ready with {count} entries"
+  },
+  "public.demo.passCreated": {
+    "zh-CN": "已按勾选字段生成交接卡",
+    "en": "Handoff card created with the selected fields"
+  },
+  "public.demo.passFile": {
+    "zh-CN": "Field35-示例交接卡.html",
+    "en": "Field35-sample-handoff.html"
+  },
+  "public.demo.print.sheet": {
+    "zh-CN": "打印说明单",
+    "en": "Print sheet"
+  },
+  "public.demo.private": {
+    "zh-CN": "私密",
+    "en": "Private"
+  },
+  "public.demo.purchase.receipt.png": {
+    "zh-CN": "购买收据（PNG）",
+    "en": "Purchase receipt (PNG)"
+  },
+  "public.demo.ready": {
+    "zh-CN": "准备好了？",
+    "en": "Ready?"
+  },
+  "public.demo.record.type": {
+    "zh-CN": "记录类型",
+    "en": "Record type"
+  },
+  "public.demo.recordAdded": {
+    "zh-CN": "记录已添加到此样例",
+    "en": "Record added to this demo"
+  },
+  "public.demo.recordLimit": {
+    "zh-CN": "样例最多可添加 100 条记录",
+    "en": "The demo supports up to 100 additional records"
+  },
+  "public.demo.reset.demo": {
+    "zh-CN": "重置样例",
+    "en": "Reset demo"
+  },
+  "public.demo.reset.this.demo": {
+    "zh-CN": "重置这份样例？",
+    "en": "Reset this demo?"
+  },
+  "public.demo.restore.the.demo.to.its.initial.state": {
+    "zh-CN": "将示例的修改还原到最初状态",
+    "en": "Restore the demo to its initial state"
+  },
+  "public.demo.restored": {
+    "zh-CN": "样例已还原",
+    "en": "Demo restored"
+  },
+  "public.demo.return.to.the.product.home": {
+    "zh-CN": "返回产品首页",
+    "en": "Return to the product home"
+  },
+  "public.demo.sample.item": {
+    "zh-CN": "示例物品",
+    "en": "Sample item"
+  },
+  "public.demo.sample.service.packet": {
+    "zh-CN": "示例售后资料",
+    "en": "Sample service packet"
+  },
+  "public.demo.sample.service.packet.preview": {
+    "zh-CN": "示例售后资料单预览",
+    "en": "Sample service packet preview"
+  },
+  "public.demo.sample.text.for.manual.copying": {
+    "zh-CN": "可手动复制的示例说明",
+    "en": "Sample text for manual copying"
+  },
+  "public.demo.save.record": {
+    "zh-CN": "保存记录",
+    "en": "Save record"
+  },
+  "public.demo.saved.files": {
+    "zh-CN": "已存凭证",
+    "en": "Saved files"
+  },
+  "public.demo.select.handoff.details": {
+    "zh-CN": "请选择交接资料",
+    "en": "Select handoff details"
+  },
+  "public.demo.selectedCount.one": {
+    "zh-CN": "已选择 {count} 项",
+    "en": "{count} selected"
+  },
+  "public.demo.selectedCount.other": {
+    "zh-CN": "已选择 {count} 项",
+    "en": "{count} selected"
+  },
+  "public.demo.service.and.repair.history": {
+    "zh-CN": "维修与使用记录",
+    "en": "Service and repair history"
+  },
+  "public.demo.service.history": {
+    "zh-CN": "使用记录",
+    "en": "Service history"
+  },
+  "public.demo.service.timeline": {
+    "zh-CN": "使用与维修时间线",
+    "en": "Service timeline"
+  },
+  "public.demo.skip.to.the.sample.record": {
+    "zh-CN": "跳到示例档案",
+    "en": "Skip to the sample record"
+  },
+  "public.demo.start.with.your.first.item": {
+    "zh-CN": "从你的第一件物品开始。",
+    "en": "Start with your first item."
+  },
+  "public.demo.the.card.updates.with.your.selection.receipts": {
+    "zh-CN": "卡片会随选择更新。凭证、金额、序列号和备注留在原档案中。",
+    "en": "The card updates with your selection. Receipts, prices, serial numbers and notes remain in your original record."
+  },
+  "public.demo.the.interactive.demo.requires.javascript": {
+    "zh-CN": "互动样例需要浏览器开启 JavaScript，",
+    "en": "The interactive demo requires JavaScript. "
+  },
+  "public.demo.the.item.name.is.always.included": {
+    "zh-CN": "物品名称始终显示",
+    "en": "The item name is always included"
+  },
+  "public.demo.the.original.image.contains.the.amount.paid": {
+    "zh-CN": "原图上有实付金额。需要发送给对方时再勾选。",
+    "en": "The original image contains the amount paid. Select it only when needed for the recipient."
+  },
+  "public.demo.this.card.contains.only.the.item.name": {
+    "zh-CN": "此次交接仅包含物品名称。",
+    "en": "This card contains only the item name."
+  },
+  "public.demo.title": {
+    "zh-CN": "标题",
+    "en": "Title"
+  },
+  "public.demo.titleRequired": {
+    "zh-CN": "请填写记录标题",
+    "en": "Enter a record title"
+  },
+  "public.demo.total": {
+    "zh-CN": "合计",
+    "en": "Total"
+  },
+  "public.demo.try.a.compact.camera.record.from.purchase": {
+    "zh-CN": "体验一台便携相机从购买、维修到交接的物品档案。",
+    "en": "Try a compact camera record, from purchase and repair to handoff."
+  },
+  "public.demo.try.item.records.yourself": {
+    "zh-CN": "亲手体验用品档案",
+    "en": "Try item records yourself"
+  },
+  "public.demo.view.packet": {
+    "zh-CN": "查看资料单 ↓",
+    "en": "View packet ↓"
+  },
+  "public.demo.you.can.send.the.downloaded.file.yourself": {
+    "zh-CN": "下载的文件可自行发送。自己的物品档案还可以生成有期限、可撤销的分享链接。",
+    "en": "You can send the downloaded file yourself. Your own item records can also generate expiring, revocable sharing links."
+  },
+  "public.demo.zip.records.receipt.and.service.history": {
+    "zh-CN": "ZIP · 含档案、凭证与维修记录",
+    "en": "ZIP · Records, receipt and service history"
+  },
+  "public.doc.eyebrow": {
+    "zh-CN": "物续笺 · FOLIORILL / 虚构示例",
+    "en": "FOLIORILL / Sample record"
+  },
+  "public.doc.footer": {
+    "zh-CN": "本文件来自物续笺体验样例。",
+    "en": "Created in the Foliorill demo."
+  },
+  "public.field.amountPaid": {
+    "zh-CN": "实付",
+    "en": "Amount paid"
+  },
+  "public.field.brand": {
+    "zh-CN": "品牌",
+    "en": "Brand"
+  },
+  "public.field.category": {
+    "zh-CN": "分类",
+    "en": "Category"
+  },
+  "public.field.content": {
+    "zh-CN": "内容",
+    "en": "Value"
+  },
+  "public.field.entry": {
+    "zh-CN": "项目",
+    "en": "Field"
+  },
+  "public.field.entryType": {
+    "zh-CN": "类型",
+    "en": "Type"
+  },
+  "public.field.item": {
+    "zh-CN": "物品",
+    "en": "Item"
+  },
+  "public.field.itemDetails": {
+    "zh-CN": "物品资料",
+    "en": "Item details"
+  },
+  "public.field.merchant": {
+    "zh-CN": "购买商家",
+    "en": "Retailer"
+  },
+  "public.field.model": {
+    "zh-CN": "型号",
+    "en": "Model"
+  },
+  "public.field.notes": {
+    "zh-CN": "备注",
+    "en": "Notes"
+  },
+  "public.field.originals": {
+    "zh-CN": "随附原件",
+    "en": "Original attachments"
+  },
+  "public.field.problem": {
+    "zh-CN": "问题描述",
+    "en": "Issue description"
+  },
+  "public.field.purchaseDate": {
+    "zh-CN": "购买日期",
+    "en": "Purchase date"
+  },
+  "public.field.receipt": {
+    "zh-CN": "购买凭证",
+    "en": "Receipt"
+  },
+  "public.field.returnDate": {
+    "zh-CN": "退货截止",
+    "en": "Return deadline"
+  },
+  "public.field.serial": {
+    "zh-CN": "序列号",
+    "en": "Serial number"
+  },
+  "public.field.warranty": {
+    "zh-CN": "保修截止",
+    "en": "Warranty ends"
+  },
+  "public.guide.01.active": {
+    "zh-CN": "01 · 在用",
+    "en": "01 · Active"
+  },
+  "public.guide.01.getting.started": {
+    "zh-CN": "01 / 开始使用",
+    "en": "01 / Getting started"
+  },
+  "public.guide.02.archived": {
+    "zh-CN": "02 · 已归档",
+    "en": "02 · Archived"
+  },
+  "public.guide.02.repairs.returns": {
+    "zh-CN": "02 / 报修与退换",
+    "en": "02 / Repairs & returns"
+  },
+  "public.guide.03.deadlines": {
+    "zh-CN": "03 / 时间安排",
+    "en": "03 / Deadlines"
+  },
+  "public.guide.04.handoff": {
+    "zh-CN": "04 / 交接",
+    "en": "04 / Handoff"
+  },
+  "public.guide.05.account": {
+    "zh-CN": "05 / 账户",
+    "en": "05 / Account"
+  },
+  "public.guide.06.data.management": {
+    "zh-CN": "06 / 资料管理",
+    "en": "06 / Data management"
+  },
+  "public.guide.07.data.use": {
+    "zh-CN": "07 / 数据使用",
+    "en": "07 / Data use"
+  },
+  "public.guide.a.card.keeps.the.information.from.when": {
+    "zh-CN": "卡片保留生成时的资料。需要更新时，请创建新卡，撤销旧链接。撤销或到期只会关闭该链接，不会删除收件人已经保存、打印或下载的副本。",
+    "en": "A card keeps the information from when it was created. To update it, create a new card and revoke the old link. Revocation or expiry closes the link only; it cannot remove copies recipients have already saved, printed or downloaded."
+  },
+  "public.guide.account": {
+    "zh-CN": "账户。",
+    "en": "Account. "
+  },
+  "public.guide.account.recovery": {
+    "zh-CN": "账户与恢复",
+    "en": "Account & recovery"
+  },
+  "public.guide.account.settings.delete.account": {
+    "zh-CN": "账户设置 → 删除账户",
+    "en": "Account settings → Delete account"
+  },
+  "public.guide.account.settings.update.recovery.key": {
+    "zh-CN": "账户设置 → 更新恢复密钥",
+    "en": "Account settings → Update recovery key"
+  },
+  "public.guide.after.creating.the.record.choose": {
+    "zh-CN": "建档后，在档案顶部选择",
+    "en": "After creating the record, choose "
+  },
+  "public.guide.already.have.a.shopping.list.select": {
+    "zh-CN": "已有购买清单？选择",
+    "en": "Already have a shopping list? Select "
+  },
+  "public.guide.and.save.your.recovery.key.use.this": {
+    "zh-CN": "并保存恢复密钥。这个密钥用来重设密码，和物品资料分开保管。",
+    "en": " and save your recovery key. Use this key to reset your password; keep it separately from your item records."
+  },
+  "public.guide.and.use.your.current.password.to.generate": {
+    "zh-CN": "，用当前密码生成新密钥。旧密钥会失效。账户设置也能查看登录设备，让不再使用的设备退出。",
+    "en": " and use your current password to generate a new key. The old key is invalidated. Account settings also lists signed-in devices so you can sign out those you no longer use."
+  },
+  "public.guide.archive.item": {
+    "zh-CN": "归档物品",
+    "en": "Archive item"
+  },
+  "public.guide.archive.items.you.no.longer.use.or": {
+    "zh-CN": "不再使用的物品可归档保留，也可在详情中删除物品、记录和附件，也可在账户设置删除账户。删除会关闭对应的交接链接；已下载或另存的副本不会被收回。服务器备份的保存时间由运营这个站点的人设置。",
+    "en": "Archive items you no longer use, or delete items, records and attachments from their details. Accounts can be deleted in Account settings. Deletion closes corresponding handoff links; downloaded or independently saved copies cannot be retrieved. The site operator determines server backup retention."
+  },
+  "public.guide.archive.restore": {
+    "zh-CN": "归档与恢复",
+    "en": "Archive & restore"
+  },
+  "public.guide.at.the.top.of.the.record.and": {
+    "zh-CN": "，拍好或选好收据、保修单。物品库的「无凭证」筛选可集中找出仍需补充原件的档案。",
+    "en": " at the top of the record and photograph or select a receipt or warranty document. The No files filter helps identify records still missing originals."
+  },
+  "public.guide.attach.the.appropriate.receipt.when.purchase.details": {
+    "zh-CN": "；核对购买信息时，再附上对应收据。",
+    "en": ". Attach the appropriate receipt when purchase details need verifying."
+  },
+  "public.guide.back.to.top": {
+    "zh-CN": "回到顶部 ↑",
+    "en": "Back to top ↑"
+  },
+  "public.guide.backup.restore": {
+    "zh-CN": "备份与迁移",
+    "en": "Backup & restore"
+  },
+  "public.guide.breadcrumb": {
+    "zh-CN": "当前位置",
+    "en": "Breadcrumb"
+  },
+  "public.guide.browse.by.task": {
+    "zh-CN": "按任务浏览",
+    "en": "Browse by task"
+  },
+  "public.guide.calendar": {
+    "zh-CN": "日历",
+    "en": "Calendar"
+  },
+  "public.guide.can.i.recover.my.password.with.an": {
+    "zh-CN": "可以使用邮箱验证码找回密码吗？",
+    "en": "Can I recover my password with an email code?"
+  },
+  "public.guide.check.deadlines": {
+    "zh-CN": "查看截止日期",
+    "en": "Check deadlines"
+  },
+  "public.guide.check.the.model.dates.and.attachments.selected": {
+    "zh-CN": "检查型号、日期和附件。勾选的原件会保留原内容；如果收据照片上有不想透露的地址或号码，请改用处理过的副本。",
+    "en": "Check the model, dates and attachments. Selected originals retain their content; if a receipt photo contains an address or number you do not want to share, use an edited copy instead."
+  },
+  "public.guide.choose": {
+    "zh-CN": "选择",
+    "en": "Choose "
+  },
+  "public.guide.choose.a.new.empty.item.library": {
+    "zh-CN": "选择新的空物品库。",
+    "en": "Choose a new empty item library. "
+  },
+  "public.guide.choose.download.complete.backup.to.save.a": {
+    "zh-CN": "在「下载完整备份」中整理并保存 ZIP。包含在用及已归档物品、使用记录和凭证原件，应妥善保存。",
+    "en": "Choose Download complete backup to save a ZIP containing active and archived items, service history and original files. Keep it safe."
+  },
+  "public.guide.choose.materials.for.this.repair": {
+    "zh-CN": "按这次需要选材料。",
+    "en": "Choose materials for this repair. "
+  },
+  "public.guide.clear.search": {
+    "zh-CN": "清除搜索",
+    "en": "Clear search"
+  },
+  "public.guide.confirm.restore": {
+    "zh-CN": "确认恢复。",
+    "en": "Confirm restore. "
+  },
+  "public.guide.create.an.item.record": {
+    "zh-CN": "建立档案",
+    "en": "Create an item record"
+  },
+  "public.guide.create.handoff.card": {
+    "zh-CN": "制作交接卡",
+    "en": "Create handoff card"
+  },
+  "public.guide.create.your.first.record": {
+    "zh-CN": "建立第一份档案",
+    "en": "Create your first record"
+  },
+  "public.guide.deleting.the.account.and.its.original.records": {
+    "zh-CN": "。账户与原档案移除后，原有交接链接也将失效；别人已经保存的独立副本不会被收回。",
+    "en": ". Deleting the account and its original records invalidates its handoff links; independent copies saved by others cannot be retrieved."
+  },
+  "public.guide.deletion.and.backup": {
+    "zh-CN": "删除与备份。",
+    "en": "Deletion and backup. "
+  },
+  "public.guide.do.handoff.links.and.the.account.move": {
+    "zh-CN": "迁移后交接链接和账户会一起改过去吗？",
+    "en": "Do handoff links and the account move too?"
+  },
+  "public.guide.does.my.calendar.update.automatically.with.foliorill": {
+    "zh-CN": "日历会自动跟着物续笺更新吗？",
+    "en": "Does my calendar update automatically with Foliorill?"
+  },
+  "public.guide.download.a.complete.backup": {
+    "zh-CN": "下载完整备份。",
+    "en": "Download a complete backup. "
+  },
+  "public.guide.download.full.record": {
+    "zh-CN": "下载完整档案",
+    "en": "Download full record"
+  },
+  "public.guide.download.one.item.s.full.record.and": {
+    "zh-CN": "下载一件物品的完整档案和原件，用于留存或阅览。",
+    "en": "Download one item's full record and originals to keep or inspect."
+  },
+  "public.guide.downloaded.files.contain.deadlines.as.they.were": {
+    "zh-CN": "下载文件记录的是导出时的期限。修改期限或归档物品后，请在日历应用中更新或删除旧日程，再导入新的文件。每个截止日都附有提前 3 天的提醒。",
+    "en": "Downloaded files contain deadlines as they were at export. After editing a deadline or archiving an item, update or remove old events in your calendar app before importing a new file. Each deadline includes a reminder 3 days before it is due."
+  },
+  "public.guide.e.g.recovery.key": {
+    "zh-CN": "如：恢复密钥",
+    "en": "e.g. recovery key"
+  },
+  "public.guide.edit.and.import.basic.details.and.archive": {
+    "zh-CN": "编辑和导入基础信息与归档状态，不包含原件或使用记录。",
+    "en": "Edit and import basic details and archive status; original files and service history are excluded."
+  },
+  "public.guide.enter.a.name.to.save.you.can": {
+    "zh-CN": "，输入名称后即可保存。型号、购买日期、商家和价格可以稍后补充。分类可查找、新建或复用；在“更多资料”中填写价格时，可按代码或名称查找币种。",
+    "en": ", enter a name to save. You can add the model, purchase date, retailer and price later. Search, create or reuse categories. When entering a price in More details, find currencies by name or code."
+  },
+  "public.guide.enter.the.agreed": {
+    "zh-CN": "按购买时的约定填写",
+    "en": "Enter the agreed "
+  },
+  "public.guide.enter.your.login.email.and.saved.recovery": {
+    "zh-CN": "页输入登录邮箱与保存的恢复密钥，再设置新密码。找回后会生成新密钥，请保存新的一份。",
+    "en": ", enter your login email and saved recovery key, then choose a new password. A new recovery key is issued after recovery; save it."
+  },
+  "public.guide.example": {
+    "zh-CN": "填写示例",
+    "en": "Example"
+  },
+  "public.guide.find.the.steps.for.what.you.are": {
+    "zh-CN": "根据你正在做的事，查找对应的方法。",
+    "en": "Find the steps for what you are doing."
+  },
+  "public.guide.find.those.records.later.in": {
+    "zh-CN": "以后在",
+    "en": "Find those records later in "
+  },
+  "public.guide.first.create.a.record.for.a.pair": {
+    "zh-CN": "先给一副耳机建档，再把包装盒上的型号补进去。",
+    "en": " first create a record for a pair of headphones, then add the model from its packaging."
+  },
+  "public.guide.first.use": {
+    "zh-CN": "先在",
+    "en": "First, use "
+  },
+  "public.guide.foliorill.guide.keep.receipts.organize.return.and": {
+    "zh-CN": "物续笺使用指南：收好物品凭证，整理退换与维修资料，记录截止日期和交接物品。",
+    "en": "Foliorill guide: keep receipts, organize return and repair materials, track deadlines and hand items over."
+  },
+  "public.guide.foliorill.user.guide": {
+    "zh-CN": "物续笺使用指南",
+    "en": "Foliorill user guide"
+  },
+  "public.guide.for.example": {
+    "zh-CN": "例如",
+    "en": "For example"
+  },
+  "public.guide.go.to": {
+    "zh-CN": "进入",
+    "en": "Go to "
+  },
+  "public.guide.guide.chapters": {
+    "zh-CN": "指南章节",
+    "en": "Guide chapters"
+  },
+  "public.guide.guide.index": {
+    "zh-CN": "指南索引",
+    "en": "Guide index"
+  },
+  "public.guide.handoff.archiving": {
+    "zh-CN": "交接与归档",
+    "en": "Handoff & archiving"
+  },
+  "public.guide.handoff.card": {
+    "zh-CN": "交接卡",
+    "en": "Handoff card"
+  },
+  "public.guide.how.do.csv.individual.item.zips.and": {
+    "zh-CN": "CSV、单件 ZIP 和个人备份有什么区别？",
+    "en": "How do CSV, individual item ZIPs and personal backups differ?"
+  },
+  "public.guide.how.do.i.correct.a.service.record": {
+    "zh-CN": "如何更正使用记录？",
+    "en": "How do I correct a service record?"
+  },
+  "public.guide.how.do.i.find.one.entry.in": {
+    "zh-CN": "很多条维修记录，怎么找到需要的那一条？",
+    "en": "How do I find one entry in a long repair history?"
+  },
+  "public.guide.how.do.i.keep.records.after.a": {
+    "zh-CN": "送修后，怎样接着记？",
+    "en": "How do I keep records after a repair?"
+  },
+  "public.guide.how.do.i.move.an.existing.item": {
+    "zh-CN": "如何迁移已有的物品清单？",
+    "en": "How do I move an existing item list?"
+  },
+  "public.guide.how.do.i.retain.records.after.a": {
+    "zh-CN": "已经退货或转手，怎样留存旧资料？",
+    "en": "How do I retain records after a return or sale?"
+  },
+  "public.guide.i.can.still.log.in.but.cannot": {
+    "zh-CN": "还能登录，但找不到原来的恢复密钥",
+    "en": "I can still log in but cannot find my recovery key"
+  },
+  "public.guide.if.this.site.supports.https.calendar.subscriptions": {
+    "zh-CN": "若当前站点已开通 HTTPS 日历订阅，可在",
+    "en": "If this site supports HTTPS calendar subscriptions, open "
+  },
+  "public.guide.if.you.forget.your.password.go.to": {
+    "zh-CN": "忘记密码时，在",
+    "en": "If you forget your password, go to "
+  },
+  "public.guide.if.you.use.this.item.again.choose": {
+    "zh-CN": "仍能查到旧资料。如重新使用此物品，选择",
+    "en": ". If you use this item again, choose "
+  },
+  "public.guide.import.from.a.spreadsheet": {
+    "zh-CN": "从表格导入",
+    "en": "Import from a spreadsheet"
+  },
+  "public.guide.in": {
+    "zh-CN": "在",
+    "en": "In "
+  },
+  "public.guide.in.the.item.details.choose": {
+    "zh-CN": "在物品详情选择",
+    "en": "In the item details, choose "
+  },
+  "public.guide.in.the.item.details.choose.cd82ec": {
+    "zh-CN": "在物品详情选",
+    "en": "In the item details, choose "
+  },
+  "public.guide.in.the.item.s.service.history.select": {
+    "zh-CN": "在物品档案的「使用记录」里点对应记录的编辑图标，可补充维修编号，修改日期、类型或处理结果。保存后会更新原记录。多个页面同时修改同一字段时，选择要保留的内容后再保存；已经打开的售后资料单会提示核对新内容。",
+    "en": "In the item's Service history, select the edit icon for an entry to add a repair reference or correct the date, type or outcome. Saving updates the original entry. If another page changes the same field, choose which value to keep before saving. Open service packets prompt you to review updated content."
+  },
+  "public.guide.individual.item.archive": {
+    "zh-CN": "单件资料包",
+    "en": "Individual item archive"
+  },
+  "public.guide.item.list.csv": {
+    "zh-CN": "物品清单 CSV",
+    "en": "Item list CSV"
+  },
+  "public.guide.item.model": {
+    "zh-CN": "物品型号",
+    "en": "Item model"
+  },
+  "public.guide.item.records": {
+    "zh-CN": "物品档案。",
+    "en": "Item records. "
+  },
+  "public.guide.item.records.and.service.packets.provide.search": {
+    "zh-CN": "记录超过八条时，物品档案和售后资料单都会提供查找和分页控件。可输入标题、维修编号或日期，选择记录类型。物品档案中的较长说明可以展开全文。资料单的勾选不会因为翻页或重新筛选而取消，核对时可查看全部已选记录。",
+    "en": "Item records and service packets provide search and pagination when there are more than eight entries. Search by title, repair reference or date, and filter by type. Expand longer descriptions in the item record. Selections in a service packet remain checked when you change pages or filters, and all selected records can be reviewed."
+  },
+  "public.guide.keep.for.yourself": {
+    "zh-CN": "自己留存",
+    "en": "Keep for yourself"
+  },
+  "public.guide.keep.full.records.pause.deadlines": {
+    "zh-CN": "保留完整资料，停止期限提醒",
+    "en": "Keep full records; pause deadlines"
+  },
+  "public.guide.keep.your.originals.first": {
+    "zh-CN": "先把原件收好。",
+    "en": "Keep your originals first. "
+  },
+  "public.guide.leave.them.blank.if.not.confirmed.and": {
+    "zh-CN": "。如果还没确认，先留空，之后可在物品详情里编辑。",
+    "en": ". Leave them blank if not confirmed and edit them in the item details later."
+  },
+  "public.guide.lists.active.items.with.deadlines.in.the": {
+    "zh-CN": "会列出未来 30 天内有截止日的在用物品。进入",
+    "en": " lists active items with deadlines in the next 30 days. Open "
+  },
+  "public.guide.model.symptoms.and.when.the.fault.appeared": {
+    "zh-CN": "型号、故障表现和出现时间",
+    "en": "model, symptoms and when the fault appeared"
+  },
+  "public.guide.move.all.items.to.a.new.account": {
+    "zh-CN": "把全部物品迁到新账户",
+    "en": "Move all items to a new account"
+  },
+  "public.guide.my.items.add.item": {
+    "zh-CN": "我的物品 → 添加物品",
+    "en": "My items → Add item"
+  },
+  "public.guide.my.items.archived": {
+    "zh-CN": "我的物品 → 已归档",
+    "en": "My items → Archived"
+  },
+  "public.guide.my.items.due.soon": {
+    "zh-CN": "我的物品 → 即将到期",
+    "en": "My items → Due soon"
+  },
+  "public.guide.no.matching.chapters.try.receipt.handoff.or": {
+    "zh-CN": "没有找到相关章节。试试“凭证”“交接”或“密码”。",
+    "en": "No matching chapters. Try “receipt”, “handoff” or “password”."
+  },
+  "public.guide.open.my.backup.restore": {
+    "zh-CN": "打开我的备份与迁移",
+    "en": "Open my backup & restore"
+  },
+  "public.guide.open.the.service.packet.from.the.item": {
+    "zh-CN": "在物品档案打开售后资料单，写下问题，选要给客服的资料、处理记录和原件。对方只要购买凭证时，不必附上其他维修记录。",
+    "en": "Open the service packet from the item record, describe the issue and select the details, service records and originals to send. If the provider only needs a receipt, there is no need to attach unrelated repair records."
+  },
+  "public.guide.open.your.item.and.add.receipts.warranty": {
+    "zh-CN": "打开自己的物品，进入「凭证与文件」添加收据、保修单或照片。支持 PDF、JPG、PNG 和 WebP。",
+    "en": "Open your item and add receipts, warranty documents or photos under Receipts & files. PDF, JPG, PNG and WebP are supported."
+  },
+  "public.guide.original.dates.are.preserved.and.upcoming.deadlines": {
+    "zh-CN": "。原来的日期会保留，尚未到期的项目重新进入期限提醒。",
+    "en": ". Original dates are preserved and upcoming deadlines return to reminders."
+  },
+  "public.guide.originals.records.and.existing.handoff.cards.are": {
+    "zh-CN": "。原件、记录和原来的交接卡会保留，从在用清单、到期提醒和后续导出的期限日历中移除。归档不改变交接卡的有效期，也不会替你完成交易。",
+    "en": ". Originals, records and existing handoff cards are retained, but the item leaves the active list, reminders and future calendar exports. Archiving does not change card expiry or complete a transaction for you."
+  },
+  "public.guide.page.to.export.a.personal.backup.of": {
+    "zh-CN": "页面，可导出全部物品的个人备份。",
+    "en": " page to export a personal backup of all items."
+  },
+  "public.guide.pass.an.item.to.a.buyer": {
+    "zh-CN": "转手给买家",
+    "en": "Pass an item to a buyer"
+  },
+  "public.guide.personal.backup.zip": {
+    "zh-CN": "个人备份 ZIP",
+    "en": "Personal backup ZIP"
+  },
+  "public.guide.prepare.documents.for.the.task.at.hand": {
+    "zh-CN": "按对方要处理的事准备。如果相机不开机，客服先要知道的是",
+    "en": "Prepare documents for the task at hand. If your camera will not turn on, the provider first needs the "
+  },
+  "public.guide.product.home": {
+    "zh-CN": "产品首页",
+    "en": "Product home"
+  },
+  "public.guide.purchase.details.receipts.service.history.and.deadlines": {
+    "zh-CN": "你保存的购买信息、收据、使用记录和截止日存放在当前站点的服务器，默认仅在你的账户中展示。创建交接卡后，拿到链接的人可查看你选中的内容。若开通日历订阅，拿到私密订阅链接的人也可读取在用物品的未过期截止日和对应物品名称。制作售后资料单时，由你决定写入哪些信息和附上哪些原件。导出的资料保存在你的设备，发送给商家也由你操作。",
+    "en": "Purchase details, receipts, service history and deadlines are stored on this site's server and shown only within your account by default. A handoff link allows anyone with the link to view your selected content. If calendar subscriptions are enabled, anyone with the private subscription link may also read active items' upcoming deadlines and names. You choose what information and originals go into a service packet. Exported materials are saved on your device; sending them to a retailer is your choice."
+  },
+  "public.guide.receipts.records.and.reminders": {
+    "zh-CN": "凭证、记录、到期提醒",
+    "en": "Receipts, records and reminders"
+  },
+  "public.guide.recipients.can.view.the.card.or.sign": {
+    "zh-CN": "收件人可查看卡片，也可登录后把物品收进自己的档案，独立补充资料。",
+    "en": "Recipients can view the card or sign in to save the item in their own library and add details independently."
+  },
+  "public.guide.recover.access.and.manage.your.account": {
+    "zh-CN": "恢复访问与管理账户",
+    "en": "Recover access and manage your account"
+  },
+  "public.guide.recover.account": {
+    "zh-CN": "找回账户",
+    "en": "Recover account"
+  },
+  "public.guide.repairs.returns": {
+    "zh-CN": "报修与退换",
+    "en": "Repairs & returns"
+  },
+  "public.guide.restore.as.active": {
+    "zh-CN": "恢复为在用",
+    "en": "Restore as active"
+  },
+  "public.guide.results.one": {
+    "zh-CN": "找到 {count} 个章节",
+    "en": "{count} chapter found"
+  },
+  "public.guide.results.other": {
+    "zh-CN": "找到 {count} 个章节",
+    "en": "{count} chapters found"
+  },
+  "public.guide.return.and.warranty.deadlines": {
+    "zh-CN": "退货截止日、保修截止日",
+    "en": "return and warranty deadlines"
+  },
+  "public.guide.return.to.the.same.item.and.choose": {
+    "zh-CN": "回到同一件物品，在「使用记录 → 记一笔」中写下送修或取回日期、商家的处理结果。下次遇到同一问题，从这里挑出相关记录即可。",
+    "en": "Return to the same item and choose Service history → Add record to note drop-off or collection dates and the provider's outcome. Select the relevant records here if the issue recurs."
+  },
+  "public.guide.returning.to.an.open.item.refreshes.its": {
+    "zh-CN": "返回已打开的物品档案时会读取最新资料，并保持现有记录的阅读位置；记录移除后返回相邻的可用记录或所在区域。正在填写的表单不会被替换；保存时按最新版本核对冲突。若删除确认中发现记录已修改，会展示当前内容，由你再次决定。",
+    "en": "Returning to an open item refreshes its details while retaining your reading position. If an entry was removed, the page moves to an adjacent available entry or its section. Forms you are completing are not replaced; saving checks for conflicts against the latest version. If an entry changed during deletion confirmation, its current details are shown for a new decision."
+  },
+  "public.guide.review.before.sending": {
+    "zh-CN": "预览后再发送。",
+    "en": "Review before sending. "
+  },
+  "public.guide.save.receipt": {
+    "zh-CN": "保存购买凭证",
+    "en": "Save receipt"
+  },
+  "public.guide.search.this.guide": {
+    "zh-CN": "在本页查找",
+    "en": "Search this guide"
+  },
+  "public.guide.see.what.handoff.cards.share": {
+    "zh-CN": "查看交接卡的分享范围 →",
+    "en": "See what handoff cards share →"
+  },
+  "public.guide.see.what.needs.attention.next": {
+    "zh-CN": "看清接下来要处理什么",
+    "en": "See what needs attention next"
+  },
+  "public.guide.set.an.expiry.and.generate.a.link": {
+    "zh-CN": "选择有效期并生成链接。拿到链接的人可看到卡上内容；价格、序列号、原始附件和私人备注不在卡内。",
+    "en": "Set an expiry and generate a link. Anyone with the link can see the card. Price, serial number, original attachments and private notes are excluded."
+  },
+  "public.guide.share.the.details.you.choose": {
+    "zh-CN": "把选中的信息交给下一位",
+    "en": "Share the details you choose"
+  },
+  "public.guide.sign.in.to.the.target.account.choose": {
+    "zh-CN": "登录目标账户，在相同页面选择个人备份 ZIP。核对文件完整性、物品数量、原件数量和目标账户。",
+    "en": "Sign in to the target account, choose the personal backup ZIP on the same page, and verify file integrity, item and original counts, and the destination."
+  },
+  "public.guide.sites.that.enable.email.recovery.support.verified": {
+    "zh-CN": "开启邮件找回功能的站点支持已验证的登录邮箱。在找回账户页面选择「邮箱验证码」，并从邮箱查看验证码。只提供密钥找回的站点，或未验证过邮箱的账户，仍使用之前保存的恢复密钥。",
+    "en": "Sites that enable email recovery support verified login addresses. On Recover account, select Email code and check your inbox. On key-only sites, or for unverified email accounts, use your saved recovery key."
+  },
+  "public.guide.skip.to.the.guide": {
+    "zh-CN": "跳到使用指南",
+    "en": "Skip to the guide"
+  },
+  "public.guide.start.the.restore.after.reviewing.everything.if": {
+    "zh-CN": "全部核对后开始恢复。若恢复过程网络中断，连接恢复后重新核对账户资料，在同一浏览器登录同一目标账户，再选择原备份文件继续。",
+    "en": "Start the restore after reviewing everything. If connectivity is interrupted, verify the account when back online, sign in to the same target account in the same browser, and select the original backup file to continue."
+  },
+  "public.guide.terms.backup": {
+    "zh-CN": "备份 备份迁移 导出 导入 zip 完整档案 全部原件 恢复 新账户 更换服务器 迁移个人资料",
+    "en": "backup migration export import zip full records originals restore new account switch server transfer personal data"
+  },
+  "public.guide.terms.care": {
+    "zh-CN": "图片 PDF 保修 凭证 收据 发票 维修 保养 更正 编辑 维修编号 工单 查找 筛选 长记录 分页 报修 商家 客服 办售后 退货 换货 带去门店 材料清单 售后资料单 原件 复制 导出 下载 打印 zip",
+    "en": "image PDF warranty receipt invoice proof repair maintenance correct edit repair number service ticket work order search filter long records pagination merchant support service return exchange store materials document original copy export download print zip"
+  },
+  "public.guide.terms.dates": {
+    "zh-CN": "日历 提醒 期限 退换 退货 保修 截止 即将到期 日程 ics 订阅 链接 更新 撤销 同步",
+    "en": "calendar reminder deadline return exchange warranty expiry due schedule ics subscribe link update revoke sync"
+  },
+  "public.guide.terms.handoff": {
+    "zh-CN": "公开 私人 隐私 信息 权限 分享 转手 交接卡 收到 复制 副本 撤销 过期 链接 快照 归档 历史 在用 卖出 已售 退货 退款 恢复 停用",
+    "en": "public private privacy information permissions share resale handoff card receive copy independent revoke expired link snapshot archive history active sold return refund restore deactivate"
+  },
+  "public.guide.terms.privacy": {
+    "zh-CN": "资料 隐私 收集 个人 数据 用途 公开 分享 附件 密码 服务器 备份 cookie cookies 登录 邮箱 通知 权限 删除",
+    "en": "data privacy collection personal information use public sharing attachments password server backup cookie cookies login email notification permission delete"
+  },
+  "public.guide.terms.security": {
+    "zh-CN": "安全 账户 账号 注册 登录 忘记密码 找回 重设 密钥 恢复码 恢复密钥 离线 下载 删除 注销 设备",
+    "en": "security account register sign up login password forgotten reset key recovery recovery key code offline download delete sign out device"
+  },
+  "public.guide.terms.start": {
+    "zh-CN": "首次 首次使用 入门 添加物品 创建 注册 新建 手动 批量 导入 表格 粘贴 csv tsv excel 分类 币种 货币",
+    "en": "start getting started first add create item sign up register manual batch import spreadsheet paste csv tsv excel category currency money"
+  },
+  "public.guide.the.camera.suddenly.turned.off.during.a": {
+    "zh-CN": "「相机周五拍摄时突然关机。充满电后仍无法开机，想安排检测。」",
+    "en": "“The camera suddenly turned off during a shoot on Friday. It still will not turn on after a full charge. I would like to arrange an inspection.”"
+  },
+  "public.guide.the.export.my.item.list.section.downloads": {
+    "zh-CN": "页面的“带走我的物品清单”中，可下载可编辑的 CSV 并导入另一个物续笺账户。导入前请核对序列号和购买信息。清单中有归档时间的物品会进入「已归档」，归档时间为空时进入「在用」。CSV 不包含凭证原件和使用记录；完整材料可从各物品详情导出。如果需要迁移全部原件与记录，可以在「备份与迁移」中创建个人备份 ZIP。",
+    "en": ", the Export my item list section downloads an editable CSV for another Foliorill account. Review serial numbers and purchase details before importing. Items with an archive date go under Archived; those without one remain Active. CSVs do not include original files or service history. Export full materials from individual records, or create a personal backup ZIP under Backup & restore to migrate all originals and history."
+  },
+  "public.guide.the.name.is.always.shown.select.any": {
+    "zh-CN": "。名称始终显示；分类、品牌、型号、购买日期和保修截止日，由你勾选。",
+    "en": ". The name is always shown. Select any of category, brand, model, purchase date and warranty deadline."
+  },
+  "public.guide.the.restore.moves.item.records.not.the": {
+    "zh-CN": "恢复的是物品资料，而不是账号。原有的登录密码、恢复密钥、登录设备、交接链接和日历订阅地址均不会复制到目标账户。在新账户需要分享或订阅时，分别重新创建。",
+    "en": "The restore moves item records, not the account. Login passwords, recovery keys, signed-in devices, handoff links and calendar subscription addresses are not copied. Create new links or subscriptions from the destination account when needed."
+  },
+  "public.guide.the.selection.shows.the.current.name.and": {
+    "zh-CN": "选择资料时可以看到实际名称和各字段的值。若确认时档案已更新，会先显示最新值并要求再次核对，而不是直接生成一张不同的卡片。原先确认成功的卡片仍保留生成时的内容。",
+    "en": "The selection shows the current name and field values. If the record changed when you confirm, Foliorill shows the new values for review rather than creating a different card automatically. Previously confirmed cards retain their original contents."
+  },
+  "public.guide.to.describe.the.issue.and.attach.the": {
+    "zh-CN": "，说明问题，附上这次需要的材料。",
+    "en": " to describe the issue and attach the materials needed this time."
+  },
+  "public.guide.to.download.all.item.records.verify.the": {
+    "zh-CN": "下载全部物品资料，核对文件后，再到",
+    "en": " to download all item records. Verify the files before opening "
+  },
+  "public.guide.to.download.upcoming.deadlines.for.active.items": {
+    "zh-CN": "，下载在用物品尚未过去的截止日期（ICS 文件），再将它导入自己的日历。",
+    "en": " to download upcoming deadlines for active items as an ICS file, then import it into your calendar."
+  },
+  "public.guide.to.generate.a.private.link.and.paste": {
+    "zh-CN": "中生成私密链接，粘入支持链接订阅的日历应用。该链接会提供在用物品的未过期截止日和对应物品名称，请仅供自己使用。你可以在物续笺中换新或撤销它。日历刷新速度和通知设置由日历应用决定；只显示下载选项的站点，请使用前一种方式。",
+    "en": " to generate a private link and paste it into a compatible calendar app. The link exposes active items' upcoming deadlines and names; keep it private. You can replace or revoke it in Foliorill. Refresh speed and notifications depend on the calendar app. If the site shows only a download option, use the file method above."
+  },
+  "public.guide.to.keep.the.item.s.details.service": {
+    "zh-CN": "，把这件物品的资料、使用记录和凭证原件留在本地。",
+    "en": " to keep the item's details, service history and originals on your device."
+  },
+  "public.guide.to.share.selected.item.details.without.original": {
+    "zh-CN": "，分享选定的物品资料，不带收据原件。",
+    "en": " to share selected item details without original receipts."
+  },
+  "public.guide.try.selecting.handoff.fields": {
+    "zh-CN": "体验选择交接字段 →",
+    "en": "Try selecting handoff fields →"
+  },
+  "public.guide.try.the.interactive.demo.first": {
+    "zh-CN": "先动手试一份样例",
+    "en": "Try the interactive demo first"
+  },
+  "public.guide.try.with.the.camera.example": {
+    "zh-CN": "用相机样例试做一份",
+    "en": "Try with the camera example"
+  },
+  "public.guide.upload.a.csv.or.tsv.or.paste": {
+    "zh-CN": "，上传 CSV、TSV，或粘贴带表头的单元格。先核对列和每一行，再确认写入。",
+    "en": ", upload a CSV or TSV, or paste cells with headers. Review columns and rows before confirming the import."
+  },
+  "public.guide.use.a": {
+    "zh-CN": "用",
+    "en": "Use a "
+  },
+  "public.guide.user.guide.foliorill": {
+    "zh-CN": "使用指南 · 物续笺 Foliorill",
+    "en": "User guide · Foliorill"
+  },
+  "public.guide.verify.all.item.records.and.originals.and": {
+    "zh-CN": "核对全部物品的资料与原件，可恢复至新的空物品库。",
+    "en": "Verify all item records and originals and restore them into a new empty item library."
+  },
+  "public.guide.what.happens.if.i.edit.the.original": {
+    "zh-CN": "如果我修改了原档案，或者撤销了链接？",
+    "en": "What happens if I edit the original record or revoke a link?"
+  },
+  "public.guide.what.if.another.page.changes.an.item": {
+    "zh-CN": "另一个页面修改了档案，我正在填写售后资料单怎么办？",
+    "en": "What if another page changes an item while I am preparing a service packet?"
+  },
+  "public.guide.what.if.the.item.changes.elsewhere.while": {
+    "zh-CN": "制作交接卡时，另一个页面修改了物品怎么办？",
+    "en": "What if the item changes elsewhere while I create a handoff card?"
+  },
+  "public.guide.when.changing.devices.servers.or.accounts.there": {
+    "zh-CN": "设备、服务器或账户需要更换时，不必逐件重新录入。前往自己的",
+    "en": "When changing devices, servers or accounts, there is no need to re-enter everything. Open your "
+  },
+  "public.guide.when.you.return.to.the.packet.an": {
+    "zh-CN": "回到资料单时，如有变化会显示「档案有更新」。本次填写、查询及原来的选择会保留；展开变化清单核对更正的记录和不再可用的原件。选「核对更新」后再继续复制、打印或下载。新增的原件不会被自动勾选。",
+    "en": "When you return to the packet, an Item updated notice appears if anything has changed. Your draft, search and original selections stay intact. Expand the changes to review corrected records and unavailable originals. Choose Review update before copying, printing or downloading. New originals are not automatically selected."
+  },
+  "public.guide.which.documents.does.the.repair.provider.need": {
+    "zh-CN": "客服要资料，交哪一份？",
+    "en": "Which documents does the repair provider need?"
+  },
+  "public.guide.which.files.should.i.keep.before.deleting": {
+    "zh-CN": "删除账户前，要保留哪些文件？",
+    "en": "Which files should I keep before deleting my account?"
+  },
+  "public.guide.which.should.i.use.a.service.packet": {
+    "zh-CN": "售后资料单、交接卡和完整档案怎么选？",
+    "en": "Which should I use: a service packet, handoff card or full record?"
+  },
+  "public.guide.will.changes.made.elsewhere.appear.in.an": {
+    "zh-CN": "查看物品时，别处更新的记录会自动显示吗？",
+    "en": "Will changes made elsewhere appear in an open item record?"
+  },
+  "public.guide.your.display.name.and.email.identify.your": {
+    "zh-CN": "显示名称和邮箱用于识别你的账户；登录状态保存在此站点的 Cookie 中。开启邮件验证的站点会向你的邮箱发送注册验证码。",
+    "en": "Your display name and email identify your account. Login state is stored in a cookie on this site. If email verification is enabled, a registration code is sent to your email address."
+  },
+  "public.history.title": {
+    "zh-CN": "使用与维修记录",
+    "en": "Use and service records"
+  },
+  "public.home.2026.receipt.saved": {
+    "zh-CN": "2026 · 收据已保存",
+    "en": "2026 · Receipt saved"
+  },
+  "public.home.3.details": {
+    "zh-CN": "3 项信息",
+    "en": "3 details"
+  },
+  "public.home.3.fields": {
+    "zh-CN": "3 项",
+    "en": "3 fields"
+  },
+  "public.home.a.ready.to.send.packet": {
+    "zh-CN": "整理好的资料。",
+    "en": "a ready-to-send packet."
+  },
+  "public.home.a.record.for.everything.you.own": {
+    "zh-CN": "让生活中的每件物品有据可查。",
+    "en": "A record for everything you own."
+  },
+  "public.home.accounts.and.recovery.keys.are.managed.independently": {
+    "zh-CN": "账户和恢复密钥独立管理。物品资料默认只在账户内可见。",
+    "en": "Accounts and recovery keys are managed independently. Item records are visible only within your account by default."
+  },
+  "public.home.active.item": {
+    "zh-CN": "在用物品",
+    "en": "Active item"
+  },
+  "public.home.actual.workspace": {
+    "zh-CN": "实际工作台",
+    "en": "Actual workspace"
+  },
+  "public.home.all.items.are.fictional.examples": {
+    "zh-CN": "物品均为虚构示例",
+    "en": "All items are fictional examples"
+  },
+  "public.home.always.included": {
+    "zh-CN": "始终显示",
+    "en": "Always included"
+  },
+  "public.home.amount.paid": {
+    "zh-CN": "实付金额",
+    "en": "Amount paid"
+  },
+  "public.home.appliances": {
+    "zh-CN": "家用电器",
+    "en": "Appliances"
+  },
+  "public.home.back.up.your.items.original.files.and": {
+    "zh-CN": "全部物品、原件和使用记录可整理成个人备份，在新的空账户中恢复；单件也能按需下载。",
+    "en": "Back up your items, original files and service history together, then restore into a new empty account. Individual item archives are also available."
+  },
+  "public.home.camera.service.workspace.and.an.example.service": {
+    "zh-CN": "相机售后工作台及可生成的资料单样例。",
+    "en": "Camera service workspace and an example service sheet."
+  },
+  "public.home.can.i.still.find.records.for.items": {
+    "zh-CN": "卖出或退货以后，原来的资料还找得到吗？",
+    "en": "Can I still find records for items I sold or returned?"
+  },
+  "public.home.can.i.try.it.before.creating.an": {
+    "zh-CN": "我可以先体验，再创建账户吗？",
+    "en": "Can I try it before creating an account?"
+  },
+  "public.home.category.brand.model": {
+    "zh-CN": "分类、品牌、型号",
+    "en": "Category, brand, model"
+  },
+  "public.home.choose.fields.set.an.expiry.and.revoke": {
+    "zh-CN": "交接卡可以选择字段、设置有效期并提前撤销；接收者保存的副本相互独立。",
+    "en": "Choose fields, set an expiry and revoke handoff cards early. Copies saved by recipients remain independent."
+  },
+  "public.home.choose.handoff.details": {
+    "zh-CN": "选择交接范围",
+    "en": "Choose handoff details"
+  },
+  "public.home.choose.how.to.send": {
+    "zh-CN": "按场景取用",
+    "en": "Choose how to send"
+  },
+  "public.home.choose.the.information.and.receipts.needed.for": {
+    "zh-CN": "先选择这次售后需要的信息和凭证。说明单随选择实时更新，核对之后就可以直接复制、打印或下载。",
+    "en": "Choose the information and receipts needed for this repair. The service sheet updates as you select; review it, then copy, print or download it."
+  },
+  "public.home.choose.what.to.share": {
+    "zh-CN": "自己选择分享范围",
+    "en": "Choose what to share"
+  },
+  "public.home.coffee.maker": {
+    "zh-CN": "咖啡机",
+    "en": "Coffee maker"
+  },
+  "public.home.compact.camera": {
+    "zh-CN": "便携相机",
+    "en": "Compact camera"
+  },
+  "public.home.copy.the.text.print.the.sheet.or": {
+    "zh-CN": "复制文字、打印说明，或下载含原件的资料包。",
+    "en": "Copy the text, print the sheet, or download a packet with originals."
+  },
+  "public.home.create.an.item.record": {
+    "zh-CN": "物品入档",
+    "en": "Create an item record"
+  },
+  "public.home.create.an.item.record.a591c7": {
+    "zh-CN": "创建物品档案",
+    "en": "Create an item record"
+  },
+  "public.home.data.privacy": {
+    "zh-CN": "资料与隐私 →",
+    "en": "Data & privacy →"
+  },
+  "public.home.dates": {
+    "zh-CN": "期限",
+    "en": "Dates"
+  },
+  "public.home.deadline.card": {
+    "zh-CN": "期限卡",
+    "en": "Deadline card"
+  },
+  "public.home.demo.preview": {
+    "zh-CN": "示例预览",
+    "en": "Demo preview"
+  },
+  "public.home.describe.the.issue": {
+    "zh-CN": "写清问题",
+    "en": "Describe the issue"
+  },
+  "public.home.describe.the.shutter.issue.then.choose.what": {
+    "zh-CN": "先写清快门故障，再选择需要交给客服的资料。原始收据由你决定是否随附。",
+    "en": "Describe the shutter issue, then choose what to give the repair provider. You decide whether to include the original receipt."
+  },
+  "public.home.deserves.a.record": {
+    "zh-CN": "都值得有据可查。",
+    "en": "deserves a record."
+  },
+  "public.home.download.original.receipts": {
+    "zh-CN": "原始凭证可下载",
+    "en": "Download original receipts"
+  },
+  "public.home.everything.ready.when.you.need.it": {
+    "zh-CN": "收齐资料，有需要时直接查",
+    "en": "Everything ready when you need it"
+  },
+  "public.home.everything.you.own": {
+    "zh-CN": "买来的每件东西，",
+    "en": "Everything you own "
+  },
+  "public.home.export.dates.and.lists": {
+    "zh-CN": "日历和清单可导出",
+    "en": "Export dates and lists"
+  },
+  "public.home.export.originals.and.records": {
+    "zh-CN": "原件与清单可导出",
+    "en": "Export originals and records"
+  },
+  "public.home.fieldlight.f35.s": {
+    "zh-CN": "拾光 · F35-S",
+    "en": "Fieldlight · F35-S"
+  },
+  "public.home.fieldlight.f35.s.electronics": {
+    "zh-CN": "拾光 · F35-S · 数码电子",
+    "en": "Fieldlight · F35-S · Electronics"
+  },
+  "public.home.folding.desk.lamp": {
+    "zh-CN": "折叠台灯",
+    "en": "Folding desk lamp"
+  },
+  "public.home.foliorill.is.designed.for.private.records.keep": {
+    "zh-CN": "物续笺为私人资料设计。保留原来的资料，也能在交付时选择合适的方式。",
+    "en": "Foliorill is designed for private records. Keep your originals and choose how to deliver relevant information."
+  },
+  "public.home.foliorill.is.your.private.record.library.for": {
+    "zh-CN": "物续笺 Foliorill 是你的私人用品档案库。保存收据和保修期限、整理售后资料、转手时按需交接。先体验真实的相机样例。",
+    "en": "Foliorill is your private record library for the things you own. Keep receipts and warranty dates, prepare service documents, and share selected details when passing an item on. Try the interactive camera example."
+  },
+  "public.home.foliorill.item.records.and.service.history": {
+    "zh-CN": "物续笺 Foliorill · 用品档案与售后管理",
+    "en": "Foliorill · Item records and service history"
+  },
+  "public.home.frequently.asked.questions": {
+    "zh-CN": "常见问题",
+    "en": "Frequently asked questions"
+  },
+  "public.home.from.purchase.to.handoff": {
+    "zh-CN": "从买入到离开",
+    "en": "From purchase to handoff"
+  },
+  "public.home.full.user.guide": {
+    "zh-CN": "完整使用指南",
+    "en": "Full user guide"
+  },
+  "public.home.get.started": {
+    "zh-CN": "快速开始",
+    "en": "Get started"
+  },
+  "public.home.give.your.repair.provider": {
+    "zh-CN": "给客服一份",
+    "en": "Give your repair provider "
+  },
+  "public.home.handoff": {
+    "zh-CN": "转手",
+    "en": "Handoff"
+  },
+  "public.home.handoff.026b44": {
+    "zh-CN": "交接",
+    "en": "Handoff"
+  },
+  "public.home.headphones": {
+    "zh-CN": "头戴耳机",
+    "en": "Headphones"
+  },
+  "public.home.headphones.a.computer.a.camera.or.something": {
+    "zh-CN": "耳机、电脑、相机，或是那件还在保修期的物品。",
+    "en": "Headphones, a computer, a camera, or something still under warranty."
+  },
+  "public.home.home.living": {
+    "zh-CN": "家居生活",
+    "en": "Home & living"
+  },
+  "public.home.how.do.i.bring.my.existing.spreadsheets": {
+    "zh-CN": "我以前有表格和收据，怎样搬过来？",
+    "en": "How do I bring my existing spreadsheets and receipts?"
+  },
+  "public.home.import.multiple.items.from.csv.or.tsv": {
+    "zh-CN": "CSV 或 TSV 可一次导入多件物品。收据照片和 PDF 可添加进对应档案。有物续笺个人备份时，也可以从备份恢复全部物品资料。",
+    "en": "Import multiple items from CSV or TSV in one go. Attach receipt photos and PDFs to their item records. A Foliorill personal backup can also restore your item records."
+  },
+  "public.home.interactive.item.record.preview": {
+    "zh-CN": "物品档案交互预览",
+    "en": "Interactive item record preview"
+  },
+  "public.home.item.library": {
+    "zh-CN": "物品清单",
+    "en": "Item library"
+  },
+  "public.home.item.lifecycle": {
+    "zh-CN": "物品生命周期",
+    "en": "Item lifecycle"
+  },
+  "public.home.item.name": {
+    "zh-CN": "物品名称",
+    "en": "Item name"
+  },
+  "public.home.item.record": {
+    "zh-CN": "物品档案",
+    "en": "Item record"
+  },
+  "public.home.keep.receipts.warranty.dates.and.service.history": {
+    "zh-CN": "保存收据、保修期限与维修经历。想报修时直接整理客服需要的资料，转手时只分享你选的信息。",
+    "en": "Keep receipts, warranty dates and service history. Gather the documents a repair provider needs, and share only the details you choose when passing an item on."
+  },
+  "public.home.keep.the.retailer.amount.and.purchase.date": {
+    "zh-CN": "把商家、金额和购买日期记在一处，原始收据也随档案保存。",
+    "en": "Keep the retailer, amount and purchase date in one place, alongside the original receipt."
+  },
+  "public.home.keep.them.close.take.them.with.you": {
+    "zh-CN": "留在身边，也随时带走。",
+    "en": "Keep them close. Take them with you."
+  },
+  "public.home.learn.about.backup.and.restore": {
+    "zh-CN": "了解备份与迁移 →",
+    "en": "Learn about backup and restore →"
+  },
+  "public.home.learn.about.deadlines": {
+    "zh-CN": "了解期限管理",
+    "en": "Learn about deadlines"
+  },
+  "public.home.model.purchase.date": {
+    "zh-CN": "型号、购买日期",
+    "en": "Model, purchase date"
+  },
+  "public.home.needs.no.login.you.can.check.a": {
+    "zh-CN": "无需登录，能查收据、做售后资料单和交接卡。示例修改只保留在本次页面。",
+    "en": " needs no login; you can check a receipt, create a service packet and make a handoff card. Changes to the demo stay on this page."
+  },
+  "public.home.not.selected": {
+    "zh-CN": "未选择",
+    "en": "Not selected"
+  },
+  "public.home.one.item.four.moments": {
+    "zh-CN": "同一件物品 · 四个时刻",
+    "en": "One item · Four moments"
+  },
+  "public.home.one.record.every.step": {
+    "zh-CN": "一个档案，处理每一步。",
+    "en": "One record, every step."
+  },
+  "public.home.open.and.try": {
+    "zh-CN": "打开并操作",
+    "en": "Open and try"
+  },
+  "public.home.open.the.interactive.service.packet.example": {
+    "zh-CN": "打开可操作的售后资料单样例",
+    "en": "Open the interactive service packet example"
+  },
+  "public.home.organize.my.items": {
+    "zh-CN": "整理我的物品",
+    "en": "Organize my items"
+  },
+  "public.home.pass.the.relevant.details.along": {
+    "zh-CN": "转手，资料跟着走。",
+    "en": "Pass the relevant details along."
+  },
+  "public.home.phaseHandoffCaption": {
+    "zh-CN": "转手时只给对方用得上的信息",
+    "en": "Share what the next owner needs"
+  },
+  "public.home.phaseHandoffCount": {
+    "zh-CN": "03 项",
+    "en": "03 details"
+  },
+  "public.home.phaseHandoffDetails": {
+    "zh-CN": "示例 · 可选择要分享的字段",
+    "en": "Example · Choose which fields to share"
+  },
+  "public.home.phaseHandoffScope": {
+    "zh-CN": "交接范围",
+    "en": "Sharing scope"
+  },
+  "public.home.phaseNameAlways": {
+    "zh-CN": "名称始终显示",
+    "en": "Name always included"
+  },
+  "public.home.phaseOptional": {
+    "zh-CN": "自行选择是否附上",
+    "en": "Optional"
+  },
+  "public.home.phaseOriginal": {
+    "zh-CN": "原始凭证",
+    "en": "Original receipt"
+  },
+  "public.home.phaseProblem": {
+    "zh-CN": "本次问题",
+    "en": "Current issue"
+  },
+  "public.home.phaseProblemDetails": {
+    "zh-CN": "快门异常 · 两项资料已选",
+    "en": "Shutter fault · 2 details selected"
+  },
+  "public.home.phaseRecipientDetails": {
+    "zh-CN": "接收人能看见的资料",
+    "en": "Details visible to the recipient"
+  },
+  "public.home.phaseSelected": {
+    "zh-CN": "2 项已选",
+    "en": "2 selected"
+  },
+  "public.home.phaseServiceCaption": {
+    "zh-CN": "把这次需要的材料交给客服",
+    "en": "Send only the materials needed for service"
+  },
+  "public.home.phaseServiceTitle": {
+    "zh-CN": "本次售后资料单",
+    "en": "Service packet"
+  },
+  "public.home.preview.features.by.task": {
+    "zh-CN": "按任务预览真实软件功能",
+    "en": "Preview features by task"
+  },
+  "public.home.preview.open.the.demo.to.try.the": {
+    "zh-CN": "示例预览 · 打开样例可以实际操作",
+    "en": "Preview · Open the demo to try the tools"
+  },
+  "public.home.preview.selected.originals.while.keeping.your.complete": {
+    "zh-CN": "预览所选原件，保留自己的完整资料。",
+    "en": "Preview selected originals while keeping your complete record."
+  },
+  "public.home.private.by.default": {
+    "zh-CN": "档案默认私有",
+    "en": "Private by default"
+  },
+  "public.home.private.item.library.by.default": {
+    "zh-CN": "默认私人物品库",
+    "en": "Private item library by default"
+  },
+  "public.home.purchase.receipt": {
+    "zh-CN": "购买收据",
+    "en": "Purchase receipt"
+  },
+  "public.home.purchase.record": {
+    "zh-CN": "购买记录",
+    "en": "Purchase record"
+  },
+  "public.home.purchase.warranty": {
+    "zh-CN": "购买与保修",
+    "en": "Purchase & warranty"
+  },
+  "public.home.real.workspace.fictional.camera.record": {
+    "zh-CN": "实际操作界面 · 虚构相机档案",
+    "en": "Real workspace · Fictional camera record"
+  },
+  "public.home.receipt.png": {
+    "zh-CN": "收据.png",
+    "en": "Receipt.png"
+  },
+  "public.home.record": {
+    "zh-CN": "入档",
+    "en": "Record"
+  },
+  "public.home.record.details": {
+    "zh-CN": "档案里的资料",
+    "en": "Record details"
+  },
+  "public.home.record.index": {
+    "zh-CN": "档案索引",
+    "en": "Record index"
+  },
+  "public.home.return.and.warranty.deadlines.are.listed.separately": {
+    "zh-CN": "退货和保修分别列出。把日期加进自己的日历，不用再翻订单。",
+    "en": "Return and warranty deadlines are listed separately. Add dates to your calendar instead of searching old orders."
+  },
+  "public.home.returns.warranty": {
+    "zh-CN": "退货与保修",
+    "en": "Returns & warranty"
+  },
+  "public.home.sample.deadline.card": {
+    "zh-CN": "期限卡示例",
+    "en": "Sample deadline card"
+  },
+  "public.home.sample.handoff.card": {
+    "zh-CN": "物品交接卡示例",
+    "en": "Sample handoff card"
+  },
+  "public.home.sample.issue": {
+    "zh-CN": "示例问题",
+    "en": "Sample issue"
+  },
+  "public.home.sample.purchase.receipt": {
+    "zh-CN": "购买收据示例",
+    "en": "Sample purchase receipt"
+  },
+  "public.home.sample.record": {
+    "zh-CN": "示例档案",
+    "en": "Sample record"
+  },
+  "public.home.sample.service.packet": {
+    "zh-CN": "售后资料单示例",
+    "en": "Sample service packet"
+  },
+  "public.home.see.archive.and.restore": {
+    "zh-CN": "查看归档与恢复",
+    "en": "See archive and restore"
+  },
+  "public.home.see.how.to.import": {
+    "zh-CN": "查看导入方法",
+    "en": "See how to import"
+  },
+  "public.home.see.what.is.due.at.a.glance": {
+    "zh-CN": "哪天到期，一眼看清。",
+    "en": "See what is due at a glance."
+  },
+  "public.home.select.only.relevant.attachments": {
+    "zh-CN": "只挑这次要发的凭证",
+    "en": "Select only relevant attachments"
+  },
+  "public.home.selected.item.details": {
+    "zh-CN": "所选物品资料",
+    "en": "Selected item details"
+  },
+  "public.home.selected.sharing.fields": {
+    "zh-CN": "选择的分享字段",
+    "en": "Selected sharing fields"
+  },
+  "public.home.send.just.what.a.repair.needs": {
+    "zh-CN": "报修，只交所需资料。",
+    "en": "Send just what a repair needs."
+  },
+  "public.home.service": {
+    "zh-CN": "办售后",
+    "en": "Service"
+  },
+  "public.home.service.0787a8": {
+    "zh-CN": "售后",
+    "en": "Service"
+  },
+  "public.home.service.repairs": {
+    "zh-CN": "售后与维修",
+    "en": "Service & repairs"
+  },
+  "public.home.share.the.brand.and.model.with.the": {
+    "zh-CN": "给下一位看品牌和型号即可。没选中的购买凭证、序列号和个人备注都不会出现在这张卡上。",
+    "en": "Share the brand and model with the next owner. Unselected receipts, serial numbers and personal notes stay off the card."
+  },
+  "public.home.shutter.fault": {
+    "zh-CN": "快门异常",
+    "en": "Shutter fault"
+  },
+  "public.home.start.with.a.purchase.record.then.keep": {
+    "zh-CN": "先按购买记录建档，再把期限、凭证与维修经历持续补在同一件物品上。不必为了每次售后重新整理。",
+    "en": "Start with a purchase record, then keep deadlines, receipts and service history together. No need to organize your documents from scratch for each repair."
+  },
+  "public.home.start.with.one.thing.you.own": {
+    "zh-CN": "从手边一件物品开始。",
+    "en": "Start with one thing you own."
+  },
+  "public.home.start.with.the.receipt": {
+    "zh-CN": "买到手，先留凭证。",
+    "en": "Start with the receipt."
+  },
+  "public.home.the.interactive.demo": {
+    "zh-CN": "互动样例",
+    "en": " The interactive demo"
+  },
+  "public.home.this.selection": {
+    "zh-CN": "本次选择",
+    "en": "This selection"
+  },
+  "public.home.try.a.handoff": {
+    "zh-CN": "体验物品交接 →",
+    "en": "Try a handoff →"
+  },
+  "public.home.try.a.service.packet": {
+    "zh-CN": "试做售后资料单",
+    "en": "Try a service packet"
+  },
+  "public.home.try.a.service.packet.60a22b": {
+    "zh-CN": "体验售后资料单",
+    "en": "Try a service packet"
+  },
+  "public.home.try.an.item.handoff": {
+    "zh-CN": "体验物品交接",
+    "en": "Try an item handoff"
+  },
+  "public.home.try.an.item.record": {
+    "zh-CN": "体验购买档案",
+    "en": "Try an item record"
+  },
+  "public.home.try.without.signing.in": {
+    "zh-CN": "免登录体验",
+    "en": "Try without signing in"
+  },
+  "public.home.view.purchase.record": {
+    "zh-CN": "查看购买档案",
+    "en": "View purchase record"
+  },
+  "public.home.what.happened.what.you.need.and.related": {
+    "zh-CN": "故障现象、处理诉求和相关使用记录。",
+    "en": "What happened, what you need and related service records."
+  },
+  "public.home.yes": {
+    "zh-CN": "可以。",
+    "en": "Yes. "
+  },
+  "public.home.yes.archive.the.item.to.keep.its": {
+    "zh-CN": "可以归档，历史材料继续保留，原物品不再进入在用清单和新的期限日历。",
+    "en": "Yes. Archive the item to keep its history while removing it from the active list and future deadline exports."
+  },
+  "public.home.your.private.item.records": {
+    "zh-CN": "你的私人用品档案库",
+    "en": "Your private item records"
+  },
+  "public.home.your.records.your.choice": {
+    "zh-CN": "你的资料，由你决定",
+    "en": "Your records, your choice"
+  },
+  "public.kind.contact": {
+    "zh-CN": "联系商家",
+    "en": "Contact a retailer"
+  },
+  "public.kind.maintenance": {
+    "zh-CN": "保养",
+    "en": "Maintenance"
+  },
+  "public.kind.other": {
+    "zh-CN": "其他",
+    "en": "Other"
+  },
+  "public.kind.purchase": {
+    "zh-CN": "购买",
+    "en": "Purchase"
+  },
+  "public.kind.repair": {
+    "zh-CN": "维修",
+    "en": "Repair"
+  },
+  "public.kind.return": {
+    "zh-CN": "退换",
+    "en": "Return or exchange"
+  },
+  "public.kit.copied": {
+    "zh-CN": "已复制示例说明。",
+    "en": "Sample request copied."
+  },
+  "public.kit.count": {
+    "zh-CN": "已选 {count} 项",
+    "en": "{count} selected"
+  },
+  "public.kit.countOriginal": {
+    "zh-CN": "已选 {count} 项 · 含原件",
+    "en": "{count} selected · Original included"
+  },
+  "public.kit.documentTitle": {
+    "zh-CN": "售后资料单 · 虚构示例",
+    "en": "Service packet · Sample"
+  },
+  "public.kit.done": {
+    "zh-CN": "已生成资料单，未附原件。",
+    "en": "Service packet ready without originals."
+  },
+  "public.kit.doneOriginal": {
+    "zh-CN": "已生成资料单，附 1 份原件。",
+    "en": "Service packet ready with 1 original."
+  },
+  "public.kit.failed": {
+    "zh-CN": "未能生成资料单，请重试。",
+    "en": "Could not create the service packet. Try again."
+  },
+  "public.kit.fieldLine": {
+    "zh-CN": "{name}：{value}",
+    "en": "{name}: {value}"
+  },
+  "public.kit.itemLine": {
+    "zh-CN": "物品：{value}",
+    "en": "Item: {value}"
+  },
+  "public.kit.manualCopy": {
+    "zh-CN": "文字已选中，可以手动复制。",
+    "en": "Text selected. Copy it using your browser or device."
+  },
+  "public.kit.noteLine": {
+    "zh-CN": "问题描述：{value}",
+    "en": "Issue: {value}"
+  },
+  "public.kit.onlyName": {
+    "zh-CN": "本次仅附物品名称。",
+    "en": "Only the item name is included."
+  },
+  "public.kit.originalLine": {
+    "zh-CN": "随附原件：{value}",
+    "en": "Original attachment: {value}"
+  },
+  "public.kit.purpose": {
+    "zh-CN": "用途：维修",
+    "en": "Purpose: Repair"
+  },
+  "public.kit.related": {
+    "zh-CN": "相关记录",
+    "en": "Related records"
+  },
+  "public.kit.relatedLine": {
+    "zh-CN": "相关记录：{value}",
+    "en": "Related record: {value}"
+  },
+  "public.kit.repairTitle": {
+    "zh-CN": "维修 · 售后资料单",
+    "en": "Repair · Service packet"
+  },
+  "public.kit.summary": {
+    "zh-CN": "说明单",
+    "en": "Service sheet"
+  },
+  "public.kit.title": {
+    "zh-CN": "售后资料单",
+    "en": "Service packet"
+  },
+  "public.kit.withOriginal": {
+    "zh-CN": "说明单 + 1 份原件",
+    "en": "Summary + 1 original"
+  },
+  "public.kit.zipFile": {
+    "zh-CN": "Field35-示例售后资料单.zip",
+    "en": "Field35-sample-service-packet.zip"
+  },
+  "public.language.current": {
+    "zh-CN": "中文",
+    "en": "English"
+  },
+  "public.not-found.404.page.not.found": {
+    "zh-CN": "404 · 页面未找到",
+    "en": "404 · Page not found"
+  },
+  "public.not-found.back.home": {
+    "zh-CN": "回到首页",
+    "en": "Back home"
+  },
+  "public.not-found.catalog.index": {
+    "zh-CN": "目录 / 索引",
+    "en": "Catalog / Index"
+  },
+  "public.not-found.foliorill": {
+    "zh-CN": "物续笺 Foliorill",
+    "en": "Foliorill"
+  },
+  "public.not-found.is.no.longer.here": {
+    "zh-CN": "不在原处了。",
+    "en": "is no longer here."
+  },
+  "public.not-found.keep.the.story.of.your.things": {
+    "zh-CN": "留住物品的来历。",
+    "en": "Keep the story of your things."
+  },
+  "public.not-found.page.not.found.foliorill": {
+    "zh-CN": "页面未找到 · 物续笺 Foliorill",
+    "en": "Page not found · Foliorill"
+  },
+  "public.not-found.records.stay.with.the.item": {
+    "zh-CN": "资料随物继续",
+    "en": "Records stay with the item"
+  },
+  "public.not-found.the.link.may.have.changed.or.the": {
+    "zh-CN": "链接可能已变更，或页面已移除。回到物续笺，继续建立、管理和分享你的物品档案。",
+    "en": "The link may have changed, or the page may have been removed. Return to Foliorill to continue creating, managing and sharing your item records."
+  },
+  "public.not-found.this.page": {
+    "zh-CN": "这一页，",
+    "en": "This page "
+  },
+  "public.not-found.try.a.sample.record": {
+    "zh-CN": "先体验示例档案",
+    "en": "Try a sample record"
+  },
+  "public.pass.title": {
+    "zh-CN": "物品交接卡",
+    "en": "Handoff card"
+  },
+  "public.receipt.downloaded": {
+    "zh-CN": "已生成示例收据",
+    "en": "Sample receipt ready"
+  },
+  "public.receipt.file": {
+    "zh-CN": "示例购买收据.png",
+    "en": "Sample-receipt.png"
+  },
+  "public.receipt.hide": {
+    "zh-CN": "收起 ↑",
+    "en": "Hide ↑"
+  },
+  "public.receipt.openOriginal": {
+    "zh-CN": "打开原始收据（PNG）",
+    "en": "Open original receipt (PNG)"
+  },
+  "public.receipt.show": {
+    "zh-CN": "查看 ↓",
+    "en": "View ↓"
+  },
+  "public.sample.brand": {
+    "zh-CN": "拾光",
+    "en": "Fieldlight"
+  },
+  "public.sample.category": {
+    "zh-CN": "数码电子",
+    "en": "Electronics"
+  },
+  "public.sample.defaultProblem": {
+    "zh-CN": "按下快门后，照片偶尔无法保存。请检查快门组件并提供维修报价。",
+    "en": "Photos sometimes fail to save after pressing the shutter. Please inspect the shutter assembly and provide a repair quote."
+  },
+  "public.sample.item": {
+    "zh-CN": "Field 35 便携相机",
+    "en": "Field 35 compact camera"
+  },
+  "public.sample.maintenanceNotes": {
+    "zh-CN": "镜头和取景窗已清洁，原装腕带放回盒内。",
+    "en": "Cleaned the lens and viewfinder; returned the original strap to its box."
+  },
+  "public.sample.maintenanceTitle": {
+    "zh-CN": "清洁镜头，更换腕带",
+    "en": "Cleaned lens and replaced wrist strap"
+  },
+  "public.sample.note": {
+    "zh-CN": "原盒和腕带一同收好。",
+    "en": "Original box and wrist strap stored together."
+  },
+  "public.sample.proofFile": {
+    "zh-CN": "Field 35 购买收据.png",
+    "en": "Field 35 receipt.png"
+  },
+  "public.sample.purchaseNotes": {
+    "zh-CN": "在山间器物店购买，收据已保存。",
+    "en": "Purchased at Hillside Goods. Original receipt saved."
+  },
+  "public.sample.purchaseTitle": {
+    "zh-CN": "购入相机",
+    "en": "Purchased camera"
+  },
+  "public.sample.shop": {
+    "zh-CN": "山间器物店",
+    "en": "Hillside Goods"
+  },
+  "public.tab.handoff": {
+    "zh-CN": "物品交接",
+    "en": "Handoff"
+  },
+  "public.tab.history": {
+    "zh-CN": "维修记录",
+    "en": "History"
+  },
+  "public.tab.record": {
+    "zh-CN": "购买档案",
+    "en": "Record"
+  },
+  "public.tab.service": {
+    "zh-CN": "售后资料",
+    "en": "Service"
+  },
+  "nav.product.caption": {
+    "zh-CN": "产品导航",
+    "en": "Product navigation"
+  },
+  "nav.workspace.caption": {
+    "zh-CN": "工作区导航",
+    "en": "Workspace navigation"
+  }
+}

@@ -1,4 +1,6 @@
 import { play, cancel, cancelWithin, reduced } from "./motion-runtime.js";
+import {t} from "./locale.js";
+import {esc} from "./showcase/files.js";
 
 // A bounded image stage: the actual original remains the sole image element.
 // Scrolling is native on touch, keyboard and wheels; a mouse can drag the
@@ -6,17 +8,17 @@ import { play, cancel, cancelWithin, reduced } from "./motion-runtime.js";
 export function mountReceiptReader(host) {
   let img = null, fit = 1, scale = 1, fitMode = true, widthMode = false, drag = null, destroyed = false;
   const ctl = new AbortController(), { signal } = ctl;
-  host.innerHTML = `<div class="reader-toolbar" aria-label="凭证阅读控制">
-      <span class="reader-meta"><span class="reader-dot" aria-hidden="true"></span><span data-reader-status role="status">正在读取原始凭证…</span></span>
+  host.innerHTML = `<div class="reader-toolbar" aria-label="${esc(t("reader.controls"))}">
+      <span class="reader-meta"><span class="reader-dot" aria-hidden="true"></span><span data-reader-status role="status">${esc(t("reader.loading"))}</span></span>
       <div class="reader-controls">
-        <button type="button" class="btn reader-step" data-reader="out" aria-label="缩小原图" disabled>−</button>
-        <button type="button" class="btn reader-fit" data-reader="fit" disabled>适应窗口</button>
-        <button type="button" class="btn reader-step" data-reader="in" aria-label="放大原图" disabled>＋</button>
+        <button type="button" class="btn reader-step" data-reader="out" aria-label="${esc(t("reader.out"))}" disabled>−</button>
+        <button type="button" class="btn reader-fit" data-reader="fit" disabled>${esc(t("reader.fit"))}</button>
+        <button type="button" class="btn reader-step" data-reader="in" aria-label="${esc(t("reader.in"))}" disabled>＋</button>
         <output data-reader-scale aria-live="polite">—</output>
       </div>
     </div>
-    <div class="reader-stage" tabindex="0" role="region" aria-label="原始凭证阅读区域，可滚动查看放大后的图片">
-      <div class="reader-canvas"><p class="reader-placeholder" role="status">正在打开凭证…</p></div>
+    <div class="reader-stage" tabindex="0" role="region" aria-label="${esc(t("reader.region"))}">
+      <div class="reader-canvas"><p class="reader-placeholder" role="status">${esc(t("reader.opening"))}</p></div>
     </div>`;
   const stage=host.querySelector(".reader-stage"), canvas=host.querySelector(".reader-canvas"),
         note=host.querySelector("[data-reader-status]"), readout=host.querySelector("[data-reader-scale]"),
@@ -51,7 +53,7 @@ export function mountReceiptReader(host) {
     readout.textContent=Math.round(scale*100)+"%";
     minus.disabled=scale<=fit+.002;plus.disabled=scale>=maximum()-.002;
     reset.disabled=minus.disabled&&!longDocument();
-    reset.textContent=minus.disabled&&longDocument()?"适应宽度":"适应窗口";
+    reset.textContent=minus.disabled&&longDocument()?t("reader.width"):t("reader.fit");
     stage.classList.toggle("reader-magnified",!minus.disabled);
   }
   function resize(){
@@ -121,13 +123,13 @@ export function mountReceiptReader(host) {
     if(img){img.removeAttribute("src");img=null;}
     canvas.replaceChildren();
     const p=document.createElement("p");p.className="reader-placeholder";p.setAttribute("role","status");p.textContent=message;
-    canvas.append(p);note.textContent="暂未打开";readout.textContent="—";
+    canvas.append(p);note.textContent=t("reader.closed");readout.textContent="—";
     [minus,plus,reset].forEach(b=>b.disabled=true);
   }
   function show(url,filename){
     if(destroyed)return;
     img=new Image();img.alt=filename;img.draggable=false;
-    img.addEventListener("error",()=>fail("凭证暂时无法显示，可下载原件。"),{signal,once:true});
+    img.addEventListener("error",()=>fail(t("reader.unavailable")),{signal,once:true});
     img.addEventListener("load",()=>{
       if(!ready())return;
       canvas.replaceChildren(img);refreshFit();

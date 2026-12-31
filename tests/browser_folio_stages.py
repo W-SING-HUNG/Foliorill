@@ -65,14 +65,14 @@ def check(browser,origin,artifacts):
             assert not errors,(name,errors);assert len(loaded)==1,(name,loaded)
             details.append({'device':name,'width':width,'height':height,'distinctShapes':drawn,'targets':sizes['record'],'reducedShapes':still,'localSvgLibraryRequests':len(loaded)})
         finally:context.close()
-    context=browser.new_context(viewport={'width':390,'height':844},has_touch=True)
+    context=browser.new_context(locale="zh-CN",viewport={'width':390,'height':844},has_touch=True)
     try:
         page=context.new_page();page.route('**/vendor/d3-interpolate-path-*',lambda r:r.abort())
         page.goto(origin+'/#how');page.locator('#folio-tab-service').click();expect(page.locator('#folio-service')).to_be_visible()
         page.locator('#folio-service .folio-go').click();expect(page).to_have_url(origin+'/demo#service-kit')
         expect(page.locator('#panel-service-kit')).to_be_visible()
     finally:context.close()
-    context=browser.new_context(java_script_enabled=False,viewport={'width':390,'height':844})
+    context=browser.new_context(locale="zh-CN",java_script_enabled=False,viewport={'width':390,'height':844})
     try:
         page=context.new_page();page.goto(origin+'/#how')
         for key,url in LINKS.items():

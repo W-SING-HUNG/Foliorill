@@ -1,4 +1,6 @@
 import {cancel, cancelWithin, enter, play, stagger} from './motion-runtime.js';
+import {t} from './locale.js';
+import {esc} from './showcase/files.js';
 
 const MAX_FILES = 12;
 const MAX_BYTES = 12 * 1024 * 1024;
@@ -12,10 +14,10 @@ const removeIcon = svg('<path d="m7 7 10 10m0-10L7 17"/>');
 const documentIcon = svg('<path d="M14 3H6a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5V8.5L14 3Z"/><path d="M14 3v6h5M8.5 13h7M8.5 16.5h4.5"/>');
 
 export function intakeContent() {
-  return '<div class="receipt-intake"><p class="intake-intro">把发票、保修卡和维修单放进同一份档案。</p>' +
-    '<label class="intake-drop"><span class="intake-folder">'+addIcon+'</span><span class="intake-drop-copy"><strong>选择原始文件</strong><small><span class="intake-pointer">也可将文件拖到这里 · </span>支持多选和追加</small></span><input type="file" name="file" aria-label="选择原始文件" aria-describedby="intake-hint" accept="'+accepted+'" multiple autofocus></label>' +
-    '<p class="intake-hint" id="intake-hint">PDF、JPG、PNG、WebP，每份不超过 12&nbsp;MiB。</p>' +
-    '<section class="intake-ledger" aria-label="所选文件"><div class="intake-legend"><strong>本次文件</strong><span data-intake-cap></span></div><div class="intake-progress" hidden><span data-intake-progress-label></span><div class="intake-progress-track" role="progressbar" aria-label="本次确认入档" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0"><span class="intake-progress-fill" aria-hidden="true"></span></div></div><ol class="intake-list"></ol><p data-intake-empty>选好的文件会列在这里，确认后再保存。</p></section>' +
+  return '<div class="receipt-intake"><p class="intake-intro">'+esc(t("intake.intro"))+'</p>' +
+    '<label class="intake-drop"><span class="intake-folder">'+addIcon+'</span><span class="intake-drop-copy"><strong>'+esc(t("intake.choose"))+'</strong><small><span class="intake-pointer">'+esc(t("intake.drag"))+'</span>'+esc(t("intake.multi"))+'</small></span><input type="file" name="file" aria-label="'+esc(t("intake.choose"))+'" aria-describedby="intake-hint" accept="'+accepted+'" multiple autofocus></label>' +
+    '<p class="intake-hint" id="intake-hint">'+esc(t("intake.allowed"))+'</p>' +
+    '<section class="intake-ledger" aria-label="'+esc(t("intake.selected"))+'"><div class="intake-legend"><strong>'+esc(t("intake.batch"))+'</strong><span data-intake-cap></span></div><div class="intake-progress" hidden><span data-intake-progress-label></span><div class="intake-progress-track" role="progressbar" aria-label="'+esc(t("intake.confirmed"))+'" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0"><span class="intake-progress-fill" aria-hidden="true"></span></div></div><ol class="intake-list"></ol><p data-intake-empty>'+esc(t("intake.empty"))+'</p></section>' +
     '<p class="intake-message" role="status" aria-live="polite" aria-atomic="true"></p></div>';
 }
 
@@ -23,9 +25,9 @@ function compactSize(n) {
   return n < 1024 ? n+' B' : n < 1024*1024 ? Math.ceil(n/1024)+' KB' : +(n/(1024*1024)).toFixed(1)+' MiB';
 }
 function validate(file) {
-  if (!file.size) return '文件为空';
-  if (file.size > MAX_BYTES) return '超过 12 MiB';
-  if (!validName.test(file.name) && !media.has(file.type)) return '不支持这种格式';
+  if (!file.size) return t("intake.emptyFile");
+  if (file.size > MAX_BYTES) return t("intake.tooLarge");
+  if (!validName.test(file.name) && !media.has(file.type)) return t("intake.unsupported");
   return '';
 }
 // Files from different folders may have identical names, dates, and lengths.
@@ -68,10 +70,10 @@ export function mountReceiptIntake(form, {savedCount, sendFile, active, onDirty,
     const total=rows.length, confirmed=rows.filter(r=>r.state==='saved').length;
     progress.hidden=!total;
     const next=total?confirmed/total:0;
-    progressLabel.textContent='本次确认入档 '+confirmed+' / '+total+' 份';
+    progressLabel.textContent=t("intake.progress",{confirmed,total});
     track.setAttribute('aria-valuemax',String(Math.max(1,total)));
     track.setAttribute('aria-valuenow',String(confirmed));
-    track.setAttribute('aria-valuetext',confirmed+' / '+total+' 份已确认入档');
+    track.setAttribute('aria-valuetext',t("intake.progressValue",{confirmed,total}));
     progress.dataset.tone=rows.some(r=>['error','uncertain','gone'].includes(r.state))?'issue':'normal';
     if(next===shownRatio)return;
     // A real acknowledged original, not elapsed time, drives the amount.
@@ -85,7 +87,7 @@ export function mountReceiptIntake(form, {savedCount, sendFile, active, onDirty,
   }
   function status(row, message='') {
     row.node.dataset.state = row.state;
-    row.label.textContent = ({queued:'待保存', saving:'保存中', saved:'已保存', error:'未保存', uncertain:'待核对', gone:'已移除'})[row.state];
+    row.label.textContent = ({queued:t("intake.queued"), saving:t("intake.saving"), saved:t("intake.saved"), error:t("intake.failed"), uncertain:t("intake.review"), gone:t("intake.removed")})[row.state];
     row.reason.textContent = message;
     row.reason.hidden = !message;
     row.remove.hidden = row.state === 'saved' || row.state === 'saving';
@@ -99,14 +101,14 @@ export function mountReceiptIntake(form, {savedCount, sendFile, active, onDirty,
     const count = pendingRows().length, waiting=rows.filter(unfinished).length;
     input.disabled=busy || selecting || stored+waiting>=MAX_FILES;
     drop.dataset.full=String(stored+waiting>=MAX_FILES);
-    capacity.textContent=stored+' / '+MAX_FILES+' 份已入档';
+    capacity.textContent=t("intake.capacity",{stored,max:MAX_FILES});
     empty.hidden=!!rows.length;
-    if (!rows.length && stored>=MAX_FILES) empty.textContent='此档案已存满，可先在「凭证与文件」移除不再需要的原件。';
-    submit.textContent=busy ? '正在保存 '+transferIndex+' / '+transferCount : count ? (paused?'继续保存 ':'保存 ')+count+' 份文件' : stored>=MAX_FILES?'档案已存满':'保存文件';
+    if (!rows.length && stored>=MAX_FILES) empty.textContent=t("intake.fullHelp");
+    submit.textContent=busy ? t("intake.transfer",{index:transferIndex,total:transferCount}) : count ? t(paused?"intake.resumeCount":"intake.saveCount",{count}) : stored>=MAX_FILES?t("intake.full"):t("intake.save");
     submit.dataset.inactive=String(!count || busy || selecting);
     submit.disabled=submit.dataset.inactive==='true';
-    footerClose.textContent=busy ? (pausing?'正在暂停':'暂停后续') :
-      rows.some(r=>r.state === 'saved' || r.state === 'gone')?'关闭':'取消';
+    footerClose.textContent=busy ? (pausing?t("intake.pausing"):t("intake.pause")) :
+      rows.some(r=>r.state === 'saved' || r.state === 'gone')?t('common.close'):t('common.cancel');
     footerClose.disabled=busy && (pausing || transferIndex>=transferCount);
     const headerClose=form.querySelector('.dhead [data-act="close"]');
     if(headerClose) headerClose.disabled=busy;
@@ -120,14 +122,14 @@ export function mountReceiptIntake(form, {savedCount, sendFile, active, onDirty,
     const row={file, name:file.name, size:file.size, token:key(), state:'queued', node, mark:node.querySelector('.intake-mark'), reason:node.querySelector('.intake-reason'), label:node.querySelector('.intake-status'), remove:node.querySelector('button')};
     node.querySelector('strong').textContent=file.name;
     const suffix=(/\.([^.]+)$/.exec(file.name)||[])[1];
-    node.querySelector('small').textContent=(media.get(file.type)||suffix?.slice(0,6).toUpperCase()||'文件')+' · '+compactSize(file.size);
-    row.remove.setAttribute('aria-label','移除所选文件：'+file.name);
+    node.querySelector('small').textContent=(media.get(file.type)||suffix?.slice(0,6).toUpperCase()||t("intake.file"))+' · '+compactSize(file.size);
+    row.remove.setAttribute('aria-label',t("intake.removeLabel",{name:file.name}));
     row.remove.addEventListener('click',()=>{
       if(busy || selecting || row.state==='saved') return;
       const index=rows.indexOf(row);
       if(index===-1) return;
       rows.splice(index,1); node.remove(); row.file=null;
-      refresh(); setNote('已移出本次选择。');
+      refresh(); setNote(t("intake.removedSelection"));
       const next=rows.slice(index).find(r=>!r.remove.hidden) || rows.slice(0,index).reverse().find(r=>!r.remove.hidden);
       (next?.remove || (input.disabled? footerClose : input)).focus({preventScroll:true});
     });
@@ -142,7 +144,7 @@ export function mountReceiptIntake(form, {savedCount, sendFile, active, onDirty,
       for (const file of files) {
         if (!alive || !active()) return;
         const issue=validate(file);
-        if(issue){if(issues.length<3) issues.push(file.name+'：'+issue); continue;}
+        if(issue){if(issues.length<3) issues.push(t("intake.issue",{name:file.name,reason:issue})); continue;}
         if(stored + rows.filter(unfinished).length >=MAX_FILES){ overflow++; continue; }
         let duplicate=false;
         let fingerprint;
@@ -160,9 +162,9 @@ export function mountReceiptIntake(form, {savedCount, sendFile, active, onDirty,
       }
       const delay=stagger(18);
       added.forEach((r,n)=>enter(r.node,{distance:4,duration:200,delay:delay(n,added.length),spring:{visualDuration:.19,bounce:.03}}));
-      const messages=[added.length?'已选入 '+added.length+' 份。':'',repeated?'略过 '+repeated+' 份相同文件。':'',overflow?'另有 '+overflow+' 份超出档案容量。':'',...issues].filter(Boolean);
+      const messages=[added.length?t("intake.added",{count:added.length}):'',repeated?t("intake.duplicate",{count:repeated}):'',overflow?t("intake.overflow",{count:overflow}):'',...issues].filter(Boolean);
       setNote(messages.join(' '),overflow||issues.length?'issue':'');
-    } catch { if(alive) setNote('部分文件无法读取，请重新选择。','issue'); }
+    } catch { if(alive) setNote(t("intake.readFailed"),'issue'); }
     finally {selecting=false; if(alive){input.value=''; refresh();}}
   }
   input.addEventListener('change',()=>{void add(Array.from(input.files));});
@@ -179,7 +181,7 @@ export function mountReceiptIntake(form, {savedCount, sendFile, active, onDirty,
     event.preventDefault();event.stopPropagation();
     if(transferIndex>=transferCount || pausing)return;
     pausing=true;
-    setNote('当前文件保存后暂停，余下的文件保留在列表中。');
+    setNote(t("intake.pauseAfter"));
     refresh();
   });
   async function save() {
@@ -187,13 +189,13 @@ export function mountReceiptIntake(form, {savedCount, sendFile, active, onDirty,
     const targets=pendingRows();
     if(!targets.length) return false;
     busy=true; pausing=false; paused=false; transferIndex=1; transferCount=targets.length; refresh();
-    setNote('正在逐份保存。');
+    setNote(t("intake.savingEach"));
     try {
       for (const [index,r] of targets.entries()) {
         if (pausing) {
           paused=true;
           const saved=rows.filter(row=>row.state==='saved').length;
-          setNote('已暂停。'+(saved?'已入档 '+saved+' 份，':'')+'余下的文件可继续保存。');
+          setNote(saved?t("intake.pausedCount",{count:saved}):t("intake.paused"));
           return false;
         }
         transferIndex=index+1;refresh();
@@ -206,25 +208,25 @@ export function mountReceiptIntake(form, {savedCount, sendFile, active, onDirty,
           const count=await sendFile(r.file,r.token);
           if(!active() || !alive) return false;
           stored=count; r.state='saved'; r.fingerprint=fingerprint; if(fingerprint) r.file=null; status(r);
-          capacity.textContent=stored+' / '+MAX_FILES+' 份已入档';
+          capacity.textContent=t("intake.capacity",{stored,max:MAX_FILES});
         } catch(e) {
           if(!active() || !alive) return false;
           if (e.status===410) {
             // A deletion from another tab is authoritative. A new selection is a new action.
             r.state='gone'; r.file=null; r.fingerprint=null;
-            status(r,'这份凭证已在其他页面移除。若要再次入档，请重新选择文件。');
+            status(r,t("intake.deletedElsewhere"));
             continue;
           }
           const unknown=!e.status || e.status>=500;
           r.state=unknown&&!idempotent ? 'uncertain' : 'error';
-          const msg=r.state==='uncertain'?'请先关闭并核对档案，确认是否已保存。':unknown?'连接中断。恢复后可继续保存。':e.message;
+          const msg=r.state==='uncertain'?t("intake.uncertain"):unknown?t("intake.connection"):e.message;
           status(r,msg);
           if(unknown || [401,403,404,409,429].includes(e.status)) break;
         }
       }
       const saved = rows.filter(r=>r.state==='saved').length;
       if (rows.every(r=>r.state==='saved')) return saved;
-      setNote((saved?'已保存 '+saved+' 份。':'')+'请核对列表中的文件；已保存的不会重复提交。','issue');
+      setNote([saved?t("intake.savedCount",{count:saved}):'',t("intake.reviewList")].filter(Boolean).join(' '),'issue');
       return false;
     } finally { busy=false; if(alive) refresh(); }
   }

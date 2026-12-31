@@ -1,0 +1,20 @@
+{
+  "keys": {
+    "购入": "record.kind.purchase",
+    "保养": "record.kind.maintenance",
+    "维修": "record.kind.repair",
+    "售后": "record.kind.service",
+    "转手": "record.kind.transfer",
+    "其他": "record.kind.other",
+    "记录": "record.kind.record"
+  },
+  "aliases": {
+    "Purchase": "购入",
+    "Maintenance": "保养",
+    "Repair": "维修",
+    "Service": "售后",
+    "Handoff": "转手",
+    "Other": "其他",
+    "Record": "记录"
+  }
+}

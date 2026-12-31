@@ -7,7 +7,7 @@ from playwright.sync_api import expect
 
 
 def check_passport_summary(browser, origin):
-    owner = browser.new_context()
+    owner = browser.new_context(locale="zh-CN")
     try:
         response = owner.request.post(origin + "/api/auth/register", data={
             "name": "林禾", "email": f"passport-{uuid4().hex}@example.test",

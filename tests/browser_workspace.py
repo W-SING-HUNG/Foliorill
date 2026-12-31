@@ -188,7 +188,7 @@ def test_browser(browser, origin: str) -> None:
     save(page)
     public_url = page.locator("#share-value").input_value()
     assert "/p/" in public_url
-    visitor = browser.new_context()
+    visitor = browser.new_context(locale="zh-CN")
     public = visitor.new_page()
     public.goto(public_url)
     expect(public.locator("body")).to_contain_text("半格胶片相机")

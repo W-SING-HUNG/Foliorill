@@ -59,7 +59,7 @@ def exercise(browser,base,server):
     expect(page).to_have_url(re.compile("/app$"))
     item=ctx.request.post(base+"/api/items",data={"name":"找回账户后仍在的示例档案"}).json()["item"]
     owner=ctx.request.get(base+"/api/auth/me").json()["user"]["id"]
-    other=browser.new_context()
+    other=browser.new_context(locale="zh-CN")
     assert other.request.post(base+"/api/auth/login",data={"email":address,"password":PASSWORD}).status==200
     page.goto(base+"/account")
     expect(page.locator("#recovery-method-note")).to_contain_text("邮箱验证码或恢复密钥")

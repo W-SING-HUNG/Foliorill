@@ -9,8 +9,8 @@ PDF=b"%PDF-1.4\n% synthetic original\n%%EOF\n"
 
 def run(browser,origin,width):
     touch=width!=1440
-    context=browser.new_context(viewport={"width":width,"height":{390:844,820:1180,1440:900}[width]},has_touch=touch,is_mobile=touch,reduced_motion="reduce")
-    peer=browser.new_context()
+    context=browser.new_context(locale="zh-CN",viewport={"width":width,"height":{390:844,820:1180,1440:900}[width]},has_touch=touch,is_mobile=touch,reduced_motion="reduce")
+    peer=browser.new_context(locale="zh-CN")
     def request(method,path,ctx=peer,**kw):
         reply=getattr(ctx.request,method)(origin+path,**kw)
         assert reply.ok,(method,path,reply.status,reply.text())

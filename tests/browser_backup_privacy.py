@@ -5,7 +5,7 @@ from playwright.sync_api import expect,sync_playwright
 from browser_workspace import isolated_server
 
 def verify(browser,origin):
-    c=browser.new_context()
+    c=browser.new_context(locale="zh-CN")
     # Exercise the cross-tab fallback rather than relying on BroadcastChannel.
     c.add_init_script("Object.defineProperty(window,'BroadcastChannel',{value:undefined})")
     p=c.new_page()

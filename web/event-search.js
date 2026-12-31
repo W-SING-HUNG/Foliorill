@@ -1,7 +1,9 @@
 import { enter, cancelWithin } from "./motion-runtime.js";
+import {t,sortText} from "./locale.js";
+import {esc} from "./showcase/files.js";
 
-import { RECORD_PAGE_SIZE, matchingRecords, eventKind } from "./event-search-core.js";
-export { recordSearchState } from "./event-search-core.js";
+import { RECORD_PAGE_SIZE, matchingRecords, eventKind, recordKindLabel, canonicalRecordKind } from "./event-search-core.js";
+export { recordSearchState, recordKindLabel } from "./event-search-core.js";
 
 export function mountRecordSearch(root,config) {
   if(!root)return {updateSelection:()=>{},updateRecords:()=>{}};
@@ -15,7 +17,7 @@ export function mountRecordSearch(root,config) {
   };
 }
 function buildRecordSearch(root,{records,state,renderRows,selected,onLayout=()=>{},locked=()=>false}) {
-  const kinds=()=>[...new Set(records.map(eventKind))].sort((a,b)=>a.localeCompare(b,"zh"));
+  const kinds=()=>[...new Set(records.map(eventKind))].sort((a,b)=>sortText(recordKindLabel(a),recordKindLabel(b)));
   const searchable=records.length>RECORD_PAGE_SIZE || Boolean(state.query || state.kind);
   const results=document.createElement("div");
   results.className="record-search-results";
@@ -31,26 +33,28 @@ function buildRecordSearch(root,{records,state,renderRows,selected,onLayout=()=>
       onLayout();return true;
     }};
   }
-  root.innerHTML='<div class="record-search-controls" role="search" aria-label="使用记录筛选">'+
-    '<label><span>查找记录</span><input aria-label="查找记录" type="search" maxlength="180" placeholder="标题、维修编号、日期"></label>'+
-    '<label><span>记录类型</span><select aria-label="记录类型"></select></label></div>'+
+  root.innerHTML='<div class="record-search-controls" role="search" aria-label="'+esc(t("record.filters"))+'">'+
+    '<label><span>'+esc(t("record.search"))+'</span><input aria-label="'+esc(t("record.search"))+'" type="search" maxlength="180" placeholder="'+esc(t("record.placeholder"))+'"></label>'+
+    '<label><span>'+esc(t("record.type"))+'</span><select aria-label="'+esc(t("record.type"))+'"></select></label></div>'+
     '<div class="record-search-meta"><p class="record-search-status" role="status" aria-live="polite" tabindex="-1"></p>'+
-    '<button type="button" class="btn btn-quiet record-search-clear" hidden>清除筛选</button></div>';
+    '<button type="button" class="btn btn-quiet record-search-clear" hidden>'+esc(t("record.clear"))+'</button></div>';
   root.append(results);
   const footer=document.createElement("div");
   footer.className="record-search-pages";
-  footer.innerHTML='<button type="button" class="btn" data-record-page="-1">上一页</button><span></span><button type="button" class="btn" data-record-page="1">下一页</button>';
+  footer.innerHTML='<button type="button" class="btn" data-record-page="-1">'+esc(t("record.previous"))+'</button><span></span><button type="button" class="btn" data-record-page="1">'+esc(t("record.next"))+'</button>';
   root.append(footer);
   const status=root.querySelector(".record-search-status"), search=root.querySelector("input"),
     selector=root.querySelector("select"), clear=root.querySelector(".record-search-clear"),
     previous=footer.querySelector('[data-record-page="-1"]'), next=footer.querySelector('[data-record-page="1"]');
   function fillKinds(){
+    if(state.kind)state.kind=canonicalRecordKind(state.kind);
     const choices=kinds();
     // Keep the user's chosen type even if its last record was removed in
     // another session. An empty result is clearer than silently changing it.
     if(state.kind&&!choices.includes(state.kind))choices.push(state.kind);
     const values=Array.from(selector.options,o=>o.value);
-    if(values.join('\u0000')!==['',...choices].join('\u0000'))selector.replaceChildren(new Option("全部类型",""),...choices.map(kind=>new Option(kind,kind)));
+    if(values.join('\u0000')!==['',...choices].join('\u0000'))selector.replaceChildren(new Option(t("record.all"),""),...choices.map(kind=>new Option(recordKindLabel(kind),kind)));
+    for(const option of selector.options)option.textContent=option.value?recordKindLabel(option.value):t("record.all");
     selector.value=state.kind;
   }
   fillKinds();search.value=state.query;
@@ -64,17 +68,17 @@ function buildRecordSearch(root,{records,state,renderRows,selected,onLayout=()=>
       return part;
     };
     status.replaceChildren();
-    if (matched) status.append(count("第 "+(start+1)+"–"+(start+visible.length)+" 条，"),count("共 "+matched+" 条"));
-    else status.append(count("找到 0 条"));
-    if(matched!==total)status.append(count("（全部 "+total+" 条）"));
+    if (matched) status.append(count(t("record.range",{start:start+1,end:start+visible.length})),count(t("record.total",{count:matched})));
+    else status.append(count(t("record.zero")));
+    if(matched!==total)status.append(count(t("record.allCount",{count:total})));
     const chosen=selected?.();
     if (chosen) {
       const inside=visible.filter(record=>chosen.has(record.id)).length;
       const outside=chosen.size-inside;
       const selection=document.createElement("span");
       selection.className="record-search-selection";
-      selection.append(count("已选 "+chosen.size+" 条"+(outside?"，":"")));
-      if(outside)selection.append(count("另有 "+outside+" 条"),document.createTextNode("已选记录不在当前页"));
+      selection.append(count(t(outside?"record.selectedMore":"record.selected",{count:chosen.size})));
+      if(outside)selection.append(count(t("record.outside",{count:outside})),document.createTextNode(t("record.outsidePage")));
       status.append(selection);
     }
   }
@@ -87,11 +91,11 @@ function buildRecordSearch(root,{records,state,renderRows,selected,onLayout=()=>
     const expanded=expandedNotes(results);
     cancelWithin(results);
     results.innerHTML=visible.length ? renderRows(visible) :
-      '<p class="muted-empty record-search-empty">没有符合条件的记录。</p>';
+      '<p class="muted-empty record-search-empty">'+esc(t("record.empty"))+'</p>';
     restoreNotes(results,expanded);
     clear.hidden=!(state.query || state.kind);
     footer.hidden=pages<2;
-    footer.querySelector("span").textContent="第 "+(state.page+1)+" / "+pages+" 页";
+    footer.querySelector("span").textContent=t("record.page",{page:state.page+1,pages});
     previous.disabled=state.page===0;
     next.disabled=state.page===pages-1;
     updateSelection();

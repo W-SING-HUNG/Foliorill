@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f6f5f0"><title data-l10n="backup.title">Backup &amp; transfer · Foliorill</title><link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/design.css"><link rel="stylesheet" href="/assets/workspace-shell.css"><link rel="stylesheet" href="/assets/backup.css"></head>
+<body class="workspace-shell"><a class="skip-link" href="#main" data-l10n="backup.skip">Skip to main content</a>
+<header class="backup-top"><nav class="backup-frame" aria-label="Main navigation" data-l10n-attr="aria-label:backup.nav">
+  <a href="/" class="backup-brand"><img src="/assets/mark.svg" width="32" height="32" alt=""><span lang="zh-CN">物续笺</span> <span lang="en">Foliorill</span></a>
+  <a href="/app" data-l10n="backup.nav.items">My items</a><a href="/account" data-l10n="backup.nav.account">Account settings</a>
+</nav></header>
+<main id="main" class="backup-frame" tabindex="-1">
+  <div class="backup-loading" id="loading" role="status"><span class="backup-dot"></span><span data-l10n="backup.loading">Loading account details…</span></div>
+  <div id="backup-page" hidden>
+    <header class="backup-head"><div><span class="eyebrow" data-l10n="backup.eyebrow">DATA MANAGEMENT / PRIVATE ARCHIVE</span><h1 data-l10n="backup.heading">Backup &amp; transfer</h1><p data-l10n="backup.intro">Move your documents and item history, and restore them to a new account or server.</p></div><a class="btn" href="/app" data-l10n="backup.back">Back to item library ↗</a></header>
+    <div class="backup-content">
+    <section class="backup-summary" aria-label="Current account data" data-l10n-attr="aria-label:backup.summary.label">
+      <div class="backup-identity"><span class="backup-avatar" aria-hidden="true"><img src="/assets/mark.svg" width="24" height="24" alt=""></span><div><strong id="owner-name"></strong><span id="owner-email"></span></div><span class="backup-badge" data-l10n="backup.summary.account">Current account</span></div>
+      <dl class="backup-metrics"><div><dt data-l10n="backup.summary.active">Active items</dt><dd id="active-count">—</dd></div><div><dt data-l10n="backup.summary.archived">Archived</dt><dd id="archive-count">—</dd></div><div><dt data-l10n="backup.summary.records">Related records</dt><dd id="event-count">—</dd></div><div><dt data-l10n="backup.summary.originals">Original documents</dt><dd id="doc-count">—</dd></div></dl>
+    </section>
+    <div class="backup-refresh" id="inventory-refresh" hidden>
+      <p id="inventory-note" role="status"></p><button class="btn btn-primary" id="retry-inventory" type="button" data-l10n="backup.inventory.retry">Verify account data again</button>
+    </div>
+    <div class="backup-grid">
+      <section class="backup-panel" aria-labelledby="export-title">
+        <div class="backup-panel-head"><span class="backup-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v4h16v-4M12 3v12m-5-5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><span class="eyebrow">01 / EXPORT</span><h2 id="export-title" data-l10n="backup.export.title">Download full backup</h2></div></div>
+        <p data-l10n="backup.export.intro">Create one ZIP with active and archived items, purchase details, service history and original documents.</p>
+        <ul class="backup-checklist"><li data-l10n="backup.export.check1">All item fields and archive status</li><li data-l10n="backup.export.check2">Related records and original documents</li><li data-l10n="backup.export.check3">Verified content, ready to restore</li></ul>
+        <p class="backup-note" data-l10n="backup.export.note">Keep this private archive somewhere secure. Passwords, recovery keys, handoff links and calendar subscriptions are not transferred.</p>
+        <div class="backup-actions"><button id="export-button" class="btn btn-primary" type="button" data-l10n="backup.export.prepare">Create full backup</button><a id="save-backup" class="btn" hidden data-l10n="backup.export.download">Download ZIP</a></div>
+        <div class="backup-completed" id="export-result" hidden aria-live="polite"><strong data-l10n="backup.export.ready">Backup ready</strong><span id="export-summary"></span></div>
+      </section>
+      <section class="backup-panel" aria-labelledby="restore-title">
+        <div class="backup-panel-head"><span class="backup-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v4h16v-4M12 3v12m-5-7 5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><span class="eyebrow">02 / RESTORE</span><h2 id="restore-title" data-l10n="backup.restore.title">Restore personal archive</h2></div></div>
+        <p data-l10n="backup.restore.intro">Choose a Foliorill backup. Verify its contents before restoring to an empty account.</p>
+        <ol class="backup-checklist backup-steps"><li data-l10n="backup.restore.step1">Choose a previously exported ZIP</li><li data-l10n="backup.restore.step2">Review item, record and original document counts</li><li data-l10n="backup.restore.step3">Confirm restoration to the empty current account</li></ol>
+        <p class="backup-note" data-l10n="backup.restore.note">Keep the original backup if the connection drops. When it returns, verify the account, sign in to the same account in this browser and select the same file to resume. Existing records are not overwritten.</p>
+        <label class="backup-select" for="backup-file"><span><strong data-l10n="backup.restore.choose">Choose personal backup ZIP</strong><small id="selected-file" data-l10n="backup.restore.support">Supports Foliorill personal archive v1 and v2</small></span><span class="btn" data-l10n="backup.restore.file">Choose file</span></label>
+        <input id="backup-file" type="file" accept=".zip,application/zip" class="sr-only" aria-label="Choose personal backup ZIP" data-l10n-attr="aria-label:backup.restore.choose">
+        <div id="restore-preview" class="backup-preview" hidden>
+          <h3 data-l10n="backup.restore.verified">Archive verified</h3><dl class="backup-preview-metrics"><div><dt data-l10n="backup.preview.items">Items</dt><dd id="preview-items"></dd></div><div><dt data-l10n="backup.summary.archived">Archived</dt><dd id="preview-archived"></dd></div><div><dt data-l10n="backup.preview.events">Records</dt><dd id="preview-events"></dd></div><div><dt data-l10n="backup.preview.docs">Originals</dt><dd id="preview-docs"></dd></div></dl>
+          <p id="target-info"></p><label class="backup-confirm"><input type="checkbox" id="confirm-restore"><span data-l10n="backup.restore.confirm">Restore the verified archive to the current account.</span></label><button id="restore-button" class="btn btn-primary" disabled data-l10n="backup.restore.button">Restore to this account</button>
+        </div>
+        <p id="resume-note" class="backup-note" hidden></p><button id="discard-checkpoint" class="btn btn-quiet" type="button" hidden data-l10n="backup.restore.discard">Discard unstarted restore</button>
+
+      </section>
+    </div>
+    </div>
+    <section id="operation" class="backup-operation" hidden aria-label="Operation status" data-l10n-attr="aria-label:backup.operation.label"><div><span id="operation-label" role="status"></span><strong id="operation-count"></strong></div><progress id="operation-progress" aria-labelledby="operation-label" aria-describedby="operation-count" max="1" value="0"></progress><button class="btn btn-quiet" id="cancel-operation" type="button" data-l10n="backup.operation.pause">Pause</button></section>
+    <p class="backup-message" id="backup-message" role="status" aria-live="polite"></p>
+    <details class="backup-help"><summary data-l10n="backup.help.title">What is included in a backup? What is not transferred?</summary><p data-l10n="backup.help.body">A personal backup keeps items, documents, related records and archive status. Restored items belong to the destination account and receive new record IDs. Site accounts, passwords, sessions, published handoff links and calendar subscriptions are managed separately and are not copied.</p><p data-l10n="backup.help.cli">If your browser lacks the required file features, use the personal archive command-line tool included with the open-source release.</p></details>
+  </div>
+</main><script type="module" src="/assets/backup.js"></script></body></html>

@@ -3967,3 +3967,90 @@ dialog[open] {
 @media screen and (any-pointer:coarse) {
   .workspace-shell #modal-form:is([data-editor="share"],[data-editor="delete-record"]) .dfoot button {min-block-size:48px;min-inline-size:48px;}
 }
+
+/* The six section jumps retain one label per hit area. At enlarged text the
+   track minimum grows in rems; the directory reflows rather than intersecting
+   neighboring labels. Full descriptions remain in the accessible names. */
+.workspace-shell:lang(en) .brand-home .latin-brand {display:none}
+.workspace-shell:lang(en) .record-nav {
+  grid-template-columns:repeat(auto-fit,minmax(max(44px,2.75rem),1fr));
+}
+.workspace-shell:lang(en) .record-nav button {
+  min-width:44px;min-height:44px;white-space:normal;line-height:1.25;
+}
+.workspace-shell:lang(en) .record-nav button :is(.record-wide-label,.record-short-label) {
+  max-width:100%;min-width:0;overflow-wrap:anywhere;text-align:center;white-space:normal;
+}
+@media(max-width:1199px){
+  .workspace-shell:lang(en) .record-nav .record-wide-label{display:none}
+  .workspace-shell:lang(en) .record-nav .record-short-label{display:inline}
+}
+@media(max-width:440px){
+  .workspace-shell:lang(en) .record-nav button {padding-inline:1px;min-height:52px}
+}
+@media(min-height:640px){
+  html:lang(en):has(.record-nav){scroll-padding-top:var(--record-navigation-offset,72px)}
+}
+/* Separate the measured counts visually without breaking a spoken phrase or
+   allowing a long English count to cross the filter control. */
+:lang(en) .record-search-status{
+  display:flex;align-items:baseline;column-gap:.35em;row-gap:2px;flex-wrap:wrap;
+}
+:lang(en) .record-search-count{white-space:normal;overflow-wrap:anywhere}
+:lang(en) .record-search-selection{flex-basis:100%}
+:lang(en) .record-search-selection .record-search-count+.record-search-count{margin-inline-start:.35em}
+
+/* The English collection uses short visual labels with the precise original
+   descriptions in each accessible name. Larger text reflows complete cards,
+   not clipped words or smaller touch surfaces. */
+.workspace-shell:lang(en) .overview .summary{
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,5.75rem),1fr));
+  gap:1px;background:var(--line-soft);
+}
+.workspace-shell:lang(en) .overview .metric{
+  min-width:0;min-height:44px;border:0;background:var(--surface);
+}
+.workspace-shell:lang(en) .overview button.metric:is(:hover,:focus-visible){background:#eff2e9}
+.workspace-shell:lang(en) .overview .metric-info{min-width:0}
+.workspace-shell:lang(en) .overview .metric-name{
+  white-space:normal;overflow-wrap:normal;line-height:1.35;
+}
+.workspace-shell:lang(en) .overview .metric-number{overflow-wrap:anywhere}
+.workspace-shell:lang(en) .collection .filters{flex-wrap:wrap}
+.workspace-shell:lang(en) .collection .filter{
+  white-space:normal;min-width:44px;min-height:44px;line-height:1.35;text-align:center
+}
+@media(max-width:680px){
+  .workspace-shell:lang(en) .collection .filters{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(44px,3.25rem)),1fr));gap:1px;
+  }
+  .workspace-shell:lang(en) .collection .filter{padding:7px 3px}
+}
+@media(max-width:359px){
+  .workspace-shell:lang(en) .top-inner .account-link>span:not(.workspace-account-avatar){display:none}
+  .workspace-shell:lang(en) .top-inner .account-link{min-width:44px;justify-content:center}
+}
+
+/* When the available toolbar is too narrow for its enlarged text, allow the
+   search row and native selectors to have their own lines. Native select
+   values remain readable rather than letting their intrinsic text extend the
+   WebKit grid beyond the page. */
+@media(min-width:681px){
+  .workspace-shell:lang(en) .collection .workspace-toolbar{
+    container:collection-controls / inline-size;
+  }
+  @container collection-controls (max-width:40rem){
+    .workspace-shell:lang(en) .collection .tools{
+      display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;
+    }
+    .workspace-shell:lang(en) .collection .search-tools{grid-column:1/-1}
+    .workspace-shell:lang(en) .collection .tools :is(#cat-filter,#sort){
+      min-width:0;max-width:100%;width:100%;
+    }
+  }
+}
+@container (min-width:11.5rem) and (max-width:17.24rem){
+  .workspace-shell:lang(en) .overview .metric:last-child{grid-column:1/-1}
+}
+.workspace-shell:lang(en) .card-bottom .file-count{flex:none}
+.workspace-shell:lang(en) .card-bottom .status{min-width:0;flex:0 1 auto}

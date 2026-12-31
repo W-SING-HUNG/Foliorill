@@ -1,0 +1,538 @@
+{
+  "import.title": {
+    "zh-CN": "从表格导入 · 物续笺 Foliorill",
+    "en": "Import items · Foliorill"
+  },
+  "import.skip": {
+    "zh-CN": "跳到导入工具",
+    "en": "Skip to import"
+  },
+  "import.back": {
+    "zh-CN": "返回物品档案",
+    "en": "Back to item library"
+  },
+  "import.eyebrow": {
+    "zh-CN": "物品库 / 批量整理",
+    "en": "ITEM LIBRARY / BULK IMPORT"
+  },
+  "import.heading": {
+    "zh-CN": "从表格导入",
+    "en": "Import items"
+  },
+  "import.intro": {
+    "zh-CN": "将购买清单带进物品库。先核对，再导入。",
+    "en": "Bring a purchase list into your library. Review before importing."
+  },
+  "import.steps.label": {
+    "zh-CN": "导入进度",
+    "en": "Import progress"
+  },
+  "import.steps.choose": {
+    "zh-CN": "选择表格",
+    "en": "Choose spreadsheet"
+  },
+  "import.steps.review": {
+    "zh-CN": "核对内容",
+    "en": "Review records"
+  },
+  "import.steps.done": {
+    "zh-CN": "完成导入",
+    "en": "Finish import"
+  },
+  "import.choose.description": {
+    "zh-CN": "上传文件或粘贴表格内容。",
+    "en": "Upload a file or paste spreadsheet data."
+  },
+  "import.template.download": {
+    "zh-CN": "下载空白模板 ↓",
+    "en": "Download template ↓"
+  },
+  "import.file.title": {
+    "zh-CN": "导入 CSV 或 TSV",
+    "en": "Import CSV or TSV"
+  },
+  "import.file.subtitle": {
+    "zh-CN": "可拖入文件，或从设备选择。",
+    "en": "Drop a file here or choose one from your device."
+  },
+  "import.file.choose": {
+    "zh-CN": "选择文件",
+    "en": "Choose file"
+  },
+  "import.file.label": {
+    "zh-CN": "选择表格文件",
+    "en": "Choose spreadsheet file"
+  },
+  "import.file.limit": {
+    "zh-CN": "普通表格：100 件 / 256 KiB；物续笺清单：1000 件 / 40 MiB",
+    "en": "Standard file: 100 items / 256 KiB. Foliorill export: 1,000 items / 40 MiB."
+  },
+  "import.paste.label": {
+    "zh-CN": "从 Excel 或其他表格粘贴",
+    "en": "Paste from Excel or another spreadsheet"
+  },
+  "import.paste.hint": {
+    "zh-CN": "请包含表头。无法确认的列可以跳过。",
+    "en": "Include the column headers. Skip any columns you cannot match."
+  },
+  "import.paste.placeholder": {
+    "zh-CN": "物品名称　品牌　购买日期\n书桌台灯　林间　2026-12-01",
+    "en": "Item name\tBrand\tPurchase date\nDesk lamp\tForest\t2026-12-01"
+  },
+  "import.preview": {
+    "zh-CN": "预览表格",
+    "en": "Preview spreadsheet"
+  },
+  "import.export.title": {
+    "zh-CN": "带走我的物品清单",
+    "en": "Export my item list"
+  },
+  "import.export.description": {
+    "zh-CN": "下载全部物品（含历史物品）的可编辑 CSV，保留金额、序列号、备注和归档时间。",
+    "en": "A CSV of active and archived items includes prices, serial numbers, notes and archive dates."
+  },
+  "import.export.backupPrefix": {
+    "zh-CN": "原始凭证和售后记录可通过",
+    "en": "To keep original documents and service records, use the"
+  },
+  "import.export.backupLink": {
+    "zh-CN": "完整个人备份",
+    "en": "full personal backup"
+  },
+  "import.export.backupSuffix": {
+    "zh-CN": "保留。",
+    "en": "."
+  },
+  "import.export.button": {
+    "zh-CN": "导出物品清单 ↓",
+    "en": "Export item list ↓"
+  },
+  "import.mapping.title": {
+    "zh-CN": "字段对应",
+    "en": "Match columns"
+  },
+  "import.mapping.hint": {
+    "zh-CN": "只有已对应的列会导入。币种留空按 CNY；归档时间留空时保留在用状态。",
+    "en": "Only matched columns are imported. A blank currency defaults to CNY; a blank archive date keeps the item active."
+  },
+  "import.restart": {
+    "zh-CN": "换一份表格",
+    "en": "Choose another file"
+  },
+  "import.review.title": {
+    "zh-CN": "核对导入记录",
+    "en": "Review import"
+  },
+  "import.review.clean": {
+    "zh-CN": "只选无异常行",
+    "en": "Select only ready rows"
+  },
+  "import.metrics.all": {
+    "zh-CN": "清单行数",
+    "en": "Total rows"
+  },
+  "import.metrics.selected": {
+    "zh-CN": "选中导入",
+    "en": "Selected"
+  },
+  "import.metrics.similar": {
+    "zh-CN": "相似项目",
+    "en": "Similar items"
+  },
+  "import.metrics.errors": {
+    "zh-CN": "需核对",
+    "en": "Needs review"
+  },
+  "import.table.label": {
+    "zh-CN": "物品导入预览表格",
+    "en": "Item import preview"
+  },
+  "import.table.caption": {
+    "zh-CN": "导入记录预览，可勾选或编辑每行。",
+    "en": "Preview records. Select or edit each row."
+  },
+  "import.table.import": {
+    "zh-CN": "导入",
+    "en": "Import"
+  },
+  "import.table.item": {
+    "zh-CN": "物品",
+    "en": "Item"
+  },
+  "import.table.date": {
+    "zh-CN": "购买日期",
+    "en": "Purchase date"
+  },
+  "import.table.price": {
+    "zh-CN": "实付金额",
+    "en": "Price paid"
+  },
+  "import.table.status": {
+    "zh-CN": "状态",
+    "en": "Status"
+  },
+  "import.table.action": {
+    "zh-CN": "操作",
+    "en": "Action"
+  },
+  "import.pages.label": {
+    "zh-CN": "预览分页",
+    "en": "Preview pagination"
+  },
+  "import.pages.prev": {
+    "zh-CN": "上一页",
+    "en": "Previous"
+  },
+  "import.pages.next": {
+    "zh-CN": "下一页",
+    "en": "Next"
+  },
+  "import.review.note": {
+    "zh-CN": "相似物品不会被覆盖；勾选相似行会新建一件。",
+    "en": "Similar items are never overwritten. Selecting a similar row creates a new item."
+  },
+  "import.save": {
+    "zh-CN": "确认导入",
+    "en": "Confirm import"
+  },
+  "import.done.title": {
+    "zh-CN": "导入完成",
+    "en": "Import complete"
+  },
+  "import.done.open": {
+    "zh-CN": "查看物品档案 →",
+    "en": "Open item library →"
+  },
+  "import.done.again": {
+    "zh-CN": "再导入一份",
+    "en": "Import another file"
+  },
+  "import.edit.eyebrow": {
+    "zh-CN": "单条修订",
+    "en": "EDIT ROW"
+  },
+  "import.edit.closeLabel": {
+    "zh-CN": "关闭编辑",
+    "en": "Close editor"
+  },
+  "import.close": {
+    "zh-CN": "关闭",
+    "en": "Close"
+  },
+  "import.cancel": {
+    "zh-CN": "取消",
+    "en": "Cancel"
+  },
+  "import.edit.save": {
+    "zh-CN": "保存本行",
+    "en": "Save row"
+  },
+  "import.pending": {
+    "zh-CN": "尚未收到完整回执。请保留此页面，点击「确认原批次」继续；已保存的物品不会重复创建。",
+    "en": "Confirmation is incomplete. Keep this page open and choose Confirm original batch. Saved items will not be duplicated."
+  },
+  "import.account.changed": {
+    "zh-CN": "当前登录账户已更换，请重新打开此页面。",
+    "en": "The signed-in account changed. Reopen this page."
+  },
+  "import.account.paused": {
+    "zh-CN": "登录已结束。在另一标签页登录同一账户后，可继续当前导入。",
+    "en": "Your session ended. Sign in to the same account in another tab to continue this import."
+  },
+  "import.account.login": {
+    "zh-CN": "重新登录",
+    "en": "Sign in again"
+  },
+  "import.account.retry": {
+    "zh-CN": "重新确认账户",
+    "en": "Verify account again"
+  },
+  "import.request.timeout": {
+    "zh-CN": "连接超时。请检查网络后重试。",
+    "en": "Connection timed out. Check your network and try again."
+  },
+  "import.request.network": {
+    "zh-CN": "网络连接中断。请检查网络后重试。",
+    "en": "Connection interrupted. Check your network and try again."
+  },
+  "import.account.updated": {
+    "zh-CN": "账户状态已更新，请重新确认。",
+    "en": "Account status changed. Verify it again."
+  },
+  "import.account.unavailable": {
+    "zh-CN": "暂时无法确认账户，请稍后重试。",
+    "en": "Could not verify the account. Try again."
+  },
+  "import.account.ended": {
+    "zh-CN": "登录已结束。请重新登录同一账户。",
+    "en": "Your session ended. Sign in to the same account."
+  },
+  "import.inventory.failed": {
+    "zh-CN": "暂时无法读取物品档案，请稍后重试。",
+    "en": "Could not read the item library. Try again."
+  },
+  "import.account.verifying": {
+    "zh-CN": "正在确认当前账户…",
+    "en": "Verifying account…"
+  },
+  "import.worker.progress": {
+    "zh-CN": "正在核对 {done} / {total} 行…",
+    "en": "Checking {done} / {total} rows…"
+  },
+  "import.worker.unreadable": {
+    "zh-CN": "无法读取此表格。",
+    "en": "Could not read this spreadsheet."
+  },
+  "import.worker.incomplete": {
+    "zh-CN": "表格处理结果不完整。",
+    "en": "Spreadsheet processing result is incomplete."
+  },
+  "import.worker.mappingIncomplete": {
+    "zh-CN": "字段对应结果不完整。",
+    "en": "Column matching result is incomplete."
+  },
+  "import.worker.timeout": {
+    "zh-CN": "读取表格超时，请拆分成几份清单。",
+    "en": "Spreadsheet reading timed out. Split the list into smaller files."
+  },
+  "import.file.utf8": {
+    "zh-CN": "请将表格另存为 UTF-8 CSV，或复制表格后直接粘贴。",
+    "en": "Save the spreadsheet as UTF-8 CSV or copy and paste the data."
+  },
+  "import.file.tooLarge": {
+    "zh-CN": "这份清单超过 40 MiB，请拆分后导入。",
+    "en": "This list exceeds 40 MiB. Split it into smaller files before importing."
+  },
+  "import.mapping.working": {
+    "zh-CN": "正在重新对应字段…",
+    "en": "Matching columns…"
+  },
+  "import.mapping.failed": {
+    "zh-CN": "无法重新对应字段。",
+    "en": "Could not match columns."
+  },
+  "import.mapping.count": {
+    "zh-CN": "{count} 列已对应",
+    "en": "{count} columns matched"
+  },
+  "import.mapping.count.one": {
+    "zh-CN": "{count} 列已对应",
+    "en": "{count} column matched"
+  },
+  "import.mapping.skipped": {
+    "zh-CN": "{count} 列跳过",
+    "en": "{count} columns skipped"
+  },
+  "import.mapping.skipped.one": {
+    "zh-CN": "{count} 列跳过",
+    "en": "{count} column skipped"
+  },
+  "import.mapping.columnFallback": {
+    "zh-CN": "第 {column} 列",
+    "en": "Column {column}"
+  },
+  "import.mapping.choice": {
+    "zh-CN": "选择「{column}」的对应字段",
+    "en": "Match column “{column}”"
+  },
+  "import.mapping.skip": {
+    "zh-CN": "跳过此列",
+    "en": "Skip this column"
+  },
+  "import.mapping.conflict": {
+    "zh-CN": "已有一列对应「{field}」，请先将它改为跳过。",
+    "en": "A column already matches “{field}”. Skip that column first."
+  },
+  "import.mapping.saved": {
+    "zh-CN": "已有部分记录写入，继续当前导入即可。",
+    "en": "Some rows are already saved. Continue the current import."
+  },
+  "import.mapping.confirm": {
+    "zh-CN": "更改字段后会重新读取原表。已选行和逐行修订会重置，继续吗？",
+    "en": "Changing column matches will reread the original spreadsheet and reset selections and row edits. Continue?"
+  },
+  "import.summary": {
+    "zh-CN": "共 {total} 行 · 选中 {selected} 行 · {similar} 行相似 · {errors} 行需修订",
+    "en": "{total} total · {selected} selected · {similar} similar · {errors} to review"
+  },
+  "import.summary.archived": {
+    "zh-CN": "其中 {count} 行将归档",
+    "en": "{count} will be archived"
+  },
+  "import.save.working": {
+    "zh-CN": "正在写入…",
+    "en": "Saving…"
+  },
+  "import.save.confirmOriginal": {
+    "zh-CN": "确认原批次",
+    "en": "Confirm original batch"
+  },
+  "import.save.count": {
+    "zh-CN": "确认导入 {count} 件",
+    "en": "Import {count} items"
+  },
+  "import.save.count.one": {
+    "zh-CN": "确认导入 {count} 件",
+    "en": "Import {count} item"
+  },
+  "import.pages.number": {
+    "zh-CN": "第 {current} / {total} 页",
+    "en": "Page {current} / {total}"
+  },
+  "import.row.select": {
+    "zh-CN": "导入第 {row} 行",
+    "en": "Import row {row}"
+  },
+  "import.row.empty": {
+    "zh-CN": "未填写",
+    "en": "Not provided"
+  },
+  "import.row.serialTail": {
+    "zh-CN": "尾号 {tail}",
+    "en": "Serial ends in {tail}"
+  },
+  "import.row.serialSet": {
+    "zh-CN": "已填序列号",
+    "en": "Serial provided"
+  },
+  "import.row.serialMissing": {
+    "zh-CN": "未填序列号",
+    "en": "No serial number"
+  },
+  "import.row.identity": {
+    "zh-CN": "第 {row} 行 · {serial}",
+    "en": "Row {row} · {serial}"
+  },
+  "import.row.archived": {
+    "zh-CN": "已归档",
+    "en": "Archived"
+  },
+  "import.row.archiveWill": {
+    "zh-CN": "将归档",
+    "en": "Will be archived"
+  },
+  "import.row.imported": {
+    "zh-CN": "已导入",
+    "en": "Imported"
+  },
+  "import.row.ready": {
+    "zh-CN": "可导入",
+    "en": "Ready"
+  },
+  "import.row.similarLink": {
+    "zh-CN": "查看相似的第 {row} 行",
+    "en": "View similar row {row}"
+  },
+  "import.row.edit": {
+    "zh-CN": "编辑",
+    "en": "Edit"
+  },
+  "import.row.editLabel": {
+    "zh-CN": "编辑第 {row} 行",
+    "en": "Edit row {row}"
+  },
+  "import.mapping.required": {
+    "zh-CN": "请将一列对应为「物品名称」。",
+    "en": "Match one column to Item name."
+  },
+  "import.edit.archiveHelp": {
+    "zh-CN": "原清单中的 UTC 时间将保持不变。留空则进入在用物品。",
+    "en": "The original UTC timestamp is preserved. Leave blank to keep the item active."
+  },
+  "import.file.reading": {
+    "zh-CN": "正在读取表格并对应字段…",
+    "en": "Reading the spreadsheet and matching columns…"
+  },
+  "import.file.readFailed": {
+    "zh-CN": "读取失败，请重试。",
+    "en": "Could not read the spreadsheet. Try again."
+  },
+  "import.file.overLimit": {
+    "zh-CN": "这份文件超过 40 MiB，请拆分清单。",
+    "en": "This file exceeds 40 MiB. Split the list."
+  },
+  "import.template.filename": {
+    "zh-CN": "物续笺-物品导入模板.csv",
+    "en": "Foliorill-import-template.csv"
+  },
+  "import.restart.confirm": {
+    "zh-CN": "返回选择表格会清除本次逐行修订。继续吗？",
+    "en": "Choosing a different file clears these row edits. Continue?"
+  },
+  "import.save.capacity": {
+    "zh-CN": "导入后将超过 1000 件物品，请减少所选行。",
+    "en": "This import would exceed 1,000 items. Select fewer rows."
+  },
+  "import.save.confirming": {
+    "zh-CN": "正在确认原批次…",
+    "en": "Confirming original batch…"
+  },
+  "import.save.batch": {
+    "zh-CN": "正在写入 {current}/{total} 批…",
+    "en": "Saving batch {current}/{total}…"
+  },
+  "import.save.rowRejected": {
+    "zh-CN": "表格第 {row} 行：{reason} 此批未写入。",
+    "en": "Spreadsheet row {row}: {reason} This batch was not saved."
+  },
+  "import.done.confirmed": {
+    "zh-CN": "已确认 {count} 件物品",
+    "en": "Confirmed {count} items"
+  },
+  "import.done.confirmed.one": {
+    "zh-CN": "已确认 {count} 件物品",
+    "en": "Confirmed {count} item"
+  },
+  "import.done.imported": {
+    "zh-CN": "已导入 {count} 件物品",
+    "en": "Imported {count} items"
+  },
+  "import.done.imported.one": {
+    "zh-CN": "已导入 {count} 件物品",
+    "en": "Imported {count} item"
+  },
+  "import.done.replayed": {
+    "zh-CN": "已写入的批次没有重复创建。",
+    "en": "Previously saved batches were not duplicated."
+  },
+  "import.done.saved": {
+    "zh-CN": "物品已保存到你的私人档案。",
+    "en": "Items are saved in your private library."
+  },
+  "import.done.archived": {
+    "zh-CN": "其中 {count} 件可在物品库的「已归档」中查看。",
+    "en": "{count} can be found under Archived in your item library."
+  },
+  "import.done.unselected": {
+    "zh-CN": "本次未勾选的 {count} 行没有写入。",
+    "en": "{count} unselected rows were not saved."
+  },
+  "import.save.partial": {
+    "zh-CN": "已保存 {count} 行。 ",
+    "en": "Saved {count} rows. "
+  },
+  "import.save.tryAgain": {
+    "zh-CN": "请稍后重试。",
+    "en": "Try again later."
+  },
+  "import.export.failed": {
+    "zh-CN": "暂时无法导出清单，请重试。",
+    "en": "Could not export the list. Try again."
+  },
+  "import.export.filename": {
+    "zh-CN": "物续笺-物品清单.csv",
+    "en": "Foliorill-item-list.csv"
+  },
+  "import.export.unavailable": {
+    "zh-CN": "无法导出清单。",
+    "en": "Could not export the list."
+  },
+  "import.language.blocked": {
+    "zh-CN": "请先完成当前表格读取、编辑或保存，再切换界面语言。",
+    "en": "Finish the current spreadsheet read, edit or save before changing the interface language."
+  },
+  "import.save.rowReasonGeneric": {
+    "zh-CN": "该行未通过服务器校验，请核对后重试。",
+    "en": "This row did not pass validation. Review it and try again."
+  }
+}

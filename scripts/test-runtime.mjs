@@ -6,7 +6,7 @@ const mf=new Miniflare(convertV4MiniflareOptions({cf:false,modules:true,scriptPa
 try{
 const db=await mf.getD1Database('DB');
 for(const n of (await readdir('edge/migrations')).filter(n=>n.endsWith('.sql')&&n<'0007').sort()){const ss=(await readFile('edge/migrations/'+n,'utf8')).split('--> statement-breakpoint').filter(s=>s.trim());await db.batch(ss.map(s=>db.prepare(s)));}
-const origin='https://foliorill.example';function client(){let cookie='';return async(method,path,data,want=200,raw=false,extra={})=>{const headers={Origin:origin,Cookie:cookie,...extra};let body;if(data instanceof FormData){const encoded=new Response(data);headers['Content-Type']=encoded.headers.get('content-type');body=new Uint8Array(await encoded.arrayBuffer());}else if(data!==undefined){headers['Content-Type']='application/json';body=JSON.stringify(data);}const r=await mf.dispatchFetch(new URL(path,origin).href,{method,headers,body,redirect:'manual'});const sc=r.headers.get('set-cookie');if(sc) cookie=sc.split(';')[0];if(Array.isArray(want)){assert(want.includes(r.status),method+' '+path+' : '+r.status);}else assert.equal(r.status,want,method+' '+path+' : '+(r.status>=400?await r.text():r.status));return raw?r:(r.status===204?{}:r.json());}}
+const origin='https://foliorill.example';function client(){let cookie='';return async(method,path,data,want=200,raw=false,extra={})=>{const headers={Origin:origin,Cookie:cookie,...extra};let body;if(data instanceof FormData){const encoded=new Response(data);headers['Content-Type']=encoded.headers.get('content-type');body=new Uint8Array(await encoded.arrayBuffer());}else if(data!==undefined){headers['Content-Type']='application/json';body=JSON.stringify(data);}const r=await mf.dispatchFetch(new URL(path,origin).href,{method,headers,body,redirect:'manual'});const sc=r.headers.get('set-cookie');if(sc) cookie=sc.split(';')[0];if(Array.isArray(want)){assert(want.includes(r.status),method+' '+path+' : '+r.status);}else if(r.status!==want)assert.equal(r.status,want,method+' '+path+' : '+(r.status>=400?await r.text():r.status));return raw?r:(r.status===204?{}:r.json());}}
 const a=client(),b=client(),v=client();
 await v('GET','/api/health',undefined,503,true);
 const aa={name:'江月',email:'river@example.test',password:'river-basin-breeze-34'},bb={name:'南乔',email:'green@example.test',password:'green-meadow-leaf-72'};
@@ -215,5 +215,186 @@ const winningReceipt=await contenders[won].json(),retry=await [guardA,guardB][wo
 assert.equal((await guardA("GET","/api/items")).items.length,1);
 const batch={import_id:'a'.repeat(32),rows:[{name:'收音机'},{name:'小冰箱'}]};const im=await a('POST','/api/items/import',batch,200);assert.equal(im.imported,2);
 await a('POST','/api/items/import',batch,200);assert.equal((await a('GET','/api/items')).items.length,4);
+// Presentation language is request-local; it must not change records, authority,
+// retry identity, original bytes, calendar links or machine-readable exports.
+const en={"X-Foliorill-Locale":"en"},zh={"X-Foliorill-Locale":"zh-CN"};
+const localeOwner=client(),localeGuest=client(),localeOther=client();
+await localeOwner("POST","/api/auth/register",{name:"合成账户",email:"locale-owner@example.test",password:"Private locale contract 2027!"},201);
+const otherUid=(await localeOther("POST","/api/auth/register",{name:"其他账户",email:"locale-other@example.test",password:"Private locale contract 2027!"},201)).user.id;
+const unauth=await localeGuest("GET","/api/items",undefined,401,true);
+assert.deepEqual(await unauth.json(),{detail:"请登录物续笺账户。"});
+for(const [position,r] of (await Promise.all(Array.from({length:12},(_,n)=>localeGuest("GET","/api/items",undefined,401,true,n%2?zh:en)))).entries()){
+  assert.equal(r.headers.get("Content-Language"),position%2?"zh-CN":"en");
+  assert.deepEqual(await r.json(),{detail:position%2?"请登录物续笺账户。":"Sign in to your Foliorill account.",code:"SIGN_IN_REQUIRED"});
+}
+const wrong=await localeOwner("GET","/api/items",undefined,409,true,{...en,"X-Foliorill-Account-ID":otherUid});
+assert.equal((await wrong.json()).code,"ACCOUNT_CHANGED");
+await localeOwner("GET","/api/items",undefined,200);
+const chosenPage=await localeGuest("GET","/?lang=en",undefined,200,true,{"Accept-Language":"zh-CN"});
+assert.match(chosenPage.headers.get("Set-Cookie"),/foliorill_locale=en; Path=\/; Max-Age=31536000; SameSite=Lax; Secure/);
+assert.equal((await localeGuest("GET","/guide",undefined,200,true,{"Accept-Language":"zh-CN"})).headers.get("Content-Language"),"en");
+for(const [path,heads,lang,want] of [
+ ["/?lang=en",{"Accept-Language":"zh-CN"},"en",200],
+ ["/guide",{"Cookie":"foliorill_locale=en","Accept-Language":"zh-CN"},"en",200],
+ ["/demo",{"Accept-Language":"en-US;q=0.8,zh-CN;q=0.9"},"zh-CN",200],
+ ["/?lang=evil",{"Accept-Language":"fr"},"zh-CN",200],
+ ["/missing?lang=en",{},"en",404],
+]){
+ const reply=await localeGuest("GET",path,undefined,want,true,{"Cookie":"",...heads});
+ assert.equal(reply.headers.get("Content-Language"),lang);assert.match(await reply.text(),new RegExp('<html lang="'+lang+'">'));
+ assert.match(reply.headers.get("Cache-Control"),/no-store/);assert.match(reply.headers.get("Content-Security-Policy"),/script-src 'self'/);
+}
+await localeGuest("GET","/app?lang=en",undefined,303,true);
+const localizedItem={name:"混合原文 Camera",brand:"Lumen",category:"维修",serial:"001234",price:"0.0250",currency:"USD",notes:"第一行\n第二行",purchased_on:"2026-12-03",warranty_until:"2099-12-31"};
+const createLocaleHeaders={"Idempotency-Key":"1".repeat(32)};
+const local=(await localeOwner("POST","/api/items",localizedItem,201,false,{...en,...createLocaleHeaders})).item;
+assert.deepEqual(await localeOwner("POST","/api/items",localizedItem,201,false,{...zh,...createLocaleHeaders}),{item:local,replayed:true});
+const localPath="/api/items/"+local.id;
+const localEvent=(await localeOwner("POST",localPath+"/events",{kind:"维修",title:"原始售后记录",date:"2026-12-14",notes:"原始说明\n多行"},201,false,en)).item.events[0];
+const uploadForm=new FormData();uploadForm.set("file",new Blob([pdf],{type:"application/pdf"}),"receipt.pdf");
+const currentLocal=(await localeOwner("POST",localPath+"/attachments",uploadForm,201,false,zh)).item;
+assert.equal(currentLocal.notes,localizedItem.notes);
+const invalidText=await localeOwner("POST","/api/items",{name:"多\n行"},422,true,en);assert.equal((await invalidText.json()).code,"TEXT_ONE_LINE");
+const bad={import_id:"2".repeat(32),rows:[{name:"Valid"},{name:"Invalid",purchased_on:"2027-02-30"}]};
+for(const heads of [en,zh,{}]){
+ const response=await localeOwner("POST","/api/items/import",bad,422,true,heads);
+ const payload=await response.json();
+ if(heads["X-Foliorill-Locale"]){assert.equal(payload.code,"DATE_INVALID");assert.equal(payload.row,2);assert(payload.reason);}
+ else{assert.match(payload.detail,/^第 2 条：/);assert(!Object.hasOwn(payload,"row"));}
+}
+assert.equal((await localeOwner("GET","/api/items")).items.length,1);
+const oldCsv=await(await localeOwner("GET","/api/items/export.csv",undefined,200,true)).text();
+const csvResponse=await localeOwner("GET","/api/items/export.csv?lang=en",undefined,200,true,zh);
+assert.equal(csvResponse.headers.get("Content-Language"),"en");
+const translatedCsv=await csvResponse.text();
+assert.match(translatedCsv,/"Item name","Category","Brand","Model","Purchase date","Return deadline","Warranty deadline","Seller","Currency","Amount paid","Serial number","Notes","Archived at","Foliorill format"/);
+assert.equal(translatedCsv.slice(translatedCsv.indexOf("\r\n")),oldCsv.slice(oldCsv.indexOf("\r\n")));
+await localeOwner("GET","/api/items/export.csv?lang=en&lang=zh-CN",undefined,422,true);
+await localeOwner("GET","/api/items/export.csv?lang=invalid",undefined,422,true,en);
+for(const lang of ["zh-CN","en"]){
+ const pack=await localeOwner("GET",localPath+"/export.zip?lang="+lang,undefined,200,true,zh);
+ assert.equal(pack.headers.get("Content-Language"),lang);
+ const kit=await localeOwner("POST",localPath+"/service-kit.zip",{purpose:"repair",description:"原始描述",request:"原始要求",fields:["brand"],event_ids:[localEvent.id],attachment_ids:[currentLocal.attachments[0].id],expected_updated_at:currentLocal.updated_at,lang},200,true,en);
+ for(const [r,isKit] of [[pack,false],[kit,true]]){
+   const binary=Buffer.from(await r.arrayBuffer());
+   const verified=spawnSync("python",["-c",`import io,sys,zipfile
+z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))
+assert z.testzip() is None
+h=z.read('index.html').decode();lang=sys.argv[1]
+assert '<html lang="'+lang+'">' in h and '混合原文 Camera' in h
+assert z.read('files/01-receipt.pdf')==bytes.fromhex(sys.argv[3])
+if sys.argv[2]=='true':
+ p=z.read('request.txt').decode()
+ assert '原始描述' in p and '原始售后记录' in h and '原始说明' not in h and '001234' not in p
+ assert ('Service packet' if lang=='en' else '售后资料单') in p`,lang,String(isKit),Buffer.from(pdf).toString("hex")],{input:binary});
+   assert.equal(verified.status,0,verified.stderr.toString());
+ }
+}
+await localeOther("GET",localPath+"/export.zip?lang=en",undefined,404,true,en);
+assert.deepEqual((await localeOwner("GET",localPath)).item,currentLocal);
+const languageManage="/api/calendar/subscription";
+const localeLink=new URL((await localeOwner("POST",languageManage,{tz_name:"America/New_York",tz_offset:-300},201)).url).pathname;
+const oldLocaleFeed=await localeGuest("GET",localeLink,undefined,200,true,en);
+assert.equal(oldLocaleFeed.headers.get("Content-Language"),"zh-CN");const oldFeedText=await oldLocaleFeed.text();
+assert.match(oldFeedText,/保修截止/);
+await localeOther("PATCH",languageManage,{lang:"en"},404,true,en);
+await localeOwner("PATCH",languageManage,{lang:"en"},204,true,en);
+const enFeed=await localeGuest("GET",localeLink+"?lang=zh-CN",undefined,200,true,zh);
+assert.equal(enFeed.headers.get("Content-Language"),"en");const enFeedText=await enFeed.text();assert.match(enFeedText,/Warranty deadline/);
+const identity=txt=>txt.match(/^(?:UID|DTSTART|DTEND|TRIGGER).*$/gm);assert.deepEqual(identity(oldFeedText),identity(enFeedText));
+const localeState=await localeOwner("GET",languageManage,undefined,200,false,en);
+assert.equal(localeState.tz_name,"America/New_York");assert.equal(localeState.tz_offset,-300);assert.equal(localeState.lang,"en");
+assert.equal((await localeOwner("GET",languageManage)).lang,undefined);
+await localeOwner("PATCH",languageManage,{tz_name:"America/Chicago",tz_offset:-360},204,true);
+assert.equal((await localeOwner("GET",languageManage,undefined,200,false,en)).lang,"en");
+for(const invalid of [null,"es","../en"])await localeOwner("PATCH",languageManage,{lang:invalid},422,true,en);
+await localeOwner("DELETE",languageManage,undefined,204,true);
+await localeGuest("GET",localeLink,undefined,404,true);
+// Share lifetimes are exact UTC durations; a language preference never shifts
+// the stored instant or a civil purchase date, even after an account replay.
+for(const days of [1,7,90]){
+ const payload={fields:["purchased_on","warranty_until"],expires_days:days},idem={"Idempotency-Key":(10000+days).toString(16).padStart(32,"0")};
+ const previous=(await localeOwner("GET",localPath)).item,revision={"If-Match":'"'+previous.updated_at+'"'};
+ const card=(await localeOwner("POST",localPath+"/passes",payload,201,false,{...idem,...revision,...en})).pass;
+ assert.equal(Date.parse(card.expires_at)-Date.parse(card.created_at),days*86400000);
+ const publicURL=card.url.replace("/p/","/api/public/");
+ for(const heads of [en,zh,{}]){
+   const observed=await localeGuest("GET",publicURL,undefined,200,false,heads);
+   assert.equal(observed.expires_at,card.expires_at);assert.equal(observed.created_at,card.created_at);
+   assert.equal(observed.item.purchased_on,"2026-12-03");assert.equal(observed.item.warranty_until,"2099-12-31");
+ }
+ // Repeating the same request under another locale retains the original receipt,
+ // not a newly signed card with a new expiry or URL.
+ assert.deepEqual(await localeOwner("POST",localPath+"/passes",payload,201,false,{...idem,...revision,...zh}),{pass:card,replayed:true});
+}
+// Missing-resource codes have the same context in both deployments. The
+// traditional Chinese response strings remain compatible with old callers.
+const strangerPath="/api/items/"+"a".repeat(32),missingChild="b".repeat(32);
+const foreignLocaleItem=(await localeOther("POST","/api/items",{name:"独立他人"},201)).item;
+const localeDoc=currentLocal.attachments[0].id;
+async function missingResource(method,path,data,code){
+  for(const headers of [en,zh,{}]){
+    const result=await localeOwner(method,path,data,404,true,{...headers,"If-Match":'"'+currentLocal.updated_at+'"'});
+    const payload=await result.json();
+    if(Object.hasOwn(headers,"X-Foliorill-Locale"))assert.equal(payload.code,code,method+" "+path);
+    else assert.deepEqual(payload,{detail:"没有找到这条记录。"});
+    if(headers===zh)assert.equal(payload.detail,"没有找到这条记录。");
+  }
+}
+for(const base of [strangerPath,"/api/items/"+foreignLocaleItem.id]){
+ await missingResource("GET",base,undefined,"ITEM_NOT_FOUND");
+ await missingResource("PATCH",base,{name:"不能修改"},"ITEM_NOT_FOUND");
+ await missingResource("DELETE",base,undefined,"ITEM_NOT_FOUND");
+ await missingResource("POST",base+"/archive",{archived:true,expected_updated_at:currentLocal.updated_at},"ITEM_NOT_FOUND");
+ await missingResource("POST",base+"/events",{kind:"维修",title:"不能添加",date:"2026-12-15"},"ITEM_NOT_FOUND");
+ await missingResource("PATCH",base+"/events/"+localEvent.id,{title:"不能修改"},"ITEM_NOT_FOUND");
+ await missingResource("DELETE",base+"/events/"+localEvent.id,undefined,"ITEM_NOT_FOUND");
+ await missingResource("GET",base+"/attachments/"+localeDoc,undefined,"ATTACHMENT_NOT_FOUND");
+ await missingResource("DELETE",base+"/attachments/"+localeDoc,undefined,"ITEM_NOT_FOUND");
+}
+await missingResource("GET","/api/items/not-an-id",undefined,"ITEM_NOT_FOUND");
+const missingEdit=await localeOwner("PATCH",localPath+"/events/"+missingChild,{title:"不能修改"},404,true,en);assert.equal((await missingEdit.json()).code,"EVENT_NOT_FOUND");
+const oldEdit=await localeOwner("PATCH",localPath+"/events/"+missingChild,{title:"不能修改"},404,true);assert.deepEqual(await oldEdit.json(),{detail:"这条使用记录已移除。"});
+await missingResource("DELETE",localPath+"/events/"+missingChild,undefined,"EVENT_NOT_FOUND");
+await missingResource("DELETE",localPath+"/events/not-an-id",undefined,"EVENT_NOT_FOUND");
+await missingResource("GET",localPath+"/attachments/"+missingChild,undefined,"ATTACHMENT_NOT_FOUND");
+await missingResource("GET",localPath+"/attachments/not-an-id",undefined,"ATTACHMENT_NOT_FOUND");
+await missingResource("DELETE",localPath+"/attachments/"+missingChild,undefined,"ATTACHMENT_NOT_FOUND");
+assert.deepEqual((await localeOwner("GET",localPath)).item,currentLocal);
+assert.deepEqual((await localeOther("GET","/api/items/"+foreignLocaleItem.id)).item,foreignLocaleItem);
+const knownKinds={"Purchase":"购入","Maintenance":"保养","Repair":"维修","Service":"售后","Handoff":"转手","Other":"其他","Record":"记录"},customKinds=["维护","Transfer","repair","Repair follow-up"];
+const kindRaw=[...Object.keys(knownKinds),...Object.values(knownKinds),...customKinds];
+const kindRecord=(await localeOwner("POST","/api/items",{name:"类型原始数据"},201)).item,kindPath="/api/items/"+kindRecord.id;
+for(const [position,kind] of kindRaw.entries())await localeOwner("POST",kindPath+"/events",{kind,title:"原始记录 "+position,date:"2026-12-14"},201);
+const kindLatest=(await localeOwner("GET",kindPath)).item;
+assert.deepEqual(kindLatest.events.map(e=>e.kind).sort(),kindRaw.slice().sort());
+for(const lang of ["en","zh-CN"]){
+ const selected={purpose:"repair",description:"自定义说明",request:"",fields:[],event_ids:kindLatest.events.map(e=>e.id),attachment_ids:[],expected_updated_at:kindLatest.updated_at,lang};
+ const packet=await localeOwner("POST",kindPath+"/service-kit.zip",selected,200,true,en);
+ const report=await localeOwner("GET",kindPath+"/export.zip?lang="+lang,undefined,200,true,en);
+ for(const [res,isKit] of [[packet,true],[report,false]]){
+  const bin=Buffer.from(await res.arrayBuffer());
+  const check=spawnSync("python",["-c",`import io,sys,zipfile,csv,json
+z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))
+assert z.testzip() is None
+labels=['Purchase','Maintenance','Repair','Service','Handoff','Other','Record'] if sys.argv[1]=='en' else ['购入','保养','维修','售后','转手','其他','记录']
+custom=['维护','Transfer','repair','Repair follow-up']
+raw=['Purchase','Maintenance','Repair','Service','Handoff','Other','Record','购入','保养','维修','售后','转手','其他','记录',*custom]
+h=z.read('index.html').decode()
+if sys.argv[2]=='true':
+ p=z.read('request.txt').decode()
+ assert all(p.count(' · '+label+' · ')==2 and h.count(' · '+label+' · ')==2 for label in labels)
+ assert all(p.count(' · '+label+' · ')==1 for label in custom)
+else:
+ assert all(h.count('</time> · '+label+'<b>')==2 for label in labels)
+ assert all(h.count('</time> · '+label+'<b>')==1 for label in custom)
+ assert sorted(e['kind'] for e in json.loads(z.read('inventory.json'))['item']['events'])==sorted(raw)
+ assert sorted(row[1] for row in list(csv.reader(io.StringIO(z.read('timeline.csv').decode('utf-8-sig'))))[1:])==sorted(raw)`,lang,String(isKit)],{input:bin});
+  assert.equal(check.status,0,check.stderr.toString());
+ }
+}
+assert.deepEqual((await localeOwner("GET",kindPath)).item,kindLatest);
+console.log("Passed scoped missing resources with stable error codes; bilingual known record labels and exact custom values in offline documents, original data preserved.");
+console.log("Passed bilingual native routes, error isolation, old API compatibility, original ZIP and versioned CSV, language-only calendar updates with stable event identities.");
 console.log('Passed native Workerd + D1 + R2: own signup, sessions, protected pages, inventory, event, file roundtrip, account separation, revocable pass, transfer, calendar, ZIP, selective service packet, non-destructive archive/restore, pre-upgrade original, repeatable receipt migration and retried private upload, atomic empty-target restore guard, idempotent batch import.');
 }finally{await mf.dispose();}

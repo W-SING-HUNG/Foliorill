@@ -72,6 +72,27 @@ class EmailChecks(unittest.TestCase):
         code=re.search("验证码是：([A-Z2-9]{10})",message.get_content()).group(1)
         self.assertNotIn(code,r.text)
         return {"challenge_id":r.json()["challenge_id"],"email_code":code}
+    def test_english_verification_and_recovery_messages(self):
+        language={"X-Foliorill-Locale":"en"}
+        reply=self.c.post("/api/auth/email-code",json={"email":self.d["email"]},headers=language)
+        self.assertEqual(reply.status_code,200,reply.text)
+        mail=self.server.messages[-1]
+        self.assertIn("Email verification code",str(mail["Subject"]))
+        code=re.search(r"verification code is: ([A-Z2-9]{10})",mail.get_content()).group(1)
+        self.assertNotIn(code,reply.text)
+        self.assertEqual(self.c.post("/api/auth/register",json={**self.d,"challenge_id":reply.json()["challenge_id"],"email_code":code},headers=language).status_code,201)
+        self.c.post("/api/auth/logout",json={})
+        start=self.c.post("/api/auth/recover-email/start",json={"email":self.d["email"]},headers=language)
+        self.assertEqual(start.status_code,200,start.text)
+        recovery=self.server.messages[-1]
+        self.assertIn("Password reset code",str(recovery["Subject"]))
+        reset_code=re.search(r"password reset code is: ([A-Z2-9]{10})",recovery.get_content()).group(1)
+        self.assertNotIn(reset_code,start.text)
+        result=self.c.post("/api/auth/recover-email/complete",json={"email":self.d["email"],"challenge_id":start.json()["challenge_id"],"email_code":reset_code,"new_password":"A different household phrase 27!"},headers=language)
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertIn("Password reset completed",str(self.server.messages[-1]["Subject"]))
+        self.assertEqual(self.c.post("/api/auth/login",json={"email":self.d["email"],"password":"A different household phrase 27!"}).status_code,200)
+
     def test_code_before_creation_and_only_once(self):
         self.assertTrue(self.c.get("/api/auth/config").json()["registration_email_verification"])
         self.assertEqual(self.c.post("/api/auth/register",json=self.d).status_code,422)

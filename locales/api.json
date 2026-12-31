@@ -1,0 +1,634 @@
+{
+  "api.error.UPLOAD_TIMEOUT": {
+    "zh-CN": "上传超时，请重试。",
+    "en": "The upload timed out. Please try again."
+  },
+  "api.error.METHOD_NOT_ALLOWED": {
+    "zh-CN": "不支持此操作。",
+    "en": "This operation is not supported."
+  },
+  "api.error.UNSUPPORTED_REQUEST_FORMAT": {
+    "zh-CN": "不支持此种提交格式。",
+    "en": "This request format is not supported."
+  },
+  "api.error.PASS_KEY_INVALID": {
+    "zh-CN": "交接卡请求标记无效，请重新打开表单。",
+    "en": "Open the handoff form again before creating a card."
+  },
+  "api.error.EVENT_KEY_INVALID": {
+    "zh-CN": "保存标记无效，请重新打开表单。",
+    "en": "Open the form again before saving."
+  },
+  "api.error.ATTACHMENT_CAPACITY": {
+    "zh-CN": "凭证数量或空间已满，请先移除不再需要的文件。",
+    "en": "The document limit or storage capacity has been reached. Remove files you no longer need."
+  },
+  "api.error.ORIGINAL_MISSING": {
+    "zh-CN": "凭证文件不可用，请重新上传原件。",
+    "en": "The original document is unavailable. Upload the original again."
+  },
+  "api.error.ATTACHMENT_SAVE_UNAVAILABLE": {
+    "zh-CN": "凭证暂未保存，请稍后重试。",
+    "en": "The document could not be saved. Try again shortly."
+  },
+  "api.error.ATTACHMENT_STORAGE_LIMIT": {
+    "zh-CN": "凭证空间已满（128 MiB），请先移除不再需要的文件。",
+    "en": "The 128 MiB document storage limit has been reached. Remove files you no longer need."
+  },
+  "api.error.EVENT_FIELDS_INVALID": {
+    "zh-CN": "包含无法识别的服务记录信息。",
+    "en": "The service record contains unsupported fields."
+  },
+  "api.error.SEARCH_FIELDS_INVALID": {
+    "zh-CN": "包含无法识别的查找条件。",
+    "en": "The search contains unsupported fields."
+  },
+  "api.error.ITEM_FIELDS_INVALID": {
+    "zh-CN": "包含无法识别的物品信息。",
+    "en": "The item contains unsupported fields."
+  },
+  "api.error.ATTACHMENT_SIZE_LIMIT": {
+    "zh-CN": "单份凭证不能超过 12 MiB。",
+    "en": "Each document may be up to 12 MiB."
+  },
+  "api.error.IMAGE_CONTENT_INVALID": {
+    "zh-CN": "图片格式不符，或尺寸超过 3200 万像素。",
+    "en": "The image format is invalid or exceeds 32 million pixels."
+  },
+  "api.error.RATE_LIMITED": {
+    "zh-CN": "尝试次数较多，请稍后再试。",
+    "en": "Too many attempts. Try again later."
+  },
+  "api.error.ITEM_KEY_INVALID": {
+    "zh-CN": "建档请求标记无效，请重新打开表单。",
+    "en": "Open the item form again before saving."
+  },
+  "api.error.ARCHIVE_TIMESTAMP_INVALID": {
+    "zh-CN": "归档时间格式无效。",
+    "en": "The archive timestamp is invalid."
+  },
+  "api.error.CURRENT_PASSWORD_INVALID": {
+    "zh-CN": "当前密码不正确。",
+    "en": "The current password is incorrect."
+  },
+  "api.error.RECOVERY_KEY_USED": {
+    "zh-CN": "恢复密钥已使用，请使用最新密钥。",
+    "en": "This recovery key has already been used. Use the latest key."
+  },
+  "api.error.PASS_FIELDS_OR_EXPIRY_INVALID": {
+    "zh-CN": "所选公开字段或有效期无效。",
+    "en": "Check the selected public fields and expiry period."
+  },
+  "api.error.PASS_FIELDS_INVALID": {
+    "zh-CN": "所选公开字段无效。",
+    "en": "The selected public fields are invalid."
+  },
+  "api.error.ACCOUNT_ACTION_NOT_FOUND": {
+    "zh-CN": "找不到这个账户操作。",
+    "en": "This account operation is unavailable."
+  },
+  "api.error.ITEM_NOT_FOUND_ALT": {
+    "zh-CN": "找不到这件物品。",
+    "en": "Item not found."
+  },
+  "api.error.API_NOT_FOUND": {
+    "zh-CN": "接口不存在。",
+    "en": "This endpoint is unavailable."
+  },
+  "api.error.REQUEST_INVALID": {
+    "zh-CN": "提交的数据格式不正确。",
+    "en": "The submitted data is invalid."
+  },
+  "api.error.EMPTY_ATTACHMENT": {
+    "zh-CN": "文件为空，请选择凭证原件。",
+    "en": "The document is empty. Select the original file."
+  },
+  "api.error.PDF_CONTENT_INVALID": {
+    "zh-CN": "文件内容与 PDF 格式不符。",
+    "en": "The file contents do not match the PDF format."
+  },
+  "api.error.ATTACHMENT_CONTENT_INVALID": {
+    "zh-CN": "文件内容与格式不符，或图片超过 3200 万像素。",
+    "en": "The file contents do not match its format, or the image exceeds 32 million pixels."
+  },
+  "api.error.REQUEST_SIZE_LIMIT": {
+    "zh-CN": "文件或内容超出大小限制。",
+    "en": "The request or file exceeds the size limit."
+  },
+  "api.error.PASSWORD_UNCHANGED": {
+    "zh-CN": "新密码不能与当前密码相同。",
+    "en": "Choose a new password different from your current password."
+  },
+  "api.error.UPLOAD_READ_FAILED": {
+    "zh-CN": "无法读取上传的文件。",
+    "en": "The uploaded file could not be read."
+  },
+  "api.error.IMAGE_READ_FAILED": {
+    "zh-CN": "无法读取图片，请上传完好的 JPG、PNG 或 WebP 原件。",
+    "en": "The image could not be read. Upload a valid JPG, PNG or WebP original."
+  },
+  "api.error.DATE_INVALID_SHORT": {
+    "zh-CN": "日期不存在，请检查。",
+    "en": "The date is invalid. Check the month and day."
+  },
+  "api.error.DATE_INVALID": {
+    "zh-CN": "日期不存在，请检查月份和天数。",
+    "en": "The date is invalid. Check the month and day."
+  },
+  "api.error.DATE_FORMAT_INVALID": {
+    "zh-CN": "日期请按年-月-日填写。",
+    "en": "Enter a date in YYYY-MM-DD format."
+  },
+  "api.error.DATE_OUT_OF_RANGE": {
+    "zh-CN": "日期超出可用范围。",
+    "en": "The date is outside the supported range."
+  },
+  "api.error.TIMEZONE_INVALID_SHORT": {
+    "zh-CN": "时区无效。",
+    "en": "The time zone is invalid."
+  },
+  "api.error.OPERATION_UNAVAILABLE": {
+    "zh-CN": "暂时无法完成，请稍后再试。",
+    "en": "The operation could not be completed. Try again shortly."
+  },
+  "api.error.VALIDATION_FAILED": {
+    "zh-CN": "有一项信息格式不正确，请检查后重试。",
+    "en": "Some information is invalid. Check it and try again."
+  },
+  "api.error.EXPORT_BUSY": {
+    "zh-CN": "有资料包正在下载，请稍后再试。",
+    "en": "A document package is already downloading. Try again shortly."
+  },
+  "api.error.SERVICE_NOT_READY": {
+    "zh-CN": "服务尚未就绪。",
+    "en": "The service is not ready."
+  },
+  "api.error.SERVICE_UNAVAILABLE": {
+    "zh-CN": "服务暂时不可用。",
+    "en": "The service is temporarily unavailable."
+  },
+  "api.error.PASS_SAVE_FAILED": {
+    "zh-CN": "未能保存，请检查链接及档案数量。",
+    "en": "The item could not be saved. Check the link and your collection limit."
+  },
+  "api.error.UPLOAD_KEY_INVALID": {
+    "zh-CN": "本次上传标识无效，请重新选择文件。",
+    "en": "Select the file again before uploading."
+  },
+  "api.error.PASS_INTENT_CONFLICT": {
+    "zh-CN": "本次交接卡已采用其他分享选项，请回到原档案核对。",
+    "en": "This handoff request used different sharing options. Review the original item."
+  },
+  "api.error.CALENDAR_DISABLED": {
+    "zh-CN": "本站尚未开放日历订阅。",
+    "en": "Calendar subscriptions are not enabled on this site."
+  },
+  "api.error.RECOVERY_KEY_ONLY": {
+    "zh-CN": "本部署使用恢复密钥。",
+    "en": "This installation uses recovery keys."
+  },
+  "api.error.ARCHIVE_REVISION_CONFLICT": {
+    "zh-CN": "档案已更新，请核对最新内容后重试。",
+    "en": "The item record has changed. Review the latest information and try again."
+  },
+  "api.error.UPLOAD_BUSY": {
+    "zh-CN": "正在处理其他文件，请稍后再传。",
+    "en": "Other files are being processed. Try uploading again shortly."
+  },
+  "api.error.PASS_UNAVAILABLE": {
+    "zh-CN": "此交接卡链接已失效。",
+    "en": "This handoff link is no longer available."
+  },
+  "api.error.METHOD_NOT_ALLOWED_AT_PATH": {
+    "zh-CN": "此操作不适用于当前地址。",
+    "en": "This operation is not supported at this address."
+  },
+  "api.error.ITEM_REVISION_CONFLICT": {
+    "zh-CN": "此物品已在其他页面更新，请核对最新内容后再保存。",
+    "en": "This item was updated elsewhere. Review the latest information before saving."
+  },
+  "api.error.ITEM_DELETE_REVISION_CONFLICT": {
+    "zh-CN": "此物品资料已更新，请核对最新内容再决定是否删除。",
+    "en": "This item has changed. Review the latest information before deleting it."
+  },
+  "api.error.IMPORT_ROW_INVALID": {
+    "zh-CN": "此行格式不正确。",
+    "en": "This row has an invalid format."
+  },
+  "api.error.EMAIL_REGISTER_FAILED": {
+    "zh-CN": "此邮箱无法注册。已有账户可以直接登录或使用恢复密钥。",
+    "en": "This email could not be registered. If you already have an account, sign in or use your recovery key."
+  },
+  "api.error.ITEM_CAPACITY_EDGE": {
+    "zh-CN": "每个账户最多保存 1000 件物品。",
+    "en": "Each account can store up to 1,000 items."
+  },
+  "api.error.ACCOUNT_EVENT_CAPACITY_EDGE": {
+    "zh-CN": "每个账户最多可保存 5000 条售后记录。",
+    "en": "Each account can store up to 5,000 service records."
+  },
+  "api.error.ITEM_ATTACHMENT_CAPACITY": {
+    "zh-CN": "每件物品最多保存 12 份凭证。",
+    "en": "Each item can have up to 12 documents."
+  },
+  "api.error.ITEM_EVENT_CAPACITY_EDGE": {
+    "zh-CN": "每件物品最多保存 500 条记录。",
+    "en": "Each item can store up to 500 service records."
+  },
+  "api.error.IMPORT_BATCH_SIZE": {
+    "zh-CN": "每批可导入 1 至 100 件物品，请重新预览。",
+    "en": "Import 1 to 100 items per batch. Review the preview again."
+  },
+  "api.error.ITEM_NOT_FOUND": {
+    "zh-CN": "没有找到这件物品。",
+    "en": "Item not found."
+  },
+  "api.error.ATTACHMENT_NOT_FOUND": {
+    "zh-CN": "没有找到这份凭证。",
+    "en": "Document not found."
+  },
+  "api.error.EVENT_NOT_FOUND": {
+    "zh-CN": "没有找到这条售后记录。",
+    "en": "Service record not found."
+  },
+  "api.error.RECORD_NOT_FOUND": {
+    "zh-CN": "没有找到这条记录。",
+    "en": "Record not found."
+  },
+  "api.error.ITEM_REVISION_RACE": {
+    "zh-CN": "物品刚刚被更新，请刷新后重试。",
+    "en": "The item was just updated. Refresh and try again."
+  },
+  "api.error.ITEM_CAPACITY_RECEPTION": {
+    "zh-CN": "物品档案数量已达上限。",
+    "en": "The collection limit has been reached."
+  },
+  "api.error.SESSION_EXPIRED": {
+    "zh-CN": "登录已结束，请重新登录。",
+    "en": "Your session has ended. Sign in again."
+  },
+  "api.error.RESTORE_NOT_EMPTY": {
+    "zh-CN": "目标账户已有资料，未执行首次恢复。",
+    "en": "The destination account already contains records. Initial recovery was not performed."
+  },
+  "api.error.DISPLAY_NAME_INVALID": {
+    "zh-CN": "称呼需为 1 到 64 个可见字符。",
+    "en": "Enter a display name of 1 to 64 visible characters."
+  },
+  "api.error.ORIGIN_CONFIGURATION_INVALID": {
+    "zh-CN": "网站地址配置不正确，请联系管理员。",
+    "en": "The site address is misconfigured. Contact the administrator."
+  },
+  "api.error.CALENDAR_LINK_UNAVAILABLE": {
+    "zh-CN": "订阅地址已失效。",
+    "en": "The subscription link is no longer available."
+  },
+  "api.error.SESSION_NOT_FOUND": {
+    "zh-CN": "该会话已结束。",
+    "en": "This session has ended."
+  },
+  "api.error.CROSS_SITE_REQUEST": {
+    "zh-CN": "请从本站重新提交。",
+    "en": "Submit the request from this site."
+  },
+  "api.error.PASSWORD_LENGTH_INVALID": {
+    "zh-CN": "请使用 15 到 128 个字符的密码，支持空格和中文。",
+    "en": "Use a password of 15 to 128 characters. Spaces and Chinese characters are supported."
+  },
+  "api.error.JSON_REQUIRED": {
+    "zh-CN": "请使用 JSON 格式提交。",
+    "en": "Submit the request in JSON format."
+  },
+  "api.error.ARCHIVE_OPERATION_REQUIRED": {
+    "zh-CN": "请使用归档或恢复操作改变物品状态。",
+    "en": "Use the archive or restore action to change the item status."
+  },
+  "api.error.SIGN_IN_REQUIRED_SHORT": {
+    "zh-CN": "请先登录。",
+    "en": "Sign in to continue."
+  },
+  "api.error.EMAIL_CODE_REQUIRED": {
+    "zh-CN": "请先获取并填写邮箱中的验证码。",
+    "en": "Request and enter the verification code from your email."
+  },
+  "api.error.EVENT_REVISION_REQUIRED": {
+    "zh-CN": "请先读取最新物品档案。",
+    "en": "Read the latest item record before saving."
+  },
+  "api.error.SERIAL_INVALID": {
+    "zh-CN": "请填写有效序列号。",
+    "en": "Enter a valid serial number."
+  },
+  "api.error.ITEM_NAME_REQUIRED": {
+    "zh-CN": "请填写物品名称。",
+    "en": "Enter an item name."
+  },
+  "api.error.EVENT_DATE_REQUIRED": {
+    "zh-CN": "请填写记录日期。",
+    "en": "Enter the record date."
+  },
+  "api.error.JSON_REQUIRED_AUTH": {
+    "zh-CN": "请提交 JSON 格式的信息。",
+    "en": "Submit the information in JSON format."
+  },
+  "api.error.ARCHIVE_INPUT_INVALID": {
+    "zh-CN": "请核对物品状态。",
+    "en": "Check the item status."
+  },
+  "api.error.PASS_INPUT_INVALID": {
+    "zh-CN": "请检查分享选项。",
+    "en": "Check the sharing options."
+  },
+  "api.error.CALENDAR_INPUT_INVALID": {
+    "zh-CN": "请检查日历设置。",
+    "en": "Check the calendar settings."
+  },
+  "api.error.SERVER_BUSY": {
+    "zh-CN": "请求较多，请稍后重试。",
+    "en": "The service is busy. Try again shortly."
+  },
+  "api.error.REQUEST_LENGTH_INVALID": {
+    "zh-CN": "请求长度无效。",
+    "en": "The request length is invalid."
+  },
+  "api.error.SIGN_IN_REQUIRED": {
+    "zh-CN": "请登录物续笺账户。",
+    "en": "Sign in to your Foliorill account."
+  },
+  "api.error.ACCOUNT_DELETE_CONFIRM_REQUIRED": {
+    "zh-CN": "请确认删除账户及关联档案。",
+    "en": "Confirm deletion of the account and associated records."
+  },
+  "api.error.EMAIL_INVALID": {
+    "zh-CN": "请输入完整的邮箱地址。",
+    "en": "Enter a complete email address."
+  },
+  "api.error.PASSWORD_REQUIRED": {
+    "zh-CN": "请输入密码。",
+    "en": "Enter your password."
+  },
+  "api.error.SERIAL_SEARCH_REQUIRED": {
+    "zh-CN": "请输入序列号或末四位。",
+    "en": "Enter a serial number or its last four characters."
+  },
+  "api.error.ATTACHMENT_FORMAT_INVALID": {
+    "zh-CN": "请选择 PDF、JPG、PNG 或 WebP 格式的凭证。",
+    "en": "Select a PDF, JPG, PNG or WebP document."
+  },
+  "api.error.ATTACHMENT_SINGLE_REQUIRED": {
+    "zh-CN": "请选择一份凭证。",
+    "en": "Select one document."
+  },
+  "api.error.ATTACHMENT_REQUIRED": {
+    "zh-CN": "请选择凭证文件。",
+    "en": "Select a document file."
+  },
+  "api.error.TIMEZONE_INVALID": {
+    "zh-CN": "请选择有效的日历时区。",
+    "en": "Select a valid calendar time zone."
+  },
+  "api.error.CURRENCY_INVALID": {
+    "zh-CN": "请选择有效的货币代码。",
+    "en": "Select a valid currency code."
+  },
+  "api.error.SERVICE_SELECTION_INVALID": {
+    "zh-CN": "请重新核对所选资料。",
+    "en": "Review the selected materials."
+  },
+  "api.error.ACCOUNT_REVISION_CONFLICT": {
+    "zh-CN": "账户信息已变化，请重新登录。",
+    "en": "The account information has changed. Sign in again."
+  },
+  "api.error.ACCOUNT_REVISION_EXPIRED": {
+    "zh-CN": "账户信息已更新，请重新登录。",
+    "en": "The account information has changed. Sign in again."
+  },
+  "api.error.CALENDAR_NOT_SUBSCRIBED": {
+    "zh-CN": "还没有日历订阅。",
+    "en": "No calendar subscription exists yet."
+  },
+  "api.error.PASSWORD_WEAK": {
+    "zh-CN": "这个密码太容易猜到，请换一组词或使用密码管理器。",
+    "en": "This password is too easy to guess. Choose another passphrase or use a password manager."
+  },
+  "api.error.PASS_CAPACITY": {
+    "zh-CN": "这件物品已有 20 个有效链接，请先撤销旧链接。",
+    "en": "This item already has 20 active links. Revoke an old link first."
+  },
+  "api.error.ATTACHMENT_REMOVED": {
+    "zh-CN": "这份凭证已被移除。如需重新添加，请重新选择文件。",
+    "en": "This document has been removed. Select the file again if you want to add it."
+  },
+  "api.error.EVENT_REVISION_CONFLICT": {
+    "zh-CN": "这份档案已更新，请核对最新内容后再保存。",
+    "en": "The record has changed. Review the latest information before saving."
+  },
+  "api.error.EVENT_DELETE_REVISION_CONFLICT": {
+    "zh-CN": "这份档案已更新，请核对最新内容后再删除记录。",
+    "en": "The record has changed. Review the latest information before deleting the entry."
+  },
+  "api.error.PASS_REVISION_CONFLICT": {
+    "zh-CN": "这份档案已更新，请核对最新内容后再生成交接卡。",
+    "en": "The record has changed. Review the latest information before creating a handoff card."
+  },
+  "api.error.ITEM_REMOVED": {
+    "zh-CN": "这份档案已被删除，没有重新创建。",
+    "en": "This item was deleted and has not been recreated."
+  },
+  "api.error.PASS_REMOVED": {
+    "zh-CN": "这张交接卡已失效，没有重新生成。",
+    "en": "This handoff card is no longer valid and has not been recreated."
+  },
+  "api.error.EVENT_REMOVED": {
+    "zh-CN": "这条使用记录已移除。",
+    "en": "This service record has been removed."
+  },
+  "api.error.EVENT_REMOVED_INTENT": {
+    "zh-CN": "这条售后记录已被删除，没有重新添加。",
+    "en": "This service record was deleted and has not been added again."
+  },
+  "api.error.UPLOAD_INTENT_CONFLICT": {
+    "zh-CN": "这次上传的文件与原件不同，请重新选择文件。",
+    "en": "This file differs from the original upload. Select the file again."
+  },
+  "api.error.EVENT_INTENT_CONFLICT": {
+    "zh-CN": "这次保存对应其他内容，请核对物品档案。",
+    "en": "This save corresponds to different content. Review the item record."
+  },
+  "api.error.DATE_ORDER_INVALID": {
+    "zh-CN": "退货或保修截止日不能早于购买日。",
+    "en": "Return and warranty deadlines cannot precede the purchase date."
+  },
+  "api.error.EMAIL_DELIVERY_FAILED": {
+    "zh-CN": "邮件暂未发出，请稍后重新发送。",
+    "en": "The email was not sent. Try again shortly."
+  },
+  "api.error.EMAIL_SERVICE_BUSY": {
+    "zh-CN": "邮件服务繁忙，请稍后再试。",
+    "en": "The email service is busy. Try again shortly."
+  },
+  "api.error.RECOVERY_KEY_INVALID": {
+    "zh-CN": "邮箱与恢复密钥不匹配。",
+    "en": "The email and recovery key do not match."
+  },
+  "api.error.LOGIN_INVALID": {
+    "zh-CN": "邮箱或密码不正确。",
+    "en": "The email or password is incorrect."
+  },
+  "api.error.PRICE_INVALID": {
+    "zh-CN": "金额格式不正确。",
+    "en": "The amount format is invalid."
+  },
+  "api.error.PRICE_RANGE_INVALID": {
+    "zh-CN": "金额须为非负数，最多十二位整数、四位小数。",
+    "en": "Enter a non-negative amount with up to 12 integer digits and 4 decimal places."
+  },
+  "api.error.PASS_NOT_FOUND": {
+    "zh-CN": "链接不存在。",
+    "en": "Link not found."
+  },
+  "api.error.PAGE_NOT_FOUND": {
+    "zh-CN": "页面不存在。",
+    "en": "Page not found."
+  },
+  "api.error.EMAIL_CODE_INVALID": {
+    "zh-CN": "验证码无效或已过期，请检查邮箱或重新发送。",
+    "en": "The verification code is invalid or expired. Check your email or request another code."
+  },
+  "api.error.ACCOUNT_CHANGED": {
+    "zh-CN": "当前登录账户已更换，请重新打开此页面。",
+    "en": "The signed-in account has changed. Open this page again."
+  },
+  "api.error.ORIGINAL_INTEGRITY_FAILED": {
+    "zh-CN": "凭证原件不完整，请从备份恢复或重新上传。",
+    "en": "The original document is incomplete. Restore from a backup or upload it again."
+  },
+  "api.error.RECOVERY_EMAIL_CODE_INVALID": {
+    "zh-CN": "验证码无效或已过期，请检查邮箱或重新获取。",
+    "en": "The verification code is invalid or expired. Check your email or request another code."
+  },
+  "api.error.SERVICE_REVISION_CONFLICT": {
+    "zh-CN": "档案或所选资料已更新，请重新核对后生成。",
+    "en": "The record or selected materials have changed. Review them before generating the package."
+  },
+  "api.error.SERVICE_ORIGINAL_MISSING": {
+    "zh-CN": "所选凭证原件暂不可用，请检查后重试。",
+    "en": "A selected original document is unavailable. Check it and try again."
+  },
+  "api.error.ITEM_CAPACITY": {
+    "zh-CN": "每个账户最多可保存 {limit} 件物品。",
+    "en": "Each account can store up to {limit} items."
+  },
+  "api.error.ACCOUNT_EVENT_CAPACITY": {
+    "zh-CN": "每个账户最多可保存 {limit} 条售后记录。",
+    "en": "Each account can store up to {limit} service records."
+  },
+  "api.error.ITEM_EVENT_CAPACITY": {
+    "zh-CN": "每件物品最多可保存 {limit} 条记录。",
+    "en": "Each item can store up to {limit} service records."
+  },
+  "api.error.IMPORT_CAPACITY": {
+    "zh-CN": "本批导入后会超出 {limit} 件上限，未写入任何物品。",
+    "en": "This batch would exceed the {limit}-item limit. No items were written."
+  },
+  "api.error.ITEM_INTENT_CONFLICT": {
+    "zh-CN": "此建档请求已保存其他内容，请回到物品库核对。",
+    "en": "This item creation request saved different content. Review the collection."
+  },
+  "api.error.IMPORT_INTENT_CONFLICT": {
+    "zh-CN": "本次导入内容已更改，请重新预览。",
+    "en": "The import contents have changed. Review the preview again."
+  },
+  "api.error.TEXT_REQUIRED": {
+    "zh-CN": "请填写{field}。",
+    "en": "Enter {field}."
+  },
+  "api.error.TEXT_TYPE_INVALID": {
+    "zh-CN": "{field}请填写文字。",
+    "en": "Enter text for {field}."
+  },
+  "api.error.TEXT_TOO_LONG_OR_INVALID": {
+    "zh-CN": "{field}过长或包含不可用字符。",
+    "en": "Value for {field} is too long or contains unsupported characters."
+  },
+  "api.error.TEXT_ONE_LINE": {
+    "zh-CN": "{field}请填写为一行。",
+    "en": "Enter {field} on one line."
+  },
+  "api.error.IMPORT_ROW_ERROR": {
+    "zh-CN": "第 {row} 条：{reason}",
+    "en": "Entry {row}: {reason}"
+  },
+  "api.error.IMPORT_ROW_VALIDATION": {
+    "zh-CN": "有一项信息格式不正确。",
+    "en": "Some information is invalid."
+  },
+  "api.error.STORAGE_UNAVAILABLE": {
+    "zh-CN": "存储暂时不可用，请稍后再试。",
+    "en": "Storage is temporarily unavailable. Try again shortly."
+  },
+  "api.field.name": {
+    "zh-CN": "物品名称",
+    "en": "the item name"
+  },
+  "api.field.category": {
+    "zh-CN": "分类",
+    "en": "the category"
+  },
+  "api.field.brand": {
+    "zh-CN": "品牌",
+    "en": "the brand"
+  },
+  "api.field.model": {
+    "zh-CN": "型号",
+    "en": "the model"
+  },
+  "api.field.merchant": {
+    "zh-CN": "商家",
+    "en": "the seller"
+  },
+  "api.field.notes": {
+    "zh-CN": "备注",
+    "en": "the notes"
+  },
+  "api.field.serial": {
+    "zh-CN": "序列号",
+    "en": "the serial number"
+  },
+  "api.field.kind": {
+    "zh-CN": "记录类型",
+    "en": "the record type"
+  },
+  "api.field.title": {
+    "zh-CN": "记录标题",
+    "en": "the record title"
+  },
+  "api.field.event_notes": {
+    "zh-CN": "记录说明",
+    "en": "the record notes"
+  },
+  "api.error.EXPORT_LANGUAGE_INVALID": {
+    "zh-CN": "请选择有效的导出语言。",
+    "en": "Select a supported export language."
+  },
+  "api.error.TEXT_ONE_LINE_EDGE": {
+    "zh-CN": "{field}过长或包含不可用字符。",
+    "en": "Enter {field} on one line."
+  },
+  "api.error.DATE_OUT_OF_RANGE_EDGE": {
+    "zh-CN": "日期不存在，请检查。",
+    "en": "The date is outside the supported range."
+  },
+  "api.error.ITEM_NOT_FOUND_RECORD": {
+    "zh-CN": "没有找到这条记录。",
+    "en": "Item not found."
+  },
+  "api.error.ATTACHMENT_NOT_FOUND_RECORD": {
+    "zh-CN": "没有找到这条记录。",
+    "en": "Document not found."
+  },
+  "api.error.EVENT_NOT_FOUND_RECORD": {
+    "zh-CN": "没有找到这条记录。",
+    "en": "Service record not found."
+  }
+}

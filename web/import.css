@@ -100,7 +100,7 @@ dialog[open]{animation:dialog-in 220ms var(--import-ease) both}dialog::backdrop{
   .table-wrap td:nth-child(3){grid-column:1/3;grid-row:2}
   .table-wrap td:nth-child(4){grid-column:3;grid-row:2}
   .table-wrap td:nth-child(3)::before,.table-wrap td:nth-child(4)::before{display:block;font-size:11px;color:var(--muted);margin-bottom:2px;font-weight:550}
-  .table-wrap td:nth-child(3)::before{content:"购买日期"}.table-wrap td:nth-child(4)::before{content:"实付金额"}
+  .table-wrap td:nth-child(3)::before{content:attr(data-label)}.table-wrap td:nth-child(4)::before{content:attr(data-label)}
   .table-wrap td:nth-child(5){grid-column:1/3;grid-row:3}
   .table-wrap td:nth-child(6){grid-column:3;grid-row:3;text-align:right}
   .table-wrap td .btn{min-height:44px}
@@ -244,3 +244,8 @@ main{padding-block:28px 46px}
 .row-crosslink{border:1px solid #ac9254;font-family:inherit;text-decoration:underline;text-underline-offset:3px;min-height:var(--target-compact);cursor:pointer}
 .row-crosslink:disabled{cursor:default}
 td[id^="import-item-"]:focus{outline:2px solid var(--brand);outline-offset:-2px}
+
+html[lang="en"] .import-feedback .row-actions .btn,html[lang="en"] .review-actionbar .btn {white-space:normal;text-align:center;}
+html[lang="en"] .steps li span {min-width:0;overflow-wrap:anywhere;}
+html[lang="en"] .mapping label {min-width:0;}
+html[lang="en"] .mapping label select {max-width:100%;}

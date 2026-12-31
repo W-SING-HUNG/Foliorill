@@ -394,6 +394,15 @@ def _detail(db, owner_id, item_id):
     return item
 
 
+def _creation_result(db, owner_id, item_id, compact=False, replayed=None):
+    if compact:
+        row=db.execute("SELECT id,updated_at FROM items WHERE owner_id=? AND id=?",(owner_id,item_id)).fetchone()
+        if row is None:
+            _error(404,"ITEM_NOT_FOUND")
+        return {"accepted":True,"item_id":row["id"],"updated_at":row["updated_at"],"replayed":replayed is True}
+    return {"item":_detail(db,owner_id,item_id),**({"replayed":replayed} if replayed is not None else {})}
+
+
 def detail_for_owner(owner_id: str, item_id: str) -> dict:
     with closing(connection()) as db, db:
         db.execute("BEGIN")
@@ -471,7 +480,7 @@ def list_items(user=Depends(require_user)):
             (SELECT count(*) FROM item_events e WHERE e.item_id=i.id) AS event_count,
             (SELECT count(*) FROM item_attachments a WHERE a.item_id=i.id) AS attachment_count
             FROM items i WHERE i.owner_id=? ORDER BY i.updated_at DESC,i.id""",(user["id"],))
-        return {"items":[dict(r) for r in rows],"capabilities":{"archive_status":True,"restore_empty":True,"attachment_idempotency":True,"creation_idempotency":True,"event_idempotency":True,"pass_idempotency":True,"serial_lookup":True}}
+        return {"items":[dict(r) for r in rows],"capabilities":{"archive_status":True,"restore_empty":True,"attachment_idempotency":True,"creation_idempotency":True,"event_idempotency":True,"pass_idempotency":True,"serial_lookup":True,"material_lookup":True,"compact_restore_receipts":True}}
 
 
 class SerialLookup(BaseModel):
@@ -500,6 +509,110 @@ def lookup_serial(body:SerialLookup,user=Depends(require_user)):
             if value==key or (len(key)==4 and value.endswith(key)):
                 matches.append({name:row[name] for name in row.keys() if name!="serial"})
         return {"items":matches}
+
+
+# Material lookup is deliberately separate from the lean collection summary.
+# POST keeps private search terms out of URLs. Each term is a literal substring,
+# and only the owner's ready metadata is returned; originals and full notes
+# are never read into the response.
+_MATERIAL_PAGE = 30
+_MATERIAL_SCOPES = ("all","active","archived")
+_MATERIAL_TYPES = ("all","attachment","event")
+_MATERIAL_MAX_OFFSET = MAX_ITEMS*MAX_DOCUMENTS+MAX_ACCOUNT_EVENTS
+
+
+def _material_terms(query):
+    if not isinstance(query,str) or len(query)>180 or _CONTROL.search(query) or any(c in query for c in "\t\n\r"):
+        _error(422,"MATERIAL_SEARCH_INVALID")
+    terms=unicodedata.normalize("NFC",query).strip().split()
+    if not 1<=len(terms)<=6:
+        _error(422,"MATERIAL_SEARCH_INVALID")
+    variants=[]
+    for term in dict.fromkeys(terms):
+        folded=unicodedata.normalize("NFKC",term)
+        # SQLite's lower() is ASCII-only on both deployments. Search canonical
+        # and compatibility spellings, and sensible Unicode case variants;
+        # stored user text is not modified or written to an extra index.
+        wide="".join(chr(ord(ch)+0xFEE0) if 0x21<=ord(ch)<=0x7e else ch for ch in folded)
+        # Collapse ASCII-case equivalents before SQLite scans long notes.
+        ascii_lower=str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")
+        spellings=dict.fromkeys(value.translate(ascii_lower) for base in (term,folded,wide)
+                               for value in (base,base.lower(),base.upper()))
+        variants.append(list(spellings))
+    return json.dumps(variants,ensure_ascii=False,separators=(",",":"))
+
+
+def _material_request(body):
+    if not isinstance(body,dict) or set(body)-{"query","type","scope","offset"}:
+        _error(422,"SEARCH_FIELDS_INVALID")
+    kind=body.get("type","all");scope=body.get("scope","all");offset=body.get("offset",0)
+    if kind not in _MATERIAL_TYPES or scope not in _MATERIAL_SCOPES or isinstance(offset,bool) or not isinstance(offset,(int,float)) or not 0<=offset<=_MATERIAL_MAX_OFFSET or int(offset)!=offset:
+        _error(422,"MATERIAL_SEARCH_INVALID")
+    return _material_terms(body.get("query")),kind,scope,int(offset)
+
+
+def _material_lookup(db,owner_id,terms,kind,scope,offset):
+    # CROSS JOIN keeps traversal owner-first via items_owner_updated rather
+    # than starting from the entire site's files or events. json_each uses
+    # literal terms with fixed parameter count even at the bounded maximum.
+    # Rank only the bounded result page within each item's exact filename group,
+    # using the same ascending creation timestamp and ID order as item detail.
+    rows=db.execute("""WITH terms AS (SELECT value AS spellings FROM json_each(?)),
+        matches AS (
+          SELECT 'attachment' AS type,a.id,a.name AS label,NULL AS date,NULL AS kind,
+            a.mime,a.size,a.created_at,NULL AS sort_date,1 AS title_hit,0 AS kind_hit,0 AS notes_hit,
+            i.id AS item_id,i.name AS item_name,i.brand,i.model,i.merchant,i.purchased_on,i.archived_at,i.updated_at
+          FROM items i CROSS JOIN item_attachments a ON a.item_id=i.id
+          WHERE i.owner_id=? AND ? IN ('all','attachment')
+            AND (?='all' OR (i.archived_at IS NULL AND ?='active') OR (i.archived_at IS NOT NULL AND ?='archived'))
+            AND NOT EXISTS(SELECT 1 FROM terms t WHERE NOT EXISTS(
+              SELECT 1 FROM json_each(t.spellings) v WHERE instr(lower(a.name),lower(v.value))>0))
+          UNION ALL
+          SELECT 'event',e.id,e.title,e.date,e.kind,NULL,NULL,e.created_at,e.date,
+            EXISTS(SELECT 1 FROM terms t,json_each(t.spellings) v WHERE instr(lower(e.title),lower(v.value))>0),
+            EXISTS(SELECT 1 FROM terms t,json_each(t.spellings) v WHERE instr(lower(e.kind),lower(v.value))>0),
+            EXISTS(SELECT 1 FROM terms t,json_each(t.spellings) v WHERE instr(lower(e.notes),lower(v.value))>0),
+            i.id,i.name,i.brand,i.model,i.merchant,i.purchased_on,i.archived_at,i.updated_at
+          FROM items i CROSS JOIN item_events e ON e.item_id=i.id
+          WHERE i.owner_id=? AND ? IN ('all','event')
+            AND (?='all' OR (i.archived_at IS NULL AND ?='active') OR (i.archived_at IS NOT NULL AND ?='archived'))
+            AND NOT EXISTS(SELECT 1 FROM terms t WHERE NOT EXISTS(
+              SELECT 1 FROM json_each(t.spellings) v WHERE instr(lower(e.title),lower(v.value))>0
+               OR instr(lower(e.kind),lower(v.value))>0 OR instr(lower(e.notes),lower(v.value))>0))
+        ), page AS MATERIALIZED (
+          SELECT * FROM matches ORDER BY title_hit DESC,coalesce(sort_date,substr(created_at,1,10)) DESC,
+            created_at DESC,id,type LIMIT ? OFFSET ?
+        )
+        SELECT page.*,
+          CASE WHEN page.type='attachment' THEN (
+            SELECT CASE WHEN count(*)>1 THEN json_object(
+              'number',sum(CASE WHEN d.created_at<page.created_at OR
+                (d.created_at=page.created_at AND d.id<=page.id) THEN 1 ELSE 0 END),
+              'total',count(*)) END
+            FROM item_attachments d INDEXED BY item_attachments_by_item
+            WHERE d.item_id=page.item_id AND d.name=page.label COLLATE BINARY
+          ) END AS duplicate
+        FROM page ORDER BY title_hit DESC,coalesce(sort_date,substr(created_at,1,10)) DESC,
+          created_at DESC,id,type""",
+        (terms,owner_id,kind,scope,scope,scope,owner_id,kind,scope,scope,scope,_MATERIAL_PAGE+1,offset)).fetchall()
+    result=[]
+    for row in rows[:_MATERIAL_PAGE]:
+        fields=["name"] if row["type"]=="attachment" else [field for field in ("title","kind","notes") if row[field+"_hit"]]
+        item={"id":row["item_id"],"name":row["item_name"],"brand":row["brand"],"model":row["model"],
+              "merchant":row["merchant"],"purchased_on":row["purchased_on"],"archived_at":row["archived_at"],
+              "updated_at":row["updated_at"]}
+        result.append({**{k:row[k] for k in ("type","id","label","date","kind","mime","size","created_at")},
+                       "item":item,"matched_fields":fields,
+                       "duplicate":json.loads(row["duplicate"]) if row["duplicate"] is not None else None})
+    return {"matches":result,"next_offset":offset+_MATERIAL_PAGE if len(rows)>_MATERIAL_PAGE else None}
+
+
+@router.post("/lookup-materials")
+def lookup_materials(body:dict,user=Depends(require_user)):
+    terms,kind,scope,offset=_material_request(body)
+    with closing(connection()) as db,db:
+        db.execute("BEGIN")
+        return _material_lookup(db,user["id"],terms,kind,scope,offset)
 
 
 @router.post("",status_code=201)
@@ -709,10 +822,12 @@ def delete_item(item_id:str,user=Depends(require_user),if_match:str | None=Heade
 
 @router.post("/{item_id}/events",status_code=201)
 def add_event(item_id:str,body:EventFields,user=Depends(require_user),
-              creation_key:str|None=Header(default=None,alias="Idempotency-Key")):
+              creation_key:str|None=Header(default=None,alias="Idempotency-Key"),
+              response_mode:str|None=Header(default=None,alias="X-Foliorill-Response")):
     uid=user["id"]
     if creation_key is not None and not _ID.fullmatch(creation_key):
         _error(422,"EVENT_KEY_INVALID")
+    compact=response_mode=="receipt" and creation_key is not None
     kind=body.kind or "记录"; receipt="event:"+creation_key if creation_key else None
     with closing(connection()) as db, db:
         db.execute("BEGIN IMMEDIATE"); _select_item(db,uid,item_id)
@@ -725,7 +840,7 @@ def add_event(item_id:str,body:EventFields,user=Depends(require_user),
             if prior:
                 if not prior["digest"]:_error(410,"EVENT_REMOVED_INTENT")
                 if prior["digest"]!=digest:_error(409,"EVENT_INTENT_CONFLICT")
-                return {"item":_detail(db,uid,item_id),"replayed":True}
+                return _creation_result(db,uid,item_id,compact,True)
         if db.execute("SELECT count(*) FROM item_events WHERE item_id=?",(item_id,)).fetchone()[0]>=MAX_EVENTS:
             _error(409,"ITEM_EVENT_CAPACITY",limit=MAX_EVENTS)
         if db.execute("SELECT count(*) FROM item_events e JOIN items i ON e.item_id=i.id WHERE i.owner_id=?",(uid,)).fetchone()[0]>=MAX_ACCOUNT_EVENTS:
@@ -737,7 +852,7 @@ def add_event(item_id:str,body:EventFields,user=Depends(require_user),
             db.execute("""INSERT INTO item_import_batches(owner_id,batch_id,digest,result_json,created_at)
                        VALUES(?,?,?,?,?)""",(uid,receipt,digest,json.dumps({"item":item_id,"event":eid}),stamp))
         _touch(db,item_id)
-        return {"item":_detail(db,uid,item_id),**({"replayed":False} if receipt else {})}
+        return _creation_result(db,uid,item_id,compact,False if receipt else None)
 
 
 @router.patch("/{item_id}/events/{event_id}")
@@ -820,9 +935,11 @@ def _verify_document(path: Path,mime: str):
 
 @router.post("/{item_id}/attachments",status_code=201)
 def add_attachment(item_id:str,file:UploadFile=File(...),user=Depends(require_user),
-                   upload_key:str|None=Header(default=None,alias="Idempotency-Key")):
+                   upload_key:str|None=Header(default=None,alias="Idempotency-Key"),
+                   response_mode:str|None=Header(default=None,alias="X-Foliorill-Response")):
     if upload_key is not None and not _ID.fullmatch(upload_key):
         _error(422,"UPLOAD_KEY_INVALID")
+    compact=response_mode=="receipt" and upload_key is not None
     digest=hashlib.sha256()
     name,mime=_document_name(file.filename)
     uid=user["id"]
@@ -861,7 +978,7 @@ def add_attachment(item_id:str,file:UploadFile=File(...),user=Depends(require_us
                             _error(410,"ATTACHMENT_REMOVED")
                         if tuple(saved)[1:]!=(name,mime,size,digest.hexdigest()):
                             _error(409,"UPLOAD_INTENT_CONFLICT")
-                        return {"item":_detail(db,uid,item_id),"replayed":True}
+                        return _creation_result(db,uid,item_id,compact,True)
                 if db.execute("SELECT count(*) FROM item_attachments WHERE item_id=?",(item_id,)).fetchone()[0]>=MAX_DOCUMENTS:
                     _error(409,"ITEM_ATTACHMENT_CAPACITY")
                 current=db.execute("""SELECT COALESCE(sum(a.size),0) FROM item_attachments a
@@ -876,14 +993,14 @@ def add_attachment(item_id:str,file:UploadFile=File(...),user=Depends(require_us
                     db.execute("""INSERT INTO item_receipt_uploads(item_id,upload_key,attachment_id,upload_digest)
                                VALUES(?,?,?,?)""",(item_id,upload_key,aid,digest.hexdigest()))
                 _touch(db,item_id)
-                item=_detail(db,uid,item_id)
+                result=_creation_result(db,uid,item_id,compact)
             committed=True
         finally:
             if stage:
                 stage.unlink(missing_ok=True)
             if final and not committed:
                 final.unlink(missing_ok=True)
-    return {"item":item}
+    return result
 
 
 class _OriginalResponse(StreamingResponse):

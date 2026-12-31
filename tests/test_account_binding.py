@@ -25,7 +25,7 @@ class AccountBinding(unittest.TestCase):
                         r=current.request(method,path,headers=head,json=body) if body is not None else current.request(method,path,headers=head)
                         self.assertEqual(r.status_code,409,r.text)
                         self.assertEqual(r.json()["code"],"ACCOUNT_CHANGED")
-                self.assertEqual(current.get("/api/items").json(),{"items":[],"capabilities":{"archive_status":True,"restore_empty":True,"attachment_idempotency":True,"creation_idempotency":True,"event_idempotency":True,"pass_idempotency":True,"serial_lookup":True}})
+                self.assertEqual(current.get("/api/items").json(),{"items":[],"capabilities":{"archive_status":True,"restore_empty":True,"attachment_idempotency":True,"creation_idempotency":True,"event_idempotency":True,"pass_idempotency":True,"serial_lookup":True,"material_lookup":True,"compact_restore_receipts":True}})
                 self.assertEqual(current.get("/api/auth/me").json()["user"]["name"],"current")
                 self.assertEqual(guest.get("/api/items",headers=head).status_code,401)
                 # Recovery from a tab carrying the other account's cookie must not log it out.

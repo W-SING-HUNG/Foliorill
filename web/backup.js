@@ -71,6 +71,7 @@ async function api(method,path,body,opts={}){
   const headers={...localeHeaders(),Accept:opts.binary?"application/octet-stream":"application/json"};
   if(owner)headers["X-Foliorill-Account-ID"]=owner.id;
   if(opts.retryKey)headers["Idempotency-Key"]=opts.retryKey;
+  if(opts.receipt)headers["X-Foliorill-Response"]="receipt";
   let payload;if(body!==undefined){if(body instanceof FormData)payload=body;else{headers["Content-Type"]="application/json";payload=JSON.stringify(body);}}
   const parent=opts.signal??(opts.noSignal?undefined:controller?.signal);
   const limit=opts.timeout?new AbortController():null,signal=limit?.signal??parent;
@@ -97,7 +98,11 @@ async function api(method,path,body,opts={}){
       if(response.status===401||response.status===409&&d?.code==="ACCOUNT_CHANGED"){invalidate();throw problem("account.changedShort");}
       throw Error(typeof d?.detail==="string"?d.detail:ui("request.failed"));
     }
-    const data=await readBounded(response,opts.limit??12*MiB);
+    if(opts.receipt){
+      if(response.status!==201){await response.body?.cancel().catch(()=>{});throw problem("request.invalid");}
+      if(Number(response.headers.get("content-length")||0)>1024){await response.body?.cancel().catch(()=>{});throw problem("read.serverLimit");}
+    }
+    const data=await readBounded(response,opts.receipt?1024:opts.limit??12*MiB);
     if(invalid)throw new DOMException("Paused","AbortError");
     if(signal?.aborted)throw signal.reason??new DOMException("Paused","AbortError");
     if(opts.binary)return data;

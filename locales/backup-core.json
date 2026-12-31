@@ -191,6 +191,10 @@
     "zh-CN": "这批物品未收到完整确认，请使用同一归档继续。",
     "en": "Confirmation for this batch is incomplete. Use the same archive to continue."
   },
+  "backupCore.restore-acknowledgement-incomplete": {
+    "zh-CN": "未收到完整保存回执，请使用同一份归档继续恢复。",
+    "en": "The save receipt is incomplete. Select the same archive to continue."
+  },
   "backupCore.items-outside-this-restore-appeared-at-the-destination-stopped": {
     "zh-CN": "目标出现本次恢复之外的物品，操作已停止。",
     "en": "Items outside this restore appeared at the destination. Stopped."

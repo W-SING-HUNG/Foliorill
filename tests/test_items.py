@@ -61,6 +61,54 @@ class InventoryTests(unittest.TestCase):
         return (client or self.client).post(f"/api/items/{iid}/attachments",
             files={"file":(filename,picture() if data is None else data,"application/octet-stream")})
 
+    def test_opt_in_recovery_receipts_remain_private_and_idempotent(self):
+        item=self.new();path="/api/items/"+item["id"]
+        self.assertTrue(self.client.get("/api/items").json()["capabilities"]["compact_restore_receipts"])
+        event={"title":"检查镜头","kind":"检查","date":"2026-05-02","notes":"只在完整详情内的说明"}
+        mode={"X-Foliorill-Response":"receipt"}
+        event_key={"Idempotency-Key":"7"*32}
+        headers={**mode,**event_key}
+        self.assertEqual(self.guests.post(path+"/events",headers=headers,json=event).status_code,401)
+        self.assertEqual(self.other.post(path+"/events",headers=headers,json=event).status_code,404)
+        self.assertEqual(self.client.post(path+"/events",headers={**mode,"Idempotency-Key":"invalid"},json=event).status_code,422)
+        # The same header without a valid replay key retains the default response.
+        ordinary=self.client.post(path+"/events",headers=mode,json=event)
+        self.assertEqual(ordinary.status_code,201);self.assertEqual(set(ordinary.json()),{"item"})
+        receipt=self.client.post(path+"/events",headers=headers,json=event)
+        self.assertEqual(receipt.status_code,201);self.assertLess(len(receipt.content),160)
+        current=self.client.get(path).json()["item"]
+        expected={"accepted":True,"item_id":item["id"],"updated_at":current["updated_at"],"replayed":False}
+        self.assertEqual(receipt.json(),expected);self.assertEqual(len(current["events"]),2)
+        self.assertEqual(self.client.post(path+"/events",headers=event_key,json=event).json(),{"item":current,"replayed":True})
+        newer=self.client.patch(path,json={"model":"另一窗口校对"}).json()["item"]
+        self.assertEqual(self.client.post(path+"/events",headers=headers,json=event).json(),{**expected,"updated_at":newer["updated_at"],"replayed":True})
+        self.assertEqual(self.client.post(path+"/events",headers=headers,json={**event,"title":"其他记录"}).status_code,409)
+        saved=next(e for e in newer["events"] if e["id"] not in {x["id"] for x in ordinary.json()["item"]["events"]})
+        self.assertEqual(self.client.delete(path+"/events/"+saved["id"]).status_code,200)
+        self.assertEqual(self.client.post(path+"/events",headers=headers,json=event).status_code,410)
+        # Attachment receipts must also preserve exact bytes, conflict and tombstone behavior.
+        photo=picture();files={"file":("原始凭证.png",photo,"image/png")}
+        upload_key={"Idempotency-Key":"8"*32};heads={**mode,**upload_key}
+        self.assertEqual(self.guests.post(path+"/attachments",headers=heads,files=files).status_code,401)
+        self.assertEqual(self.other.post(path+"/attachments",headers=heads,files=files).status_code,404)
+        self.assertEqual(self.client.post(path+"/attachments",headers={**mode,"Idempotency-Key":"invalid"},files=files).status_code,422)
+        plain=self.client.post(path+"/attachments",headers=mode,files=files)
+        self.assertEqual(plain.status_code,201);self.assertEqual(set(plain.json()),{"item"})
+        compact=self.client.post(path+"/attachments",headers=heads,files=files)
+        self.assertEqual(compact.status_code,201);self.assertLess(len(compact.content),160)
+        detail=self.client.get(path).json()["item"]
+        expected={"accepted":True,"item_id":item["id"],"updated_at":detail["updated_at"],"replayed":False}
+        self.assertEqual(compact.json(),expected);self.assertEqual(len(detail["attachments"]),2)
+        self.assertEqual(self.client.post(path+"/attachments",headers=upload_key,files=files).json(),{"item":detail,"replayed":True})
+        self.assertEqual(self.client.post(path+"/attachments",headers=heads,files=files).json(),{**expected,"replayed":True})
+        self.assertEqual(self.client.post(path+"/attachments",headers=heads,files={"file":("其他.png",photo,"image/png")}).status_code,409)
+        for f in detail["attachments"]:
+            self.assertEqual(self.client.get(path+"/attachments/"+f["id"]).content,photo)
+        saved=next(f for f in detail["attachments"] if f["id"] not in {x["id"] for x in plain.json()["item"]["attachments"]})
+        self.assertEqual(self.client.delete(path+"/attachments/"+saved["id"]).status_code,200)
+        self.assertEqual(self.client.post(path+"/attachments",headers=heads,files=files).status_code,410)
+        self.assertEqual(len(self.client.get(path).json()["item"]["attachments"]),1)
+
     def test_event_deletion_does_not_erase_a_newer_reviewed_record(self):
         source=self.new();path="/api/items/"+source["id"]
         draft={"title":"原检查","kind":"检查","date":"2026-01-02","notes":"原说明"}
@@ -276,7 +324,7 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(self.client.delete(path+"/events/"+event["id"]).json()["item"]["events"],[])
         self.assertEqual(self.client.delete(path).status_code,200)
         self.assertEqual(self.client.get(path).status_code,404)
-        self.assertEqual(self.client.get("/api/items").json(),{"items":[],"capabilities":{"archive_status":True,"restore_empty":True,"attachment_idempotency":True,"creation_idempotency":True,"event_idempotency":True,"pass_idempotency":True,"serial_lookup":True}})
+        self.assertEqual(self.client.get("/api/items").json(),{"items":[],"capabilities":{"archive_status":True,"restore_empty":True,"attachment_idempotency":True,"creation_idempotency":True,"event_idempotency":True,"pass_idempotency":True,"serial_lookup":True,"material_lookup":True,"compact_restore_receipts":True}})
 
     def test_dates_prices_and_partial_validation(self):
         for patch_values in [

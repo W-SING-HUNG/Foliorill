@@ -153,6 +153,43 @@ class PersonalArchive(unittest.TestCase):
             for name in src.namelist():dst.writestr(name,b"changed" if name.endswith("/01.bin") else src.read(name))
         with self.assertRaises(pa.ArchiveError):pa.verify_archive(damaged)
         with self.assertRaises(pa.ArchiveError):pa.export_archive(source,archive)
+    def test_malformed_compact_receipt_stops_and_resumes_with_unchanged_data(self):
+        source=self.create_account("receipt-source@example.test")
+        target=self.create_account("receipt-target@example.test")
+        iid=source.request("POST","/api/items",{"name":"长期记录"},expected=(201,))["item"]["id"]
+        event={"title":"检查电路","kind":"维修","date":"2026-03-02","notes":"原说明"}
+        receipt=image((16,32,48));file={"name":"收据.png","mime":"image/png"}
+        source.event(iid,event);source.attachment(iid,file,receipt)
+        archive=Path(self.temp.name)/"invalid-receipt.zip";state=archive.with_name("receipt-progress.json")
+        expected=pa.export_archive(source,archive)
+        request=target.request;invalid=[]
+        def altered(method,path,*a,**kw):
+            result=request(method,path,*a,**kw)
+            if method=="POST" and path.endswith("/events"):
+                self.assertTrue(kw.get("receipt"));self.assertEqual(kw.get("limit"),1024);self.assertTrue(result["accepted"])
+                invalid.append(result);return {**result,"item_id":"0"*32}
+            if method=="POST" and path.endswith("/attachments"):self.fail("invalid event receipt did not pause recovery")
+            return result
+        target.request=altered
+        with self.assertRaisesRegex(pa.ArchiveError,"保存回执"):
+            pa.restore_archive(target,archive,state,confirm=lambda _:True)
+        self.assertEqual(len(invalid),1);self.assertTrue(state.exists())
+        current=target.detail(target.list_items()[0]["id"])
+        self.assertEqual(len(current["events"]),1);self.assertEqual(current["attachments"],[])
+        # Capability withdrawal retains the earlier progress and full legacy response.
+        def legacy(method,path,*a,**kw):
+            self.assertFalse(kw.get("receipt"))
+            result=request(method,path,*a,**kw)
+            if method=="GET" and path=="/api/items":result["capabilities"].pop("compact_restore_receipts")
+            if method=="POST" and path.endswith("/attachments"):self.assertIn("item",result)
+            return result
+        target.request=legacy
+        self.assertEqual(pa.restore_archive(target,archive,state,confirm=lambda _:True),expected)
+        current=target.detail(target.list_items()[0]["id"])
+        self.assertEqual(len(current["events"]),1);self.assertEqual(len(current["attachments"]),1)
+        self.assertEqual(target.download(current["id"],current["attachments"][0]["id"]),receipt)
+        target.request=request
+
     def test_final_check_detects_same_account_edit_in_another_session(self):
         source=self.create_account("snapshot-source@example.test")
         target=self.create_account("snapshot-target@example.test")

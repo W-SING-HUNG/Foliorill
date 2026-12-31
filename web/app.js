@@ -76,6 +76,48 @@ const resultKey = (node) =>
     ? "date:"+node.getAttribute("href")+":"+node.querySelector(".next-info")?.textContent
     : "item:"+node.getAttribute("href");
 
+// Keep the reader's place in this tab only. Date rows can represent different
+// deadlines for the same object, so the record ID alone is not a row identity.
+let collectionPlace = null;
+const sourceLinks = ".item-card,.compact-row,.deadline-row,.priority";
+const sourceType = link => link.matches(".priority") ? "priority" : resultKind(link);
+function rememberCollectionLink(link) {
+  const rect = link.getBoundingClientRect();
+  collectionPlace = {
+    href: link.getAttribute("href"), type: sourceType(link), term: link.dataset.term || "",
+    at: (rect.top + rect.height / 2) / Math.max(1, innerHeight), scope: S.scope,
+  };
+}
+main.addEventListener("click", event => {
+  if (S.stale || S.item || event.defaultPrevented || event.button !== 0 ||
+      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = event.target.closest(sourceLinks);
+  if (link && main.contains(link)) rememberCollectionLink(link);
+});
+function restoreCollectionLink() {
+  const mark = collectionPlace;
+  collectionPlace = null;
+  if (!mark) return false;
+  const link = mark.scope === S.scope && [...main.querySelectorAll(sourceLinks)].find(el =>
+    el.getAttribute("href") === mark.href && sourceType(el) === mark.type &&
+    (el.dataset.term || "") === mark.term);
+  if (!link) {
+    // The item may have been archived, deleted or filtered out during the visit.
+    main.focus({preventScroll:true});
+    window.scrollTo({top:0,behavior:"instant"});
+    return true;
+  }
+  const r = link.getBoundingClientRect(), half = Math.min(innerHeight / 2, r.height / 2 + 8);
+  const center = Math.max(half, Math.min(innerHeight - half, mark.at * innerHeight));
+  window.scrollBy({top:r.top+r.height/2-center,behavior:"instant"});
+  link.focus({preventScroll:true});
+  play(link, [
+    {boxShadow:"inset 0 0 0 2px #46745f"},
+    {boxShadow:"inset 0 0 0 2px transparent"}
+  ], {duration:680});
+  return true;
+}
+
 function rememberResults() {
   if (!motionOK()) return null;
   const map=new Map(resultNodes().slice(0,16).map(node=>[
@@ -302,6 +344,7 @@ const safeError = (err) =>
 function stopOldAccount(message = "当前登录账户已更换，请重新打开此页面。") {
   if (S.stale) return;
   S.stale = true;
+  collectionPlace = null;
   clearTimeout(toastTimer);
   const oldToast=document.querySelector("#toast");
   oldToast.hidden=true;oldToast.textContent="";
@@ -407,6 +450,7 @@ async function readApiResponse(res,download,signal,progress){
     if (
       download === "zip"
         ? type !== "application/zip"
+        : download === "pdf" ? type !== "application/pdf"
         : download === "image"
           ? !["image/jpeg", "image/webp", "image/png"].includes(type)
           : type !== "text/calendar"
@@ -472,7 +516,9 @@ function notify(msg, bad = false) {
 }
 const upsert = (i) => {
   if (!i?.id) return;
-  S.items = [i, ...S.items.filter((x) => x.id !== i.id)];
+  const n = S.items.findIndex(x => x.id === i.id);
+  if (n === -1) S.items = [i, ...S.items];
+  else S.items[n] = i;
   if (S.item?.id === i.id) S.item = i;
 };
 function welcome() {
@@ -959,7 +1005,13 @@ async function route() {
     if (!match) {
       if (!S.ready) await ensureList();
       if (tick === S.route) {
+        const fromRecord = Boolean(S.item);
         home();
+        if (restoreCollectionLink()) return;
+        if (fromRecord) {
+          main.focus({preventScroll:true});
+          window.scrollTo({top:0,behavior:"instant"});
+        }
         arrival(
           ".intro,.overview,.workspace-toolbar,.item-card,.deadline-row,.compact-row,.welcome",
         );
@@ -972,6 +1024,10 @@ async function route() {
     } catch {
       throw Error("物品链接格式不正确。");
     }
+    if (collectionPlace && collectionPlace.href !== itemUrl(id)) collectionPlace = null;
+    const focusedLink = document.activeElement?.closest(sourceLinks);
+    if (!collectionPlace && !S.item && focusedLink && main.contains(focusedLink) &&
+        focusedLink.getAttribute("href") === hash) rememberCollectionLink(focusedLink);
     const source =
       motionOK() && match[1] === "item"
         ? [...main.querySelectorAll(".item-card,.compact-row")]

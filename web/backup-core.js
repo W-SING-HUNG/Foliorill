@@ -212,6 +212,10 @@ function batches(records){
   if(group.length)out.push(group);return out;
 }
 async function batchId(fingerprint,restoreId,i){return (await sha256(enc.encode(`foliorill.browser-restore/1\n${fingerprint}\n${restoreId}\n${i}`))).slice(0,32);}
+async function recoveryEntryKey(restoreId,id,kind,position){
+  // Include the archive position so two identical source entries remain distinct.
+  return (await sha256(enc.encode(`foliorill.recovery-entry/1\n${restoreId}\n${id}\n${kind}\n${position}`))).slice(0,32);
+}
 function stateCheck(state,groups,summary,owner){
   need(keys(state,["format","owner","fingerprint","restore_id","batches"])&&state.format==="foliorill.browser-restore/1"&&state.owner===owner&&
     state.fingerprint===summary.fingerprint&&ID(state.restore_id)&&Array.isArray(state.batches)&&state.batches.length<=groups.length,
@@ -278,19 +282,19 @@ export async function restoreAccount(api,archive,owner,store,onProgress=()=>{}){
   for(const [i,g] of groups.entries())for(const [j,pair] of g.entries()){
     const id=state.batches[i].ids[j],r=pair.record,actual=await contents(api,id);
     checkContents(actual,pair);
-    for(const e of [...r.events].reverse()){
+    for(const [position,e] of [...r.events].reverse().entries()){
       const k=eventKey(e),n=actual.events.get(k)||0;
       if(n){actual.events.set(k,n-1);continue;}
-      await api("POST","/api/items/"+id+"/events",e);
+      await api("POST","/api/items/"+id+"/events",e,{retryKey:await recoveryEntryKey(state.restore_id,id,"event",position)});
       onProgress(done,summary.items,"恢复相关记录");
     }
-    for(const doc of r.attachments){
+    for(const [position,doc] of r.attachments.entries()){
       const k=docKey(doc),n=actual.docs.get(k)||0;
       if(n){actual.docs.set(k,n-1);continue;}
       const data=await zip.read(doc.entry);
       need(data.length===doc.size&&await sha256(data)===doc.sha256,"凭证校验失败，已停止恢复。");
       const form=new FormData();form.set("file",new Blob([data],{type:doc.mime}),doc.name);
-      await api("POST","/api/items/"+id+"/attachments",form);
+      await api("POST","/api/items/"+id+"/attachments",form,{retryKey:await recoveryEntryKey(state.restore_id,id,"attachment",position)});
       onProgress(done,summary.items,"恢复凭证原件");
     }
     checkContents(await contents(api,id),pair,true);

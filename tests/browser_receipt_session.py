@@ -4,6 +4,7 @@ import os
 from playwright.sync_api import expect, sync_playwright
 
 from browser_receipt_intake import files, setup
+from browser_pdf_proof import run as check_pdf_originals
 from browser_workspace import isolated_server
 
 
@@ -58,6 +59,9 @@ if __name__ == "__main__":
         try:
             for mode in ("native", "storage", "mixed"):
                 check(browser, origin, mode)
+            with isolated_server() as receipts_origin:
+                for width in (390, 820, 1440):
+                    check_pdf_originals(browser, receipts_origin, width)
         finally:
             browser.close()
     print("PASS: selected originals are cleared after sign-out in all notification modes")

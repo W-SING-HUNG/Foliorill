@@ -1,3 +1,4 @@
+import {mountNavigation} from "./disclosure-nav.js";
 // The shared signed-in navigation uses only static, same-origin destinations.
 const paths = [
   ["app", "/app", "我的物品", "M3 4h18v16H3zM3 9h18M14 12h4M14 16h4"],
@@ -152,19 +153,7 @@ export function mountWorkspaceRail(active) {
       paths.map((p) => link(active, p)).join("") +
       "</div>";
     header.append(menu);
-    menu.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        menu.open = false;
-        menu.querySelector("summary")?.focus();
-      }
-    });
-    document.addEventListener(
-      "pointerdown",
-      (event) => {
-        if (menu.open && !menu.contains(event.target)) menu.open = false;
-      },
-      { signal: events.signal },
-    );
+    events.signal.addEventListener("abort", mountNavigation(menu, "工作区导航"), {once:true});
   }
   const disposeViewport = mountTouchInputVisibility();
   disposeRail = () => {

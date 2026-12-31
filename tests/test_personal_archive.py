@@ -48,6 +48,36 @@ class PersonalArchive(unittest.TestCase):
         passwd="Private archive test phrase 48!"
         c.request("POST","/api/auth/register",{"email":email,"name":"迁移账户","password":passwd},expected=(201,))
         c.login(email,passwd);self.addCleanup(c.logout);return c
+    def test_late_recovery_request_after_successful_retry(self):
+        # A proxy may still deliver a request after the client has lost the connection.
+        # Counts must remain exact even if identical source records are intentional.
+        source=self.create_account("late-source@example.test")
+        iid=source.request("POST","/api/items",{"name":"合成相机"},expected=(201,))["item"]["id"]
+        event={"title":"检查镜头","kind":"检查","date":"2026-03-02","notes":"记录"}
+        receipt=image((16,32,48));file={"name":"收据.png","mime":"image/png"}
+        for _ in range(2):
+            source.event(iid,event);source.attachment(iid,file,receipt)
+        archive=Path(self.temp.name)/"late.zip";pa.export_archive(source,archive)
+        for method in ("event","attachment"):
+            with self.subTest(method=method):
+                target=self.create_account(f"late-{method}@example.test")
+                state=archive.with_name(method+".json");original=getattr(target,method);held=[]
+                def interrupted(*args,**kwargs):
+                    held.append((args,kwargs))
+                    raise pa.ArchiveError("连接中断。")
+                setattr(target,method,interrupted)
+                with self.assertRaises(pa.ArchiveError):
+                    pa.restore_archive(target,archive,state,confirm=lambda _:True)
+                self.assertEqual(len(held),1)
+                setattr(target,method,original)
+                summary=pa.restore_archive(target,archive,state,confirm=lambda _:True)
+                self.assertEqual((summary["events"],summary["attachments"]),(2,2))
+                args,kwargs=held.pop();original(*args,**kwargs)
+                restored=target.detail(target.list_items()[0]["id"])
+                self.assertEqual((len(restored["events"]),len(restored["attachments"])),(2,2))
+                for doc in restored["attachments"]:
+                    self.assertEqual(target.download(restored["id"],doc["id"]),receipt)
+
     def test_roundtrip_lost_responses_and_private_metadata(self):
         source=self.create_account("source@example.test")
         unrelated=self.create_account("other@example.test")

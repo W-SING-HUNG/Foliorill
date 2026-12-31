@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import venv
 
 from container_smoke import LocalService, initial, verify
 
@@ -94,16 +95,40 @@ def main():
             # Restart without access to any dependency source; an already prepared environment must be reused.
             offline = {**clean, 'PIP_NO_INDEX': '1', 'PIP_FIND_LINKS': str(scratch/'unavailable-wheelhouse')}
             with launched(project, data, port, second, offline) as client:
-                verify(client, state)
+                verify(client, state, keep_state=True)
             assert 'Project environment is ready.' in second.read_text(encoding='utf-8', errors='replace')
             assert 'Installing Foliorill dependencies' not in second.read_text(encoding='utf-8', errors='replace')
+
+            # A first run interrupted after creating the interpreter leaves a
+            # valid managed environment with no pip. Recover without touching
+            # an unrelated installation target or the existing user's records.
+            interrupted = scratch / 'Interrupted first launch'
+            shutil.copytree(project, interrupted, ignore=shutil.ignore_patterns('.foliorill-venv', '__pycache__'))
+            managed = interrupted / '.foliorill-venv'
+            venv.EnvBuilder(with_pip=False, symlinks=False).create(managed)
+            (managed / 'managed-by-foliorill').write_text('Foliorill-managed-environment/1\n', encoding='ascii')
+            local_python = managed / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+            assert subprocess.run([str(local_python), '-I', '-m', 'pip', '--version'],
+                                  capture_output=True).returncode != 0
+            blocked = subprocess.run([sys.executable, str(interrupted/'scripts/start.py'), '--prepare-only'],
+                                     cwd=interrupted, env={**offline, 'PIP_TARGET': str(outside)},
+                                     capture_output=True, text=True)
+            assert blocked.returncode != 0  # project packages are not in the empty offline source
+            assert "Preparing the project's package installer" in blocked.stdout
+            assert subprocess.run([str(local_python), '-I', '-m', 'pip', '--version'],
+                                  capture_output=True).returncode == 0
+            retry = scratch / 'retry.log'
+            with launched(interrupted, data, port, retry, first_env) as client:
+                # Reuse the persisted account and exact receipt created above.
+                verify(client, state)
             assert not state.exists()
+            assert not outside.exists()
         except BaseException:
             for file in (first, second):
                 if file.exists():
                     print(file.read_text(encoding='utf-8', errors='replace'), file=sys.stderr)
             raise
-    print('First launch, private venv setup, receipt upload, normal shutdown and offline restart verified.')
+    print('First launch, private venv setup, receipt upload, normal shutdown, offline restart and interrupted setup recovery verified.')
 
 
 if __name__ == '__main__':

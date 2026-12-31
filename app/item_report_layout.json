@@ -1,0 +1,32 @@
+{
+  "css": [
+    "*{box-sizing:border-box}",
+    ":root{color-scheme:light;font:16px/1.58 system-ui,sans-serif;color:#1b302a;background:#f8f8f2}",
+    "body{max-width:900px;margin:0 auto;padding:clamp(20px,6vw,56px);overflow-wrap:anywhere;word-break:normal}",
+    "header{border-top:5px solid #195548;border-bottom:1px solid #bac9bf;padding:18px 0 22px}",
+    "small,time,dt,.index{color:#4a6056}",
+    "header small,.index{font-weight:700;letter-spacing:.085em}",
+    "h1{font-size:clamp(30px,5vw,50px);line-height:1.16;letter-spacing:-.035em;margin:10px 0}",
+    "h2{display:flex;align-items:baseline;gap:12px;font-size:1.25rem;line-height:1.35;margin:0 0 10px}",
+    "h2 .index{font-size:.8rem;font-variant-numeric:tabular-nums}",
+    "section{margin-top:28px;min-width:0}ul,dl{margin:0;padding:0}ul{list-style:none}",
+    "dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:0 18px}",
+    "dl>div,li{min-width:0;padding:10px 0;border-bottom:1px solid #d3dcd4}",
+    "dt,time{font-size:.84rem;font-weight:620}",
+    "dd,p{margin:0;white-space:pre-wrap}",
+    "li b{display:block;line-height:1.45}",
+    "li p:not(:empty){margin-top:3px}",
+    "a{display:block;min-height:44px;align-content:center;padding:8px 0;color:#195548;text-underline-offset:.2em}",
+    "a:focus-visible{outline:2px solid #195548;outline-offset:2px}",
+    "@page{margin:16mm}",
+    "@media print{:root,body{background:white;color:#111}body{max-width:none;margin:0;padding:0;font-size:10.5pt}header{border-top-width:2pt}section{margin-top:18pt}header,h2{break-after:avoid}dl>div,li{break-inside:avoid}a{min-height:0;padding:0;color:#111}dd,p{orphans:2;widows:2}}"
+  ],
+  "document": [
+    "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'\"><title>{{name}} · 物品档案 · 物续笺</title><style>{{style}}</style></head>",
+    "<body><header><small>FOLIORILL / 物续笺</small><h1>{{name}}</h1><p>物品档案 · 整理于 <time>{{date}}</time></p></header><main>",
+    "<section><h2><span class=\"index\" aria-hidden=\"true\">01</span>物品资料</h2><dl>{{metadata}}</dl></section>",
+    "<section><h2><span class=\"index\" aria-hidden=\"true\">02</span>售后记录</h2><ul>{{events}}</ul></section>",
+    "<section><h2><span class=\"index\" aria-hidden=\"true\">03</span>随附凭证</h2><ul>{{attachments}}</ul></section>",
+    "</main></body></html>"
+  ]
+}

@@ -157,9 +157,12 @@ class Client:
         self.user_id=None
         self.archive_supported=False
         self.restore_empty_supported=False
-    def request(self,method,path,value=None,*,expected=(200,),binary=False,limit=MAX_RECORD_BYTES,multipart=None):
+    def request(self,method,path,value=None,*,expected=(200,),binary=False,limit=MAX_RECORD_BYTES,multipart=None,retry_key=None):
         require(path.startswith("/api/") and not path.startswith("//") and "#" not in path,"请求路径无效。")
         heads={"Origin":self.origin,"User-Agent":"Foliorill personal archive/2","Accept":"*/*"}
+        if retry_key is not None:
+            require(ident(retry_key),"保存标记无效。")
+            heads["Idempotency-Key"]=retry_key
         payload=None
         if multipart is not None:
             name,mime,data=multipart
@@ -216,9 +219,10 @@ class Client:
         payload={"import_id":import_id,"rows":rows}
         if require_empty:payload["require_empty"]=True
         return self.request("POST","/api/items/import",payload)
-    def event(self,iid,value):self.request("POST",f"/api/items/{iid}/events",value,expected=(201,))
-    def attachment(self,iid,meta,data):
-        self.request("POST",f"/api/items/{iid}/attachments",expected=(201,),multipart=(meta["name"],meta["mime"],data))
+    def event(self,iid,value,retry_key=None):
+        self.request("POST",f"/api/items/{iid}/events",value,expected=(201,),retry_key=retry_key)
+    def attachment(self,iid,meta,data,retry_key=None):
+        self.request("POST",f"/api/items/{iid}/attachments",expected=(201,),multipart=(meta["name"],meta["mime"],data),retry_key=retry_key)
 
 def write_private_new(archive,writer):
     path=Path(archive).expanduser().absolute()
@@ -343,6 +347,10 @@ def batches_for(z,manifest):
 
 def batch_id(summary,index,restore_id):
     return sha(f'foliorill.personal-restore/1\n{summary["fingerprint"]}\n{restore_id}\n{index}'.encode())[:32]
+
+def recovery_entry_key(restore_id,iid,kind,position):
+    # A repeated source entry is still a separate record, even with identical bytes.
+    return sha(f"foliorill.recovery-entry/1\n{restore_id}\n{iid}\n{kind}\n{position}".encode())[:32]
 
 def write_state(path,value):
     path=Path(path);fd,p=tempfile.mkstemp(prefix=".foliorill-restore-",dir=path.parent)
@@ -477,14 +485,14 @@ def restore_archive(client,archive,state_path=None,confirm=None):
                     wanted_docs=Counter(file_key(d) for d in source["attachments"])
                     require(_meta(detail)==meta and not events-wanted_events and not docs-wanted_docs,"目标已有不一致资料，停止恢复。")
                     # Multi-sets preserve intentionally duplicated records and same-name originals.
-                    for event in reversed(source["events"]):
+                    for n,event in enumerate(reversed(source["events"])):
                         k=count_key(event)
                         if events[k]:events[k]-=1
-                        else:client.event(iid,event)
-                    for doc in source["attachments"]:
+                        else:client.event(iid,event,recovery_entry_key(state["restore_id"],iid,"event",n))
+                    for n,doc in enumerate(source["attachments"]):
                         k=file_key(doc)
                         if docs[k]:docs[k]-=1
-                        else:client.attachment(iid,doc,_read(z,doc["entry"],MAX_FILE_BYTES))
+                        else:client.attachment(iid,doc,_read(z,doc["entry"],MAX_FILE_BYTES),recovery_entry_key(state["restore_id"],iid,"attachment",n))
                     detail,actual_events,actual_docs=target_contents(client,iid)
                     require(_meta(detail)==meta and actual_events==wanted_events and actual_docs==wanted_docs,
                             "恢复未得到逐项一致的确认，请保留进度并重试。")

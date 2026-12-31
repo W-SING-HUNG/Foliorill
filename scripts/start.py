@@ -64,6 +64,21 @@ def check_install_destination(python, root, env):
                              "No project dependencies were installed by this run.")
 
 
+def ensure_project_pip(python, root):
+    """Recover an interrupted bootstrap with the interpreter's own bundled wheels."""
+    env = clean_python_env()
+    probe = subprocess.run([str(python), '-I', '-m', 'pip', '--version'], cwd=root, env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if probe.returncode == 0:
+        return
+    print("Preparing the project's package installer...", flush=True)
+    bootstrap = subprocess.run([str(python), '-I', '-m', 'ensurepip', '--upgrade', '--default-pip'],
+                               cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if bootstrap.returncode:
+        raise ValueError("This Python 3.12 installation could not initialize pip in the project environment. "
+                         "Install Python's venv/ensurepip support, then run the same command again.")
+
+
 def requirements_match(python, root):
     pins = {}
     for name in ('requirements.txt', 'constraints.txt'):
@@ -107,10 +122,15 @@ def prepare(root):
         python = env_python(home)
         if not python.is_file():
             print('Preparing a private Python environment...', flush=True)
-            venv.EnvBuilder(with_pip=True, clear=False, symlinks=False).create(home)
-        version = subprocess.run([str(python), '-c', 'import sys; sys.exit(sys.version_info[:2] != (3,12) or sys.prefix == sys.base_prefix)'], cwd=root, env=clean_python_env())
+            venv.EnvBuilder(with_pip=False, clear=False, symlinks=False).create(home)
+        version = subprocess.run([str(python), '-I', '-c',
+                                  'import pathlib,sys; sys.exit(sys.version_info[:2] != (3, 12) or '
+                                  'sys.prefix == sys.base_prefix or '
+                                  'pathlib.Path(sys.prefix).resolve() != pathlib.Path(sys.argv[1]).resolve())',
+                                  str(home)], cwd=root, env=clean_python_env())
         if version.returncode:
             raise ValueError(f'{MANAGED_NAME} uses an incompatible interpreter. Choose a fresh source directory.')
+        ensure_project_pip(python, root)
         stamp = home / 'dependencies.sha256'
         fresh = stamp.is_file() and not stamp.is_symlink() and stamp.read_text(encoding='ascii').strip() == digest(root)
         if not fresh or not requirements_match(python, root):

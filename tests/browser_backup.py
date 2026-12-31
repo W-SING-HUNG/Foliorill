@@ -368,6 +368,50 @@ def check(browser,origin,temp,slow_gate=None):
 
 
 
+def verify_late_recovery_requests(browser,origin,root):
+    source=personal.Client(origin)
+    source.request("POST","/api/auth/register",{"email":"late-source@example.test","name":"合成资料","password":PASSWORD},expected=(201,))
+    source.login("late-source@example.test",PASSWORD)
+    iid=source.request("POST","/api/items",{"name":"合成相机"},expected=(201,))["item"]["id"]
+    for _ in range(2):
+        source.event(iid,{"kind":"检查","date":"2026-01-01","title":"检查镜头","notes":""})
+        source.attachment(iid,{"name":"收据.pdf","mime":"application/pdf"},PDF1)
+    archive=root/"late-source.zip";personal.export_archive(source,archive);source.logout()
+    ctx,page=account(browser,origin,"late-target@example.test")
+    # Model delivery after reconnect, not simply a dropped response after commit.
+    page.evaluate("""() => {
+      const send=window.fetch.bind(window),held=new Map();
+      window.deliverDelayed=async()=>{const statuses=[];
+        for(const request of held.values())statuses.push((await send(request)).status);
+        return statuses;};
+      window.fetch=async(input,init)=>{
+        const url=new URL(input,location.href);
+        const part=url.pathname.split('/').at(-1);
+        if(init?.method==='POST' && ['events','attachments'].includes(part) && !held.has(part)){
+          held.set(part,new Request(url,{...init,signal:undefined}));
+          throw new TypeError('Connection lost before acknowledgement');
+        }
+        return send(input,init);
+      };
+    }""")
+    try:
+        for count in range(3):
+            choose_archive(page,archive);expect(page.locator("#preview-items")).to_have_text("1")
+            page.locator("#confirm-restore").check();page.locator("#restore-button").click()
+            if count<2:
+                expect(page.locator("#backup-message")).to_contain_text("网络连接中断")
+                expect(page.locator("#resume-note")).to_be_visible()
+            else:expect(page.locator("#backup-message")).to_contain_text("恢复完成")
+        assert page.evaluate("window.deliverDelayed()")==[201,201]
+        items=ctx.request.get(origin+"/api/items").json()["items"];assert len(items)==1
+        item=ctx.request.get(origin+"/api/items/"+items[0]["id"]).json()["item"]
+        actual=(len(item["events"]),len(item["attachments"]))
+        assert actual==(2,2),actual
+        for file in item["attachments"]:
+            assert ctx.request.get(origin+"/api/items/"+item["id"]+"/attachments/"+file["id"]).body()==PDF1
+    finally:ctx.close()
+    print("PASS · delayed requests arriving after restoration preserve intentional duplicate records and originals")
+
 def verify_final_snapshot(browser,origin,root):
     # The second session changes only a private field. Membership and counts
     # stay unchanged; an old detail response must not clear the recovery record.
@@ -418,4 +462,5 @@ if __name__=="__main__":
             try:
                 check(browser,base,Path(root),slow_gate=gate)
                 verify_final_snapshot(browser,base,Path(root))
+                verify_late_recovery_requests(browser,base,Path(root))
             finally:browser.close()

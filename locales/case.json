@@ -1,0 +1,538 @@
+{
+  "service.purpose.repair": {
+    "zh-CN": "维修",
+    "en": "Repair"
+  },
+  "service.purpose.return": {
+    "zh-CN": "退货",
+    "en": "Return"
+  },
+  "service.purpose.exchange": {
+    "zh-CN": "换货",
+    "en": "Exchange"
+  },
+  "service.purpose.other": {
+    "zh-CN": "其他售后",
+    "en": "Other"
+  },
+  "service.field.brand": {
+    "zh-CN": "品牌",
+    "en": "Brand"
+  },
+  "service.field.model": {
+    "zh-CN": "型号",
+    "en": "Model"
+  },
+  "service.field.category": {
+    "zh-CN": "分类",
+    "en": "Category"
+  },
+  "service.field.purchased_on": {
+    "zh-CN": "购买日期",
+    "en": "Purchase date"
+  },
+  "service.field.warranty_until": {
+    "zh-CN": "保修截止日",
+    "en": "Warranty deadline"
+  },
+  "service.field.return_until": {
+    "zh-CN": "退货截止日",
+    "en": "Return deadline"
+  },
+  "service.field.merchant": {
+    "zh-CN": "商家",
+    "en": "Merchant"
+  },
+  "service.field.serial": {
+    "zh-CN": "序列号",
+    "en": "Serial number"
+  },
+  "service.field.price": {
+    "zh-CN": "购买价格",
+    "en": "Purchase price"
+  },
+  "service.document.title": {
+    "zh-CN": "售后资料单",
+    "en": "Service packet"
+  },
+  "service.document.description": {
+    "zh-CN": "情况说明",
+    "en": "Issue description"
+  },
+  "service.document.request": {
+    "zh-CN": "希望的处理方式",
+    "en": "Requested resolution"
+  },
+  "service.document.facts": {
+    "zh-CN": "物品资料",
+    "en": "Item details"
+  },
+  "service.document.records": {
+    "zh-CN": "相关记录",
+    "en": "Related records"
+  },
+  "service.document.files": {
+    "zh-CN": "随附原件",
+    "en": "Original documents"
+  },
+  "service.document.date": {
+    "zh-CN": "整理日期：{date}",
+    "en": "Prepared on: {date}"
+  },
+  "service.document.fact": {
+    "zh-CN": "{label}：{value}",
+    "en": "{label}: {value}"
+  },
+  "service.document.titlePurpose": {
+    "zh-CN": "售后资料单 · {purpose}",
+    "en": "Service packet · {purpose}"
+  },
+  "case.itemFallback": {
+    "zh-CN": "物品",
+    "en": "Item"
+  },
+  "case.removed.fields": {
+    "zh-CN": "{count} 项已选物品资料",
+    "en": "{count} selected item fields"
+  },
+  "case.removed.events": {
+    "zh-CN": "{count} 条已选记录",
+    "en": "{count} selected records"
+  },
+  "case.removed.files": {
+    "zh-CN": "{count} 份已选原件",
+    "en": "{count} selected originals"
+  },
+  "case.change.name": {
+    "zh-CN": "物品名称：{before} → {after}",
+    "en": "Item name: {before} → {after}"
+  },
+  "case.change.empty": {
+    "zh-CN": "未填写",
+    "en": "Not provided"
+  },
+  "case.change.removed": {
+    "zh-CN": "已移除",
+    "en": "Removed"
+  },
+  "case.change.record": {
+    "zh-CN": "记录：{changes}",
+    "en": "Record: {changes}"
+  },
+  "case.change.recordRemoved": {
+    "zh-CN": "已移除记录：{record}",
+    "en": "Record removed: {record}"
+  },
+  "case.change.date": {
+    "zh-CN": "日期 {before} → {after}",
+    "en": "Date {before} → {after}"
+  },
+  "case.change.kind": {
+    "zh-CN": "类型 {before} → {after}",
+    "en": "Type {before} → {after}"
+  },
+  "case.change.file": {
+    "zh-CN": "原件：{before} → {after}",
+    "en": "Original: {before} → {after}"
+  },
+  "case.change.fileRemoved": {
+    "zh-CN": "已移除原件：{name}",
+    "en": "Original removed: {name}"
+  },
+  "case.duplicate": {
+    "zh-CN": "同名 {number}/{total}",
+    "en": "Same name {number}/{total}"
+  },
+  "case.notify.update": {
+    "zh-CN": "档案有更新，核对后再输出。",
+    "en": "Record updated. Review before exporting."
+  },
+  "case.notify.missing": {
+    "zh-CN": "档案已移除，填写的资料仍保留。",
+    "en": "Record removed. Your draft is still here."
+  },
+  "case.notify.unavailable": {
+    "zh-CN": "暂未同步档案，当前填写仍保留。",
+    "en": "Record not synced. Your draft is still here."
+  },
+  "case.applied.removed": {
+    "zh-CN": "已保留你的填写及仍可用的选择；{removed}已从资料单移除。",
+    "en": "Your draft and available selections were kept. Removed from the packet: {removed}."
+  },
+  "case.applied.current": {
+    "zh-CN": "已保留你的填写及所选资料。请核对最新内容。",
+    "en": "Your draft and selections were kept. Review the updated details."
+  },
+  "case.noFields": {
+    "zh-CN": "物品名称已列入资料单。需要品牌或保修日期时，可先在物品档案中补充。",
+    "en": "The item name is included. Add the brand or warranty date to the item record if needed."
+  },
+  "case.file.downloadCheck": {
+    "zh-CN": "下载核对",
+    "en": "Download to check"
+  },
+  "case.file.view": {
+    "zh-CN": "查看",
+    "en": "View"
+  },
+  "case.file.accessName": {
+    "zh-CN": "{action}凭证：{name}",
+    "en": "{action}: {name}"
+  },
+  "case.back": {
+    "zh-CN": "返回物品档案",
+    "en": "Back to item record"
+  },
+  "case.heading": {
+    "zh-CN": "制作售后资料单",
+    "en": "Prepare a service packet"
+  },
+  "case.intro": {
+    "zh-CN": "把这次售后用到的资料整理好，交给商家或维修点。",
+    "en": "Collect the details and documents a seller or repair shop needs."
+  },
+  "case.revision.label": {
+    "zh-CN": "档案更新",
+    "en": "Record update"
+  },
+  "case.revision.review": {
+    "zh-CN": "核对更新",
+    "en": "Review update"
+  },
+  "case.revision.retry": {
+    "zh-CN": "重新读取",
+    "en": "Reload record"
+  },
+  "case.backLibrary": {
+    "zh-CN": "返回物品库",
+    "en": "Back to item library"
+  },
+  "case.view.label": {
+    "zh-CN": "资料单视图",
+    "en": "Packet views"
+  },
+  "case.view.edit": {
+    "zh-CN": "填写资料",
+    "en": "Prepare"
+  },
+  "case.view.proof": {
+    "zh-CN": "核对资料单",
+    "en": "Review packet"
+  },
+  "case.section.purpose": {
+    "zh-CN": "本次售后",
+    "en": "Service request"
+  },
+  "case.section.purposeLabel": {
+    "zh-CN": "办理事项",
+    "en": "Request type"
+  },
+  "case.description": {
+    "zh-CN": "问题描述",
+    "en": "Issue description"
+  },
+  "case.optional": {
+    "zh-CN": "选填",
+    "en": "Optional"
+  },
+  "case.description.placeholder": {
+    "zh-CN": "例：右耳机充电后仍无法开机。",
+    "en": "e.g. The right earbud will not turn on after charging."
+  },
+  "case.request": {
+    "zh-CN": "希望如何处理",
+    "en": "Requested resolution"
+  },
+  "case.request.placeholder": {
+    "zh-CN": "例：请检查充电触点，确认是否可以更换。",
+    "en": "e.g. Please check the charging contacts and confirm whether a replacement is possible."
+  },
+  "case.section.materials": {
+    "zh-CN": "随单资料",
+    "en": "Item details"
+  },
+  "case.material.note": {
+    "zh-CN": "物品名称会随单附上。勾选还需要提供的资料。",
+    "en": "The item name is included. Select any other details to share."
+  },
+  "case.section.documents": {
+    "zh-CN": "凭证与记录",
+    "en": "Documents & records"
+  },
+  "case.originals": {
+    "zh-CN": "原始凭证",
+    "en": "Original documents"
+  },
+  "case.pdfHelp": {
+    "zh-CN": "PDF 可先下载打开核对。",
+    "en": "Download a PDF to check it first."
+  },
+  "case.fileHelp": {
+    "zh-CN": "只有勾选的原文件会放入资料包。",
+    "en": "Only selected originals go into the packet."
+  },
+  "case.noFiles": {
+    "zh-CN": "这件物品还没有上传凭证。",
+    "en": "No documents have been uploaded for this item."
+  },
+  "case.recordHelp": {
+    "zh-CN": "列出日期、类型和标题；记录备注留在物品库。",
+    "en": "Dates, types and titles are included; record notes stay private."
+  },
+  "case.noRecords": {
+    "zh-CN": "这件物品还没有使用记录。",
+    "en": "No service records have been added for this item."
+  },
+  "case.preview.label": {
+    "zh-CN": "资料单预览",
+    "en": "Packet preview"
+  },
+  "case.preview.live": {
+    "zh-CN": "实时预览",
+    "en": "Live preview"
+  },
+  "case.print.holdTitle": {
+    "zh-CN": "资料单尚未核对",
+    "en": "Packet awaiting review"
+  },
+  "case.print.holdBody": {
+    "zh-CN": "返回物续笺，重新读取并核对最新档案后再打印。",
+    "en": "Return to Foliorill and review the current record before printing."
+  },
+  "case.paper.label": {
+    "zh-CN": "将要交给商家的资料",
+    "en": "Information to share with the seller"
+  },
+  "case.output.note": {
+    "zh-CN": "资料包包含可打印的资料单、文字说明和勾选的原文件。",
+    "en": "The ZIP includes a printable sheet, a text summary and selected originals."
+  },
+  "case.output.download": {
+    "zh-CN": "下载售后资料包",
+    "en": "Download ZIP"
+  },
+  "case.output.copy": {
+    "zh-CN": "复制说明",
+    "en": "Copy summary"
+  },
+  "case.output.print": {
+    "zh-CN": "打印资料单",
+    "en": "Print packet"
+  },
+  "case.close": {
+    "zh-CN": "关闭",
+    "en": "Close"
+  },
+  "case.revision.missing": {
+    "zh-CN": "档案已移除",
+    "en": "Record removed"
+  },
+  "case.revision.pending": {
+    "zh-CN": "资料待核对",
+    "en": "Review needed"
+  },
+  "case.revision.syncPending": {
+    "zh-CN": "待同步档案",
+    "en": "Sync needed"
+  },
+  "case.revision.jump": {
+    "zh-CN": "{label}，查看档案更新",
+    "en": "{label}. See record update."
+  },
+  "case.revision.jumpDefault": {
+    "zh-CN": "查看档案更新",
+    "en": "See record update"
+  },
+  "case.revision.updated": {
+    "zh-CN": "档案有更新",
+    "en": "Record updated"
+  },
+  "case.revision.unavailable": {
+    "zh-CN": "暂未同步档案",
+    "en": "Record not synced"
+  },
+  "case.revision.applied": {
+    "zh-CN": "档案已更新",
+    "en": "Update reviewed"
+  },
+  "case.revision.missingBody": {
+    "zh-CN": "本次填写仍保留。此档案已移除，无法生成售后资料。",
+    "en": "Your draft is still here. This item was removed, so a packet cannot be generated."
+  },
+  "case.revision.pendingBody": {
+    "zh-CN": "本次填写和原选择仍保留。核对更新后再输出。",
+    "en": "Your draft and previous selections are kept. Review the update before exporting."
+  },
+  "case.revision.removedBody": {
+    "zh-CN": "{removed}已不可用。",
+    "en": "Unavailable: {removed}."
+  },
+  "case.revision.unavailableBody": {
+    "zh-CN": "保留上次读取的资料。可重新读取，生成资料时会再次核对。",
+    "en": "The last retrieved details are shown. Reload the record, or check it when generating the packet."
+  },
+  "case.revision.changeCount": {
+    "zh-CN": "查看 {count} 项变化",
+    "en": "View {count} changes"
+  },
+  "case.revision.loading": {
+    "zh-CN": "正在读取…",
+    "en": "Loading…"
+  },
+  "case.output.missing": {
+    "zh-CN": "档案已移除，无法生成资料包。",
+    "en": "Item removed. A packet cannot be generated."
+  },
+  "case.output.pending": {
+    "zh-CN": "资料单等待核对更新。",
+    "en": "Review the update before exporting."
+  },
+  "case.file.removed": {
+    "zh-CN": "这份原件已移除，请核对档案更新。",
+    "en": "This original was removed. Review the record update."
+  },
+  "case.file.reading": {
+    "zh-CN": "正在读取 {name}…",
+    "en": "Reading {name}…"
+  },
+  "case.file.downloadStarted": {
+    "zh-CN": "已发起下载：{name}。",
+    "en": "Downloading: {name}."
+  },
+  "case.file.downloadFailed": {
+    "zh-CN": "暂时无法下载此原件，请重试。",
+    "en": "Could not download this original. Try again."
+  },
+  "case.file.openFailed": {
+    "zh-CN": "暂时无法打开凭证。",
+    "en": "Could not open the document."
+  },
+  "case.output.requireReview": {
+    "zh-CN": "请先核对档案更新。",
+    "en": "Review the record update first."
+  },
+  "case.output.preparing": {
+    "zh-CN": "正在整理资料包…",
+    "en": "Preparing the packet…"
+  },
+  "case.output.changedRetry": {
+    "zh-CN": "档案已有更新，请核对后重新生成。",
+    "en": "The record changed. Review it before generating the packet again."
+  },
+  "case.output.filename": {
+    "zh-CN": "-售后资料包.zip",
+    "en": "-service-packet.zip"
+  },
+  "case.output.generated": {
+    "zh-CN": "资料包已生成，可以发送给商家。",
+    "en": "Packet ready to send to the seller."
+  },
+  "case.output.notification": {
+    "zh-CN": "售后资料包已生成",
+    "en": "Service packet created"
+  },
+  "case.output.changed": {
+    "zh-CN": "档案已有更新，请核对后继续。",
+    "en": "The record changed. Review it to continue."
+  },
+  "case.output.conflict": {
+    "zh-CN": "物品资料已更新。",
+    "en": "Item details updated."
+  },
+  "case.output.copied": {
+    "zh-CN": "说明已复制，可以粘贴到售后对话。",
+    "en": "Summary copied. Paste it into your service request."
+  },
+  "case.output.manualLabel": {
+    "zh-CN": "可复制的售后说明",
+    "en": "Service summary to copy"
+  },
+  "case.output.selected": {
+    "zh-CN": "文字已选中，可以手动复制。",
+    "en": "Text selected. You can copy it manually."
+  },
+  "case.output.refreshFailed": {
+    "zh-CN": "暂时无法刷新档案，请重试。",
+    "en": "Could not refresh the record. Try again."
+  },
+  "case.output.failed": {
+    "zh-CN": "没有生成资料包，请再试一次。",
+    "en": "Could not generate the packet. Try again."
+  },
+  "case.output.reviewAgain": {
+    "zh-CN": "这件物品刚刚有更新，已保留你的填写。请核对最新资料后再继续。",
+    "en": "The item changed while you were working. Your draft is kept. Review the updated details to continue."
+  },
+  "case.removed.fields.one": {
+    "zh-CN": "{count} 项已选物品资料",
+    "en": "{count} selected item field"
+  },
+  "case.removed.events.one": {
+    "zh-CN": "{count} 条已选记录",
+    "en": "{count} selected record"
+  },
+  "case.removed.files.one": {
+    "zh-CN": "{count} 份已选原件",
+    "en": "{count} selected original"
+  },
+  "case.revision.changeCount.one": {
+    "zh-CN": "查看 {count} 项变化",
+    "en": "View {count} change"
+  },
+  "case.preview.fields": {
+    "zh-CN": "{count} 项资料",
+    "en": "{count} details"
+  },
+  "case.preview.fields.one": {
+    "zh-CN": "{count} 项资料",
+    "en": "{count} detail"
+  },
+  "case.preview.events": {
+    "zh-CN": "{count} 条记录",
+    "en": "{count} records"
+  },
+  "case.preview.events.one": {
+    "zh-CN": "{count} 条记录",
+    "en": "{count} record"
+  },
+  "case.preview.files": {
+    "zh-CN": "{count} 份文件",
+    "en": "{count} files"
+  },
+  "case.preview.files.one": {
+    "zh-CN": "{count} 份文件",
+    "en": "{count} file"
+  },
+  "case.change.recordDescription": {
+    "zh-CN": "{title}（{details}）",
+    "en": "{title} ({details})"
+  },
+  "case.change.field": {
+    "zh-CN": "{label}：{before} → {after}",
+    "en": "{label}: {before} → {after}"
+  },
+  "case.language.label": {
+    "zh-CN": "资料单语言",
+    "en": "Packet language"
+  },
+  "case.language.auto": {
+    "zh-CN": "跟随界面",
+    "en": "Match interface"
+  },
+  "case.language.hint": {
+    "zh-CN": "只更改资料单标签，保留填写内容和原件。",
+    "en": "Changes labels only. Your wording and originals stay intact."
+  },
+  "case.language.blocked": {
+    "zh-CN": "请先完成当前资料处理或关闭原件查看，再切换界面语言。",
+    "en": "Finish the current document action or close the viewer before changing the interface language."
+  },
+  "service.document.brand": {
+    "zh-CN": "物续笺",
+    "en": "Foliorill"
+  },
+  "service.document.pageTitle": {
+    "zh-CN": "售后资料单 · 物续笺",
+    "en": "Service packet · Foliorill"
+  }
+}

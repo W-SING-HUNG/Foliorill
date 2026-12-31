@@ -1,17 +1,20 @@
 import { play, stagger, cancelWithin } from './public-motion.js';
 
+import {t, tn, onLocaleChange} from "./locale.js";
 const search = document.querySelector('#guide-search');
 const clear = document.querySelector('#clear-search');
 const state = document.querySelector('#search-state');
 const sections = [...document.querySelectorAll('.guide-section')];
 const links = [...document.querySelectorAll('.guide-index nav a')];
 const normalize = text => text.trim().toLocaleLowerCase().replace(/\s+/gu, ' ');
-const index = sections.map(section => ({
+const searchText = node => normalize([node.textContent,...[...node.matches("[data-l10n]")?[node]:[],...node.querySelectorAll("[data-l10n]")].flatMap(el=>[t(el.dataset.l10n,{},"zh-CN"),t(el.dataset.l10n,{},"en")])].join(" "));
+const buildIndex = () => sections.map(section => ({
   section,
-  corpus: normalize(`${section.textContent} ${section.dataset.terms}`),
-  body: normalize([...section.children].filter(node => !node.matches('details')).map(node => node.textContent).join(' ')),
-  answers: [...section.querySelectorAll('details')].map(node => ({ node, text: normalize(node.textContent) })),
+  corpus: normalize([searchText(section),t(section.dataset.termsKey,{},"zh-CN"),t(section.dataset.termsKey,{},"en")].join(" ")),
+  body: normalize([...section.children].filter(node => !node.matches('details')).map(searchText).join(' ')),
+  answers: [...section.querySelectorAll('details')].map(node => ({ node, text: searchText(node) })),
 }));
+let index = buildIndex();
 const openedBySearch = new Set();
 const match = new Map();
 function reveal(answer) {
@@ -41,7 +44,7 @@ function markMatches(found, terms) {
   }
   if (highlight.size) CSS.highlights.set('guide-result', highlight);
 }
-function filter() {
+function filter(animate=true) {
   const query = normalize(search.value);
   const terms = query.split(' ').filter(Boolean);
   const matches = text => terms.every(term => text.includes(term));
@@ -56,20 +59,21 @@ function filter() {
     section.hidden = !visible;
     if (!visible) continue;
     found.push(section);
-    if (query && !matches(body)) {
-      const answer = answers.find(({ text }) => matches(text));
+    if (query) {
+      const exact = !body.includes(query) && answers.find(({text})=>text.includes(query));
+      const answer = exact || (!matches(body) && answers.find(({ text }) => matches(text)));
       if (answer) match.set(section, answer.node);
     }
   }
   markMatches(found, terms);
   if (query && found.length === 1) reveal(match.get(found[0]));
   const delay = stagger(22);
-  newly.forEach((section, i) => play(section.querySelector('h2'),
+  if(animate)newly.forEach((section, i) => play(section.querySelector('h2'),
     [{opacity: .9, transform: 'translateY(3px)'}, {opacity: 1, transform: 'translateY(0)'}],
     {duration: 260, delay: delay(i, newly.length)}));
   for (const link of links) link.hidden = document.getElementById(link.hash.slice(1)).hidden;
   clear.hidden = !query;
-  state.textContent = query ? `找到 ${found.length} 个章节` : '';
+  state.textContent = query ? tn("public.guide.results",found.length) : '';
   document.querySelector('#no-results').hidden = found.length !== 0;
 }
 function activate() {
@@ -112,3 +116,5 @@ document.addEventListener('click', event => {
 window.addEventListener('hashchange', () => { activate(); if (location.hash) arrive(location.hash); });
 filter();
 activate();
+
+onLocaleChange(()=>{index=buildIndex();filter(false);activate();});

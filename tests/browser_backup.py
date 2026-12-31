@@ -78,7 +78,7 @@ async def network_test_app(scope,receive,send):
 
 
 def account(browser,origin,email):
-    ctx=browser.new_context(viewport={"width":1440,"height":900},accept_downloads=True,ignore_https_errors=origin.startswith("https://"))
+    ctx=browser.new_context(locale="zh-CN",viewport={"width":1440,"height":900},accept_downloads=True,ignore_https_errors=origin.startswith("https://"))
     page=ctx.new_page()
     page.goto(origin+"/backup")
     expect(page).to_have_url(origin+"/login?next=%2Fbackup")
@@ -225,7 +225,7 @@ def check(browser,origin,temp,slow_gate=None):
         if os.environ.get("FOLIORILL_TEST_ARTIFACTS"):
             dest=Path(os.environ["FOLIORILL_TEST_ARTIFACTS"]);dest.mkdir(parents=True,exist_ok=True)
             page.screenshot(path=dest/f"backup-network-{width}.png",full_page=True,animations="disabled")
-    touch=browser.new_context(viewport={"width":390,"height":844},has_touch=True,
+    touch=browser.new_context(locale="zh-CN",viewport={"width":390,"height":844},has_touch=True,
                               storage_state=new.storage_state())
     try:
         phone=touch.new_page()

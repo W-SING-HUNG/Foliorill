@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#113d36">
+<title data-l10n="pass.titlePage">Handoff card · Foliorill</title><link rel="icon" href="/assets/mark.svg"><link rel="stylesheet" href="/assets/design.css"><link rel="stylesheet" href="/assets/pass.css"><script type="module" src="/assets/pass.js"></script>
+<link rel="stylesheet" href="/assets/public-header.css">
+</head>
+<body>
+<a href="#main" class="skip-link" data-l10n="pass.skip">Skip to handoff card</a>
+<header class="pass-nav"><a href="/" class="brand" aria-label="Foliorill home" data-l10n-attr="aria-label:public.brandHome"><img alt="" src="/assets/mark.svg" width="34" height="34"><strong data-l10n="public.brand">Foliorill</strong><span lang="en">Foliorill</span></a><div class="pass-account-actions"><a id="nav-login" href="/login" class="btn btn-quiet" data-l10n="pass.login">Sign in</a><a id="nav-account" href="/register" class="btn" data-l10n="pass.register">Create account</a></div></header>
+<main id="main" class="pass-main">
+<div class="pass-context"><div class="pass-kicker"><span class="kicker-dot"></span> <span data-l10n="pass.sharing">Item handoff</span> <span aria-hidden="true">/</span> <span data-l10n="pass.card">Card</span></div><label class="locale-chooser pass-locale"><span class="sr-only" data-l10n="common.language">Language</span><select data-locale-select data-l10n-attr="aria-label:common.language" aria-label="Language"><option value="zh-CN" lang="zh-CN">简体中文</option><option value="en" lang="en" selected>English</option></select></label></div>
+<article class="sheet" id="pass-card" data-state="loading">
+  <header class="passport-hero">
+    <div class="ticket-top"><span>FOLIORILL <span class="ticket-divider" aria-hidden="true">/</span> ITEM PASSPORT</span><span class="status-badge" id="badge"><i aria-hidden="true"></i><span id="badge-text" data-l10n="pass.loading">Loading</span></span></div>
+    <div class="ticket-title"><p class="title-label" data-l10n="pass.title">Handoff card</p><h1 id="name" data-l10n="pass.title">Handoff card</h1><p id="status" role="status" aria-live="polite" data-l10n="pass.reading">Loading item details…</p></div>
+    <div class="passport-art" aria-hidden="true">
+      <svg viewBox="0 0 210 182">
+        <circle class="orbital orbital-wide" cx="105" cy="91" r="73"/><circle class="orbital orbital-small" cx="105" cy="91" r="63"/>
+        <path class="tick" d="M105 9v11m0 142v11M23 91h11m142 0h11"/>
+        <g class="floating-record"><rect x="74" y="39" width="77" height="102" rx="8" class="record-back"/><rect x="58" y="49" width="79" height="102" rx="8" class="record-front"/>
+        <path class="record-mark" d="M73 71h32m-32 7h22M73 96h46m-46 12h46m-46 12h31"/>
+        <rect x="108" y="122" width="18" height="18" rx="9" class="record-check"/><path class="record-checkline" d="M112 131l4 4 7-8"/><path class="record-dash" d="M113 131h8"/></g>
+      </svg>
+      <small><span data-l10n="pass.art.details">Item details</span> <span aria-hidden="true">→</span> <span data-l10n="pass.art.continue">Continue using</span></small>
+    </div>
+  </header>
+  <div class="sheet-body">
+    <div id="loading-art" class="loading-art" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div id="error-actions" class="error-actions" hidden><button id="retry" type="button" class="btn btn-primary" data-l10n="pass.reload">Reload</button><a href="/" class="btn" data-l10n="pass.home">Back to website</a></div>
+    <div id="details-block" hidden>
+      <div class="section-heading"><div><span class="label-index">01</span><h2 data-l10n="pass.fields">Item details</h2></div><span class="section-note" id="field-count" data-l10n="pass.currentShare">This handoff</span></div>
+      <div id="fields" class="field-groups" hidden>
+        <section class="field-specs" id="specs-block" aria-label="Item specifications" data-l10n-attr="aria-label:pass.specs" hidden><dl id="specs"></dl></section>
+        <section class="field-calendar" id="calendar-block" aria-labelledby="calendar-label" hidden><h3 id="calendar-label" data-l10n="pass.itemDates">Item dates</h3><dl id="item-dates"></dl></section>
+      </div><p id="name-only" class="name-only" hidden data-l10n="pass.nameOnlyNote">This handoff contains only the item name.</p>
+    </div>
+    <div id="bottom" hidden>
+      <section class="receive" id="receive" data-save="idle">
+        <div class="receive-copy"><span class="eyebrow" data-l10n="pass.receive">Receive item</span><h2 id="receive-title" data-l10n="pass.saveHeading">Save to your item library</h2><p id="receive-note" data-l10n="pass.receiveNote">Save an independent copy. Add documents and service records later.</p></div>
+        <div class="receive-controls"><div class="action-row"><button type="button" class="btn btn-primary" id="save" data-l10n="pass.save">Save to my library</button><a id="my-item" class="btn btn-primary" hidden href="/app"><span data-l10n="pass.myItem">View my item</span> <span aria-hidden="true">→</span></a><button type="button" class="btn" id="print" data-l10n="pass.print">Print or save as PDF</button></div><p id="saved" role="status" aria-live="polite"></p></div>
+      </section>
+      <section class="ticket-meta" aria-label="Handoff validity" data-l10n-attr="aria-label:pass.validity">
+        <div class="section-heading"><div><span class="label-index">02</span><h2 data-l10n="pass.handoffInfo">Handoff details</h2></div></div>
+        <dl id="dates" class="date-grid"><div><dt data-l10n="pass.issued">Issued on</dt><dd><time id="issued-at">—</time></dd></div><div><dt data-l10n="pass.expires">Link valid until</dt><dd><time id="expires-at">—</time></dd></div></dl>
+        <p class="fine" data-l10n="pass.deviceZone">Handoff times are shown in your device's time zone.</p>
+      </section>
+    </div>
+  </div>
+</article>
+<footer class="pass-footer"><span data-l10n="pass.footer">Keep every item's history with it.</span><a href="/"><span data-l10n="pass.learn">About Foliorill</span> <span aria-hidden="true">↗</span></a></footer>
+</main>
+</body>
+</html>

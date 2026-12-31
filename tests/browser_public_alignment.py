@@ -19,7 +19,7 @@ PROFILES = (
 
 
 def source_pass(browser, origin):
-    account = browser.new_context()
+    account = browser.new_context(locale="zh-CN")
     try:
         response = account.request.post(origin + "/api/auth/register", data={
             "name": "示例用户", "email": f"grid-{uuid4().hex}@example.test",

@@ -367,3 +367,6 @@ body.workspace-shell .mast { width:100%;max-width:100%; }
 @media screen and (any-pointer:coarse) {
   .under-form a {min-width:44px;justify-content:center;}
 }
+
+/* The brand has a single visible English wordmark and the original bilingual Chinese presentation. */
+html[lang="en"] .mast .brand-latin,html[lang="en"] .auth-footer .auth-brand-latin{display:none}

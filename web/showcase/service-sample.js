@@ -1,10 +1,12 @@
 import {esc,makeZip,simpleDoc} from "./files.js";
 import {play, cancel, cancelWithin, reduced} from "../public-motion.js";
 
-const fields={model:["型号","F35-S"],purchased_on:["购买日期","2026-09-12"],
-  warranty_until:["保修截止","2028-09-11"],serial:["序列号","FIELD-SAMPLE-035"]};
-const itemName="Field 35 便携相机";
-const proofName="Field 35 购买收据.png";
+import {t, region, formatCivilDate} from "../locale.js";
+const sampleDate=value=>region()==="zh-CN"?value:formatCivilDate(value);
+const fields=()=>({model:[t("public.field.model"),"F35-S"],purchased_on:[t("public.field.purchaseDate"),sampleDate("2026-09-12")],
+  warranty_until:[t("public.field.warranty"),sampleDate("2028-09-11")],serial:[t("public.field.serial"),"FIELD-SAMPLE-035"]});
+const itemName=()=>t("public.sample.item");
+const proofName=()=>t("public.sample.proofFile");
 
 export function mountSampleKit({getEvents,receiptUrl,alertMsg,download,onChange}){
   const $=id=>document.getElementById(id);
@@ -17,22 +19,22 @@ export function mountSampleKit({getEvents,receiptUrl,alertMsg,download,onChange}
   function read(){
     const picked=[...form.querySelectorAll("input[name=kit-field]:checked")].map(e=>e.value);
     const selectedEvents=getEvents().filter(e=>checkedEvents.has(e.i));
-    const rows=picked.map(k=>fields[k]),events=selectedEvents.map(e=>[e.date,e.kind,e.title]);
+    const rows=picked.map(k=>fields()[k]),events=selectedEvents.map(e=>[sampleDate(e.date),e.kind,e.title]);
     return {rows,events,rowKeys:picked,eventKeys:selectedEvents.map(e=>e.i),note:$("sample-kit-note").value.trim(),receipt:$("sample-kit-receipt").checked};
   }
   function sections({rows,events,note,receipt},archive=false){
-    let s=note?"<h4>问题描述</h4><p>"+esc(note)+"</p>":"";
-    if(rows.length)s+="<h4>物品资料</h4><dl>"+rows.map(([k,v])=>"<div><dt>"+esc(k)+"</dt><dd>"+esc(v)+"</dd></div>").join("")+"</dl>";
-    if(events.length)s+="<h4>相关记录</h4><ul>"+events.map(e=>"<li>"+esc(e.join(" · "))+"</li>").join("")+"</ul>";
-    if(receipt)s+="<h4>随附原件</h4><p>"+(archive?'<a href="files/field35-receipt.png">'+esc(proofName)+"</a>":esc(proofName))+"</p>";
+    let s=note?"<h4>"+esc(t("public.field.problem"))+"</h4><p>"+esc(note)+"</p>":"";
+    if(rows.length)s+="<h4>"+esc(t("public.field.itemDetails"))+"</h4><dl>"+rows.map(([k,v])=>"<div><dt>"+esc(k)+"</dt><dd>"+esc(v)+"</dd></div>").join("")+"</dl>";
+    if(events.length)s+="<h4>"+esc(t("public.kit.related"))+"</h4><ul>"+events.map(e=>"<li>"+esc(e.join(" · "))+"</li>").join("")+"</ul>";
+    if(receipt)s+="<h4>"+esc(t("public.field.originals"))+"</h4><p>"+(archive?'<a href="files/field35-receipt.png">'+esc(proofName())+"</a>":esc(proofName()))+"</p>";
     return s;
   }
   function plain(snap){
-    const lines=["售后资料单 · 虚构示例","用途：维修","物品："+itemName];
-    if(snap.note)lines.push("问题描述："+snap.note);
-    for(const [k,v] of snap.rows)lines.push(k+"："+v);
-    for(const row of snap.events)lines.push("相关记录："+row.join(" · "));
-    if(snap.receipt)lines.push("随附原件："+proofName);
+    const lines=[t("public.kit.documentTitle"),t("public.kit.purpose"),t("public.kit.itemLine",{value:itemName()})];
+    if(snap.note)lines.push(t("public.kit.noteLine",{value:snap.note}));
+    for(const [k,v] of snap.rows)lines.push(t("public.kit.fieldLine",{name:k,value:v}));
+    for(const row of snap.events)lines.push(t("public.kit.relatedLine",{value:row.join(" · ")}));
+    if(snap.receipt)lines.push(t("public.kit.originalLine",{value:proofName()}));
     return lines.join("\n")+"\n";
   }
   function hideManualCopy(){const copy=$("sample-copy-text");copy.value="";copy.hidden=true;}
@@ -40,11 +42,11 @@ export function mountSampleKit({getEvents,receiptUrl,alertMsg,download,onChange}
   const put=(parent,child,index)=>{if(parent.children[index]!==child)parent.insertBefore(child,parent.children[index]||null);};
   function describe(snap){
     const items=[];
-    if(snap.note)items.push({key:'note',title:'问题描述',list:null,rows:[{key:'note',tag:'p',text:snap.note}]});
-    if(snap.rows.length)items.push({key:'fields',title:'物品资料',list:'dl',rows:snap.rows.map(([name,value],i)=>({key:'field:'+snap.rowKeys[i],tag:'div',name,value}))});
-    if(snap.events.length)items.push({key:'events',title:'相关记录',list:'ul',rows:snap.events.map((event,i)=>({key:'event:'+snap.eventKeys[i],tag:'li',text:event.join(' · ')}))});
-    if(snap.receipt)items.push({key:'receipt',title:'随附原件',list:null,rows:[{key:'receipt',tag:'p',text:proofName}]});
-    if(!items.length)items.push({key:'empty',title:'',list:null,rows:[{key:'empty',tag:'p',text:'本次仅附物品名称。'}]});
+    if(snap.note)items.push({key:'note',title:t("public.field.problem"),list:null,rows:[{key:'note',tag:'p',text:snap.note}]});
+    if(snap.rows.length)items.push({key:'fields',title:t("public.field.itemDetails"),list:'dl',rows:snap.rows.map(([name,value],i)=>({key:'field:'+snap.rowKeys[i],tag:'div',name,value}))});
+    if(snap.events.length)items.push({key:'events',title:t("public.kit.related"),list:'ul',rows:snap.events.map((event,i)=>({key:'event:'+snap.eventKeys[i],tag:'li',text:event.join(' · ')}))});
+    if(snap.receipt)items.push({key:'receipt',title:t("public.field.originals"),list:null,rows:[{key:'receipt',tag:'p',text:proofName()}]});
+    if(!items.length)items.push({key:'empty',title:'',list:null,rows:[{key:'empty',tag:'p',text:t("public.kit.onlyName")}]});
     return items;
   }
   function render(snap){
@@ -62,6 +64,7 @@ export function mountSampleKit({getEvents,receiptUrl,alertMsg,download,onChange}
         if(spec.list)root.append(body);
         group={root,body,offset:!spec.list&&spec.title?1:0};liveGroups.set(spec.key,group);
       }
+      if(spec.title)group.root.querySelector("h4").textContent=spec.title;
       put(paper,group.root,n);
       spec.rows.forEach((row,i)=>{
         let node=liveRows.get(row.key);
@@ -103,13 +106,13 @@ export function mountSampleKit({getEvents,receiptUrl,alertMsg,download,onChange}
     if(!travel){stopRoute();return false;}
     Promise.resolve(travel.finished).catch(()=>{}).finally(()=>{overlay.remove();if(token===overlay)token=null;});return true;
   }
-  function paint(change=null){
-    hideManualCopy();
+  function paint(change=null,preserveCopy=false){
+    if(!preserveCopy)hideManualCopy();
     const before=change?.key?liveRows.get(change.key)?.getBoundingClientRect():null;
     const snap=read();render(snap);
     const count=snap.rows.length+snap.events.length;
-    if(summary)summary.textContent=`已选 ${count} 项${snap.receipt?' · 含原件':''}`;
-    $("sample-kit-count").textContent=snap.receipt?"说明单 + 1 份原件":"说明单";
+    if(summary)summary.textContent=t(snap.receipt?"public.kit.countOriginal":"public.kit.count",{count});
+    $("sample-kit-count").textContent=snap.receipt?t("public.kit.withOriginal"):t("public.kit.summary");
     if(change){
       const target=liveRows.get(change.key),source=change.element.closest('label');
       const rect=target?.getBoundingClientRect()||before;
@@ -123,14 +126,21 @@ export function mountSampleKit({getEvents,receiptUrl,alertMsg,download,onChange}
       if(summary&&summary.getClientRects().length)play(summary,[{transform:'translateX(2px)'},{transform:'translateX(0)'}],{duration:300,easing:'spring',spring:{visualDuration:.24,bounce:.07}});
     }
   }
-  function refresh(){
-    eventList.replaceChildren();
-    for(const {i,title,date} of getEvents()){
-      const label=document.createElement("label"),c=document.createElement("input");
-      c.type="checkbox";c.dataset.event=String(i);c.checked=checkedEvents.has(i);
-      label.append(c,document.createTextNode(date+" · "+title));eventList.append(label);
-    }
-    paint();
+  function refresh({preserveCopy=false}={}){
+    const existing=new Map([...eventList.children].map(label=>[Number(label.firstElementChild.dataset.event),label]));
+    const kept=new Set();
+    getEvents().forEach(({i,title,date},index)=>{
+      let label=existing.get(i);
+      if(!label){
+        label=document.createElement("label");const c=document.createElement("input");c.type="checkbox";c.dataset.event=String(i);
+        label.append(c,document.createTextNode(""));
+      }
+      label.firstElementChild.checked=checkedEvents.has(i);
+      label.lastChild.textContent=sampleDate(date)+" · "+title;
+      put(eventList,label,index);kept.add(i);
+    });
+    for(const [i,label] of existing)if(!kept.has(i))label.remove();
+    paint(null,preserveCopy);
   }
   form.addEventListener("submit",e=>e.preventDefault());
   form.addEventListener("input",e=>{
@@ -144,10 +154,10 @@ export function mountSampleKit({getEvents,receiptUrl,alertMsg,download,onChange}
   });
   $("copy-sample-kit").addEventListener("click",async()=>{
     const note=plain(read());
-    try{await navigator.clipboard.writeText(note);alertMsg("已复制示例说明。");}
+    try{await navigator.clipboard.writeText(note);alertMsg(t("public.kit.copied"));}
     catch{
       const area=$("sample-copy-text");area.value=plain(read());area.hidden=false;area.focus();area.select();
-      alertMsg("文字已选中，可以手动复制。");
+      alertMsg(t("public.kit.manualCopy"));
     }
   });
   $("print-sample-kit").addEventListener("click",()=>window.print());
@@ -155,15 +165,15 @@ export function mountSampleKit({getEvents,receiptUrl,alertMsg,download,onChange}
   trigger.addEventListener("click",async()=>{
     const snap=read();trigger.disabled=true;
     try{
-      const entries=[["index.html",simpleDoc("维修 · 售后资料单","<h2>"+itemName+"</h2>"+sections(snap,true))],["request.txt",plain(snap)]];
+      const entries=[["index.html",simpleDoc(t("public.kit.repairTitle"),"<h2>"+esc(itemName())+"</h2>"+sections(snap,true))],["request.txt",plain(snap)]];
       if(snap.receipt){
         const r=await fetch(receiptUrl,{credentials:"same-origin"});
         if(!r.ok||!r.headers.get("Content-Type")?.startsWith("image/png"))throw new Error("Receipt unavailable");
         entries.push(["files/field35-receipt.png",new Uint8Array(await r.arrayBuffer())]);
       }
-      download("Field35-示例售后资料单.zip",makeZip(entries));
-      alertMsg(snap.receipt?"已生成资料单，附 1 份原件。":"已生成资料单，未附原件。");
-    }catch{alertMsg("未能生成资料单，请重试。");}
+      download(t("public.kit.zipFile"),makeZip(entries));
+      alertMsg(snap.receipt?t("public.kit.doneOriginal"):t("public.kit.done"));
+    }catch{alertMsg(t("public.kit.failed"));}
     finally{trigger.disabled=false;}
   });
   return {refresh,reset(){stopRoute();checkedEvents.clear();form.reset();hideManualCopy();}};

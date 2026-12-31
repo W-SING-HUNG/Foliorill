@@ -1,0 +1,110 @@
+{
+  "importCore.paste-a-table-with-column-headers-or-choose-a-file": {
+    "zh-CN": "请粘贴含表头的表格，或选择一个文件。",
+    "en": "Paste a table with column headers or choose a file."
+  },
+  "importCore.the-foliorill-export-exceeds-40-mib-split-it-into-smaller-files": {
+    "zh-CN": "物续笺清单超过 40 MiB，请分开整理。",
+    "en": "The Foliorill export exceeds 40 MiB. Split it into smaller files."
+  },
+  "importCore.ordinary-spreadsheets-are-limited-to-256-kib-split-the-import-into-s": {
+    "zh-CN": "普通表格最多 256 KiB，请拆成几批导入。",
+    "en": "Ordinary spreadsheets are limited to 256 KiB. Split the import into smaller batches."
+  },
+  "importCore.save-as-utf-8-csv-or-copy-and-paste-cells-from-your-spreadsheet": {
+    "zh-CN": "请另存为 UTF-8 CSV，或在表格里复制后粘贴。",
+    "en": "Save as UTF-8 CSV or copy and paste cells from your spreadsheet."
+  },
+  "importCore.up-to-30-columns-are-supported-keep-only-the-columns-to-import": {
+    "zh-CN": "最多支持 30 列，请仅保留需要导入的列。",
+    "en": "Up to 30 columns are supported. Keep only the columns to import."
+  },
+  "importCore.a-quoted-cell-is-not-closed-check-the-spreadsheet": {
+    "zh-CN": "有一个带引号的单元格没有结束，请检查表格。",
+    "en": "A quoted cell is not closed. Check the spreadsheet."
+  },
+  "importCore.this-export-has-no-items-to-import": {
+    "zh-CN": "这份清单没有物品可以导入。",
+    "en": "This export has no items to import."
+  },
+  "importCore.the-spreadsheet-needs-a-header-row-and-at-least-one-item-row": {
+    "zh-CN": "表格需要一行表头和至少一行物品。",
+    "en": "The spreadsheet needs a header row and at least one item row."
+  },
+  "importCore.the-foliorill-format-marker-is-incomplete-restore-the-original-expor": {
+    "zh-CN": "物续笺清单的格式标记不完整。可恢复原始导出文件，或删除「清单格式」列后作为普通表格导入。",
+    "en": "The Foliorill format marker is incomplete. Restore the original export, or remove the Foliorill format column and import it as an ordinary spreadsheet."
+  },
+  "importCore.archived-at-requires-a-complete-utc-timestamp-for-example-2026-12-01": {
+    "zh-CN": "归档时间需为完整 UTC 时间，例如 2026-12-01T08:00:00.000Z；未归档请留空",
+    "en": "Archived at requires a complete UTC timestamp, for example 2026-12-01T08:00:00.000Z; leave it blank for active items"
+  },
+  "importCore.unsupported-currency-use-a-currency-code-such-as-cny-or-usd": {
+    "zh-CN": "币种不受支持，请使用 CNY、USD 等货币代码",
+    "en": "Unsupported currency. Use a currency code such as CNY or USD"
+  },
+  "importCore.amount-paid-must-be-a-non-negative-number-without-currency-symbols": {
+    "zh-CN": "实付金额需为非负数字，不含货币符号",
+    "en": "Amount paid must be a non-negative number without currency symbols"
+  },
+  "importCore.item-name-is-missing": {
+    "zh-CN": "缺少物品名称",
+    "en": "Item name is missing"
+  },
+  "importCore.a-deadline-is-earlier-than-the-purchase-date": {
+    "zh-CN": "截止日早于购买日",
+    "en": "A deadline is earlier than the purchase date"
+  },
+  "importCore.a-similar-item-already-exists": {
+    "zh-CN": "档案内已有相似物品",
+    "en": "A similar item already exists"
+  },
+  "importCore.one-row-is-too-long-shorten-its-notes-before-importing": {
+    "zh-CN": "有一行资料过长，请缩短备注再导入。",
+    "en": "One row is too long. Shorten its notes before importing."
+  },
+  "importCore.maxRows": {
+    "zh-CN": "这类表格最多 {count} 件物品，请拆分表格。",
+    "en": "This type of spreadsheet supports up to {count} items. Split the spreadsheet."
+  },
+  "importCore.quoteAfter": {
+    "zh-CN": "第 {row} 行引号后的内容无法识别。",
+    "en": "Row {row}: unexpected content after a closing quote."
+  },
+  "importCore.quoteIncomplete": {
+    "zh-CN": "第 {row} 行的引号不完整。可改用粘贴表格。",
+    "en": "Row {row}: quotes are incomplete. Try pasting cells instead."
+  },
+  "importCore.extraCells": {
+    "zh-CN": "第 {row} 行比表头多出字段，请检查分隔符或引号。",
+    "en": "Row {row} has more fields than the header. Check delimiters or quotes."
+  },
+  "importCore.dateRequired": {
+    "zh-CN": "{field}需明确到年月日",
+    "en": "{field} requires a year, month and day"
+  },
+  "importCore.invalidDate": {
+    "zh-CN": "{field}不是有效日期",
+    "en": "{field} is not a valid date"
+  },
+  "importCore.invalidText": {
+    "zh-CN": "{field}过长或含不支持字符",
+    "en": "{field} is too long or contains unsupported characters"
+  },
+  "importCore.similarRow": {
+    "zh-CN": "与第 {row} 行相似",
+    "en": "Similar to row {row}"
+  },
+  "importCore.encoding": {
+    "zh-CN": "请将表格另存为 UTF-8 CSV，或复制表格后直接粘贴。",
+    "en": "Save the spreadsheet as UTF-8 CSV or paste cells directly."
+  },
+  "importCore.operation": {
+    "zh-CN": "无法识别表格处理步骤。",
+    "en": "Unrecognized spreadsheet operation."
+  },
+  "importCore.readFailed": {
+    "zh-CN": "无法读取表格。",
+    "en": "Could not read the spreadsheet."
+  }
+}

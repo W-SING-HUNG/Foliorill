@@ -18,6 +18,10 @@ from browser_event_history_layout import check_history_layout
 from browser_record_freshness import run as check_record_freshness
 from browser_service_refresh import run as check_service_refresh
 from browser_review_guards import run as check_review_guards
+from browser_locale_workspace import run as check_locale_workspace
+from browser_locale_service import run as check_locale_service
+from browser_locale_transfer import run as check_locale_transfer, LOCALE_TRANSFER_VIEWPORTS
+from browser_workspace_locale_visual import check as check_locale_geometry
 
 
 DEVICES = (
@@ -326,5 +330,14 @@ if __name__=="__main__":
                     check_history_layout(browser,history_origin)
                 with isolated_server() as editor_origin:
                     check_item_editor(browser,editor_origin)
+                # Each bilingual customer journey uses separate, normally limited accounts.
+                for check in (check_locale_workspace,check_locale_service,check_locale_transfer):
+                    with isolated_server() as locale_origin:
+                        sizes=((390,844),(820,1180),(1440,900))
+                        if check is check_locale_service:sizes=((320,568),(375,812),*sizes)
+                        elif check is check_locale_transfer:sizes=LOCALE_TRANSFER_VIEWPORTS
+                        for width,height in sizes:check(browser,locale_origin,width,height)
+                with isolated_server() as locale_origin:
+                    check_locale_geometry(browser,locale_origin)
         finally:
             browser.close()

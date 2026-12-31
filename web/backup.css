@@ -16,23 +16,27 @@
 .backup-avatar{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:13px;background:var(--brand);color:white;font-weight:700}
 .backup-badge{background:var(--mint);color:var(--brand-strong);border-radius:24px;font-size:.72rem;padding:4px 10px;font-weight:650}
 .backup-metrics,.backup-preview-metrics{margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.backup-metrics>div,.backup-preview-metrics>div{min-width:0;display:flex;flex-direction:column;justify-content:space-between}
 .backup-metrics>div{border-left:1px solid var(--line);padding-left:14px}
-.backup-metrics dt,.backup-preview-metrics dt{color:var(--muted);font-size:.78rem;white-space:nowrap}
+.backup-metrics dt,.backup-preview-metrics dt{color:var(--muted);font-size:.78rem;line-height:1.4;overflow-wrap:anywhere}
 .backup-metrics dd,.backup-preview-metrics dd{margin:4px 0 0;font-variant-numeric:tabular-nums;font-size:1.65rem;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
 .backup-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
 .backup-panel{min-width:0;padding:clamp(20px,3vw,32px);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-raised)}
-.backup-panel-head{display:flex;gap:14px;align-items:center;margin-bottom:18px}
+.backup-panel-head{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:18px}
+.backup-panel-head>div{flex:1 1 min(100%,8rem);min-width:0}
 .backup-icon{width:50px;height:50px;display:grid;place-items:center;background:#e4ebd7;color:var(--brand);border-radius:14px;flex:none}
 .backup-icon svg{width:24px;height:24px}
-.backup-panel h2{font-size:1.3rem;margin:.1rem 0;line-height:1.25}
+.backup-panel h2{font-size:1.3rem;margin:.1rem 0;line-height:1.25;overflow-wrap:anywhere}
 .backup-checklist{list-style:none;padding:0;margin:20px 0;display:grid;gap:10px}
 .backup-checklist li{display:flex;align-items:center;gap:10px;font-size:.95rem}
 .backup-checklist li:before{content:"✓";color:var(--brand);width:22px;height:22px;display:grid;place-items:center;flex:none;background:#e5eddd;border-radius:50%;font-size:.86rem;font-weight:800}
 .backup-panel .backup-note{color:var(--muted);font-size:.85rem;line-height:1.65;padding:12px 14px;background:var(--paper);border-radius:var(--radius-sm);margin:14px 0 18px}
 .backup-actions{display:flex;flex-wrap:wrap;gap:10px}
-.backup-select{padding:18px 15px;border:1px dashed var(--control-line);border-radius:var(--radius);margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:#f8f8f1;cursor:pointer;transition:border var(--motion-base),background var(--motion-base)}
+.backup-head>.btn,.backup-actions .btn,#restore-button{min-height:44px}
+.backup-select{padding:18px 15px;border:1px dashed var(--control-line);border-radius:var(--radius);margin-top:22px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;background:#f8f8f1;cursor:pointer;transition:border var(--motion-base),background var(--motion-base)}
 .backup-select:hover,.backup-select:focus-within{border-color:var(--brand);background:#eef3e7}
-.backup-select span:first-child{min-width:0}
+.backup-select>span:first-child{flex:1 1 min(100%,6rem);min-width:0}
+.backup-select .btn{flex:0 1 auto;min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .backup-select small,.backup-select strong{display:block;overflow-wrap:anywhere}
 .backup-select small{color:var(--muted);font-size:.78rem;margin-top:5px}
 #backup-file:focus-visible+.backup-preview{outline-offset:4px}
@@ -64,7 +68,7 @@
 /* Use available workspace width, whether the tablet is upright or has a compact rail. */
 @media screen and (any-pointer: coarse) {
  .backup-content {container-type:inline-size;}
- .backup-select .btn {flex:none;white-space:nowrap;}
+ .backup-select .btn {min-height:44px;}
  .backup-confirm {min-height:44px;align-items:center;cursor:pointer;}
  .backup-confirm input {width:20px;height:20px;flex:none;margin:0;}
  .backup-help summary {min-height:44px;padding-block:10px;}
@@ -76,7 +80,7 @@
   .backup-checklist {margin-block:15px;}
   .backup-panel-head {margin-bottom:14px;}
   .backup-select {padding:13px 12px;flex-wrap:wrap;}
-  .backup-select>span:first-child {flex:1 1 140px;}
+  .backup-select>span:first-child {flex:1 1 min(100%,8.75rem);}
   .backup-select .btn {padding-inline:12px;}
  }
  @container (max-width:810px) {
@@ -118,6 +122,10 @@
 @media screen and (max-width:520px) {
  .backup-metrics dt,.backup-preview-metrics dt {font-size:12px;}
 }
+@media screen and (max-width:520px) {
+ :lang(en) .backup-metrics,:lang(en) .backup-preview-metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;}
+ :lang(en) .backup-metrics>div:nth-child(odd) {border-left:none;padding-left:0;}
+}
 @media screen and (max-width:360px) {
  .backup-metrics,.backup-preview-metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px;}
  .backup-metrics>div:nth-child(odd) {border-left:none;padding-left:0;}
@@ -151,3 +159,27 @@
 
 .backup-select:has(+ #backup-file:disabled){cursor:not-allowed;border-color:var(--line);background:#f2f3ed}
 .backup-select:has(+ #backup-file:disabled) .btn{cursor:not-allowed;background:#e9ebe5;border-color:var(--line);color:var(--muted);box-shadow:none}
+
+/* Keep the title and its return action visible as text grows. */
+@media screen {
+  #backup-page {container:backup-document / inline-size;}
+  @container backup-document (max-width:13rem) {
+    body.workspace-shell .backup-head {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;}
+    body.workspace-shell .backup-head>div {display:contents;}
+    body.workspace-shell .backup-head h1 {grid-column:1;grid-row:1;min-width:0;overflow-wrap:anywhere;}
+    body.workspace-shell .backup-head p {grid-column:1;grid-row:2;}
+    body.workspace-shell .backup-head>.btn {grid-column:1;grid-row:3;justify-self:start;max-width:100%;white-space:normal;}
+    .backup-panel-head {display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:12px;}
+    .backup-panel-head>div {width:100%;}
+  }
+}
+
+/* English headings need enough space for the longest words and a useful
+   description. Keep them together; the return action moves to its own
+   line when the actual available width cannot accommodate both. */
+@media screen {
+  body.workspace-shell:lang(en) .backup-head {display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;}
+  body.workspace-shell:lang(en) .backup-head>div {display:block;flex:1 1 min(100%,18rem);min-width:0;}
+  body.workspace-shell:lang(en) .backup-head h1 {min-width:0;overflow-wrap:anywhere;}
+  body.workspace-shell:lang(en) .backup-head>.btn {flex:0 1 auto;max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:center;}
+}

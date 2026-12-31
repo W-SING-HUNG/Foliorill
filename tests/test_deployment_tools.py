@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -16,6 +17,56 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class DeploymentTools(unittest.TestCase):
+    def test_docker_context_contains_explicit_runtime_resources(self):
+        # Keep this guard intentionally narrower than Docker's full glob engine:
+        # the actual Compose job remains the authoritative build/restore check.
+        rules=[line.strip() for line in (ROOT/".dockerignore").read_text("utf-8").splitlines()
+               if line.strip() and not line.lstrip().startswith("#")]
+        self.assertEqual(rules[0],"*")
+        allowed={
+            "!requirements.txt","!constraints.txt","!LICENSE","!THIRD_PARTY.md",
+            "!app","!app/*.py","!app/api_error_codes.json","!app/item_report_layout.json",
+            "!app/service_kit_layout.json","!web","!web/**",
+            "!locales","!locales/*.json","!scripts","!scripts/backup.py",
+        }
+        # Source directories have explicit, reviewable exceptions. No rule
+        # re-includes root credentials, local databases, backups or originals.
+        self.assertEqual({r for r in rules if r.startswith("!")},allowed)
+        self.assertLess(rules.index("!locales"),rules.index("locales/**"))
+        self.assertLess(rules.index("locales/**"),rules.index("!locales/*.json"))
+        for pattern in ("**/__pycache__/","**/*.pyc"):
+            self.assertIn(pattern,rules)
+        excluded_roots={".env",".env.example",".git","data","item-files","spool","backups","private","node_modules"}
+        allowed_roots={r[1:].split("/",1)[0] for r in allowed}
+        self.assertFalse(excluded_roots & allowed_roots)
+        self.assertIn("COPY --chown=foliorill:foliorill locales ./locales",(ROOT/"Dockerfile").read_text("utf-8"))
+        required=[
+            "requirements.txt","constraints.txt","LICENSE","THIRD_PARTY.md",
+            "app/api_error_codes.json","app/item_report_layout.json","app/service_kit_layout.json",
+            "web/record-kinds.json","web/currencies.json","web/locales/messages.js","scripts/backup.py",
+            *["web/localized/en/"+name+".html" for name in ["index","auth","app","backup","demo","guide","import","pass","not-found"]],
+        ]
+        for path in required:self.assertTrue((ROOT/path).is_file(),path)
+        # Exercise the minimum declared runtime files without relying on a parent
+        # directory exception to accidentally include additional files.
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            paths=set(required)
+            paths.update(x.relative_to(ROOT).as_posix() for x in (ROOT/"app").glob("*.py"))
+            paths.update(x.relative_to(ROOT).as_posix() for x in (ROOT/"locales").glob("*.json"))
+            for path in paths:
+                target=root/path;target.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(ROOT/path,target)
+            script=(
+                "from app.main import app; from app.i18n import translate,record_kind_label; "
+                "assert translate('api.error.ITEM_NOT_FOUND','en')=='Item not found.'; "
+                "assert translate('documents.sheet.name','en')=='Item name'; "
+                "assert record_kind_label('Repair','zh-CN')=='维修'; "
+                "assert translate('service.document.title','en')=='Service packet'"
+            )
+            env={**os.environ,"PYTHONPATH":str(root),"PYTHONDONTWRITEBYTECODE":"1"}
+            result=subprocess.run([sys.executable,"-c",script],cwd=root,env=env,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+
     def test_production_settings_and_invalid_cases(self):
         config = {'FOLIORILL_PUBLIC_ORIGIN': 'https://items.example.test', 'FOLIORILL_SECURE_COOKIES': '1',
                   'FOLIORILL_TRUSTED_PROXY_IPS': '172.17.0.1,::1', 'FOLIORILL_VERIFY_EMAIL': '1',

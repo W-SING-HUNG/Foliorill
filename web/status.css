@@ -35,3 +35,8 @@
 @media(max-width:359px){.status-page{--status-gutter:12px}.status-brand{gap:4px}.status-brand img{width:28px;height:28px}.status-actions .btn-primary span{margin-left:0}}
 @media(max-height:540px){.status-nav{min-height:64px}}
 @media(prefers-reduced-motion:reduce){.status-slot,.status-file,.status-copy{animation:none}.status-help span,.status-sample span{transition:none}}
+.status-footer {flex-wrap:wrap}
+.status-footer>.locale-links {margin-left:auto}
+.status-page:lang(en) .status-copy h1 {font-size:clamp(35px,5.3vw,66px);letter-spacing:-.045em}
+.status-page:lang(en) .status-copy h1 br {display:none}
+@media(max-width:600px){.status-footer>.locale-links{margin-left:0}}

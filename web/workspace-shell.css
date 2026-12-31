@@ -432,3 +432,47 @@ body.workspace-shell .workspace-account-avatar .workspace-icon {width:16px;heigh
   body.workspace-shell .backup-head>.btn {grid-row:3;grid-column:1;justify-self:start;}
 }
 body.workspace-shell #auth-app {margin-block:0;}
+
+/* Preserve the compact rail geometry in both languages. */
+.workspace-rail:lang(en) .rail-content nav a {min-height:44px;line-height:1.35}
+.workspace-rail:lang(en) .rail-brand strong {font-size:1.05rem}
+@media(min-width:1001px) and (max-width:1200px) {
+ .workspace-rail:lang(en) .rail-compact-label {font-size:10px}
+}
+.workspace-shell .workspace-locale{padding:2px 10px;display:flex;width:100%;min-height:44px;box-sizing:border-box}
+.workspace-shell .workspace-locale select{width:100%;font-size:13px;min-width:0}
+.workspace-rail .workspace-locale select{background:#244d45;color:#f1f5eb;border-color:#6c8c7d}
+.workspace-rail .workspace-locale select option{background:var(--surface);color:var(--ink)}
+.workspace-menu .workspace-locale{padding:4px 7px}
+@media(min-width:1001px) and (max-width:1199px) and (any-pointer:coarse){
+ .workspace-rail .workspace-locale{padding:2px 0}
+ .workspace-rail .workspace-locale select{padding-inline:4px;font-size:11px;min-height:44px}
+}
+
+.workspace-region select{font-variant-numeric:tabular-nums}
+
+.workspace-shell .workspace-locale{display:grid;gap:4px;padding-block:4px}
+.workspace-locale-caption{font-size:12px;line-height:1.4;font-weight:600;color:var(--muted)}
+.workspace-rail .workspace-locale-caption{color:#c4d6c9}
+@media(min-width:1001px) and (max-width:1199px) and (any-pointer:coarse){
+ .workspace-rail .workspace-locale-caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@media(min-width:1001px) and (max-height:720px){
+ .workspace-rail{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+}
+
+/* The account icon has an accessible name at every width. In the compact
+   header, preserve the brand, the account entry and the menu as independent
+   targets when increased reading sizes need the available space. */
+@media screen and (max-width:1000px) {
+  body.workspace-shell :is(.top-inner,.mast,.head-inner,.backup-top nav) {container:workspace-header / inline-size;}
+  @container workspace-header (max-width:14rem) {
+    body.workspace-shell :is(.workspace-account-link,.account-link)>span:not(.workspace-account-avatar) {display:none;}
+    body.workspace-shell :is(.workspace-account-link,.account-link) {min-width:44px;min-height:44px;justify-content:center;}
+  }
+}
+body.workspace-shell:lang(en) .settings-head {display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;}
+body.workspace-shell:lang(en) .settings-head>div {display:block;flex:1 1 min(100%,18rem);min-width:0;}
+body.workspace-shell:lang(en) .settings-head h1 {overflow-wrap:anywhere;min-width:0;}
+body.workspace-shell:lang(en) .settings-head>.btn {max-width:100%;min-width:44px;min-height:44px;flex:0 1 auto;white-space:normal;overflow-wrap:anywhere;text-align:center;}
+body.workspace-shell .locale-settings-content select {min-width:0;max-width:100%;width:100%;}

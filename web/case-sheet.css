@@ -108,7 +108,7 @@
 .case-purpose span {
   display: grid;
   place-items: center;
-  min-height: 41px;
+  min-height: 44px;
   border-radius: 7px;
   background: var(--paper);
   border: 1px solid var(--line);
@@ -700,7 +700,7 @@
   margin-top: 7px;
 }
 .workspace-shell .case-tools .btn {
-  min-height: 36px;
+  min-height: 44px;
   padding: 7px 9px;
   font-size: 0.79rem;
 }
@@ -908,7 +908,7 @@
 }
 .workspace-shell .case-tools .btn {justify-content:center;width:100%;min-width:0;}
 .workspace-shell .case-tools .btn-primary {grid-column:1/-1;}
-@container (min-width:430px) {
+@container (min-width:26.875rem) {
   .workspace-shell .case-tools {grid-template-columns:minmax(0,1.45fr) repeat(2,minmax(0,1fr));}
   .workspace-shell .case-tools .btn-primary {grid-column:auto;}
 }
@@ -984,3 +984,84 @@
   color:#713829;background:#f9eee8;box-shadow:inset 0 0 0 1px #d9b5a8;
 }
 @media print {.case-revision-jump {display:none !important;}}
+
+/* Output language belongs to the document, independently of the editor language. */
+.case-language {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;
+  gap:5px 10px;margin:0 0 12px;padding:8px 0 10px;border-bottom:1px solid #c4cec1;
+}
+.case-language label {font-size:.82rem;font-weight:670;color:var(--case-ink);}
+.case-language select {
+  inline-size:100%;min-inline-size:0;min-block-size:44px;background:var(--surface);
+  border:1px solid var(--control-line,#768778);border-radius:7px;padding:6px 9px;color:var(--ink);font:inherit;font-size:.82rem;
+}
+.case-language small {grid-column:1/-1;font-size:.74rem;line-height:1.4;color:#40574a;overflow-wrap:anywhere;}
+.case-language select:focus-visible {outline:2px solid #267580;outline-offset:2px;}
+.case-paper[lang="en"] .case-logotype {letter-spacing:0;}
+html[lang="en"] .case-tools .btn {white-space:normal;min-height:44px;text-align:center;}
+html[lang="en"] .case-purpose span {padding-inline:5px;min-height:44px;text-align:center;}
+html[lang="en"] .case-revision .btn,html[lang="en"] .case-revision-output .btn {white-space:normal;}
+html[lang="en"] .case-file-choice .case-peek {max-inline-size:45%;text-align:center;white-space:normal;line-height:1.25;}
+html[lang="en"] .case-file-choice .case-peek .ico {flex:none;}
+html[lang="en"] .case-small-nav button {min-inline-size:0;padding-inline:5px;}
+@media screen and (min-width:800px) and (min-height:560px) {
+  .workspace-shell .case-paper {max-height:max(220px,calc(100dvh - 460px));}
+}
+@media screen and (max-width:540px) {
+  .case-language {grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);}
+}
+@media screen and (any-pointer:coarse) {.case-language select {min-height:48px;}}
+@media print {.case-language {display:none !important;}}
+
+/* Keep the complete document and its actions legible when text is enlarged.
+   Relative container limits respond to the space that the rendered labels need. */
+@media screen {
+  .workspace-shell .case-preview {container:case-preview-panel / inline-size;}
+  .workspace-shell .case-spread {container:case-spread-panel / inline-size;}
+  .workspace-shell .case-tools .btn {overflow-wrap:anywhere;white-space:normal;text-align:center;}
+  .workspace-shell .case-tools .ico {flex:none;}
+  .case-language label {min-width:0;overflow-wrap:anywhere;}
+  @container case-preview-panel (max-width:15.9rem) {
+    .workspace-shell .case-output {position:static;}
+    .workspace-shell .case-paper {max-height:none;overflow-y:visible;}
+    .case-language {grid-template-columns:minmax(0,1fr);}
+  }
+  @container (max-width:15.9rem) {
+    .workspace-shell .case-tools {grid-template-columns:minmax(0,1fr);}
+    .workspace-shell .case-tools .btn-primary {grid-column:auto;}
+  }
+  @media (min-width:760px) {
+    @container case-spread-panel (max-width:40rem) {
+      .workspace-shell .case-preview {position:static;}
+      .workspace-shell .case-paper {max-height:none;overflow-y:visible;}
+      .workspace-shell .case-output {position:static;}
+    }
+  }
+}
+
+/* The purpose choices share equal space only when their labels can fit.
+   The available width, relative to the user's text size, determines the
+   number of columns rather than the device's outer viewport. */
+@media screen {
+  html[lang="en"] .workspace-shell .case-purpose {min-inline-size:0;}
+  html[lang="en"] .workspace-shell .case-section:has(.case-purpose) {container:case-purpose-panel / inline-size;}
+  html[lang="en"] .workspace-shell .case-purpose>div {grid-template-columns:minmax(0,1fr);gap:8px;}
+  html[lang="en"] .workspace-shell .case-purpose label {min-inline-size:0;}
+  html[lang="en"] .workspace-shell .case-purpose span {min-inline-size:0;white-space:normal;overflow-wrap:anywhere;}
+  @container case-purpose-panel (min-width:calc(11.5rem + 8px)) {
+    html[lang="en"] .workspace-shell .case-purpose>div {grid-template-columns:repeat(2,minmax(0,1fr));}
+  }
+  @container case-purpose-panel (min-width:calc(23rem + 24px)) {
+    html[lang="en"] .workspace-shell .case-purpose>div {grid-template-columns:repeat(4,minmax(0,1fr));}
+  }
+  .workspace-shell .case-files {container:case-file-list / inline-size;}
+  html[lang="en"] .workspace-shell .case-file-choice .case-peek span {min-inline-size:0;white-space:normal;overflow-wrap:anywhere;}
+  @container case-file-list (max-width:15rem) {
+    html[lang="en"] .workspace-shell .case-file-choice {display:grid;grid-template-columns:minmax(0,1fr);}
+    html[lang="en"] .workspace-shell .case-file-choice .case-peek {max-inline-size:none;width:100%;border-left:0;border-top:1px solid var(--line);border-radius:0 0 7px 7px;}
+    html[lang="en"] .workspace-shell .case-file-choice .case-peek span {display:inline;}
+  }
+}
+@media screen and (any-pointer:coarse) {
+  body.workspace-shell .case-tools [data-case="download"] {min-width:48px;min-height:48px;}
+}

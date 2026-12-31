@@ -1,0 +1,66 @@
+{
+  "workspace.import": {
+    "zh-CN": "批量导入",
+    "en": "Import items"
+  },
+  "workspace.backup": {
+    "zh-CN": "备份与迁移",
+    "en": "Backup & transfer"
+  },
+  "workspace.account": {
+    "zh-CN": "账户设置",
+    "en": "Account settings"
+  },
+  "workspace.short.items": {
+    "zh-CN": "物品库",
+    "en": "Items"
+  },
+  "workspace.short.import": {
+    "zh-CN": "导入",
+    "en": "Import"
+  },
+  "workspace.short.backup": {
+    "zh-CN": "备份",
+    "en": "Backup"
+  },
+  "workspace.short.guide": {
+    "zh-CN": "指南",
+    "en": "Guide"
+  },
+  "workspace.title": {
+    "zh-CN": "工作台",
+    "en": "Workspace"
+  },
+  "workspace.area": {
+    "zh-CN": "工作区",
+    "en": "Workspace"
+  },
+  "workspace.records": {
+    "zh-CN": "档案管理",
+    "en": "Manage records"
+  },
+  "workspace.settings": {
+    "zh-CN": "设置",
+    "en": "Settings"
+  },
+  "workspace.help": {
+    "zh-CN": "账户与帮助",
+    "en": "Account and help"
+  },
+  "workspace.tagline": {
+    "zh-CN": "我的物品档案",
+    "en": "My item records"
+  },
+  "workspace.regionChina": {
+    "zh-CN": "中国",
+    "en": "China"
+  },
+  "workspace.regionUS": {
+    "zh-CN": "美国",
+    "en": "US"
+  },
+  "workspace.regionUK": {
+    "zh-CN": "英国",
+    "en": "UK"
+  }
+}

@@ -1,9 +1,9 @@
+import {problem,rowProblem,apiLanguage,message,exportLanguage} from "./i18n.mjs";
 import currencyCodes from "../web/currencies.json" with {type:"json"};
 /** Item collection, service history and private original documents for D1 and R2. */
 const itemKeys="name category brand model purchased_on return_until warranty_until merchant notes currency price serial archived_at".split(" ");
 const attrs="id name category brand model purchased_on return_until warranty_until merchant notes currency price serial created_at updated_at archived_at".split(" ");
 const txtMax={name:160,category:48,brand:120,model:160,merchant:200,notes:8000,serial:180};
-const labels={name:"物品名称",category:"分类",brand:"品牌",model:"型号",merchant:"商家",notes:"备注",serial:"序列号",title:"记录标题",kind:"记录类型"};
 const dates=new Set(["purchased_on","return_until","warranty_until"]);
 const currencies=new Set(currencyCodes);
 const extMime={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",pdf:"application/pdf"};
@@ -13,8 +13,10 @@ const now=()=>new Date().toISOString();
 const bumpStamp="strftime('%Y-%m-%dT%H:%M:%fZ',MAX(julianday(?),julianday(updated_at)+1.0/86400000.0))";
 const objectKey=x=>"receipts/"+x+".bin";
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
-const fail=(n,s)=>{throw json({detail:s},n)};
-const miss=()=>fail(404,"没有找到这条记录。");
+const fail=(status,key,options)=>{throw problem(status,key,options)};
+const itemMissing=()=>fail(404,"ITEM_NOT_FOUND_RECORD");
+const attachmentMissing=()=>fail(404,"ATTACHMENT_NOT_FOUND_RECORD");
+const eventMissing=()=>fail(404,"EVENT_NOT_FOUND_RECORD");
 const validID=x=>/^[a-f0-9]{32}$/.test(x);
 const changed=r=>Number(r?.meta?.changes||0);
 const sql=(env,q,...p)=>env.DB.prepare(q).bind(...p);
@@ -22,77 +24,78 @@ const placeholders=a=>a.map(()=>"?").join(",");
 const rows=async s=>(await s.all()).results;
 const jsonBody=async req=>{
   const t=(req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
-  if(t!=="application/json") fail(415,"请使用 JSON 格式提交。");
-  let value;try{value=await req.json()}catch{fail(400,"提交的数据格式不正确。")}
-  if(!value||typeof value!=="object"||Array.isArray(value))fail(422,"提交的数据格式不正确。");
+  if(t!=="application/json") fail(415,"JSON_REQUIRED");
+  let value;try{value=await req.json()}catch{fail(400,"REQUEST_INVALID")}
+  if(!value||typeof value!=="object"||Array.isArray(value))fail(422,"REQUEST_INVALID");
   return value;
 };
-function clean(value,label,max,required=false,multiline=false){
+function clean(value,field,max,required=false,multiline=false){
   if(value==null)value="";
-  if(typeof value!=="string")fail(422,label+"请填写文字。");
+  if(typeof value!=="string")fail(422,"TEXT_TYPE_INVALID",{field});
   value=value.replace(/\r\n?/g,"\n").normalize("NFC").trim();
-  if(required&&!value)fail(422,"请填写"+label+"。");
-  if([...value].length>max||/[\x00-\x08\x0b-\x1f\x7f]/.test(value)||(!multiline&&/[\n\t]/.test(value)))
-    fail(422,label+"过长或包含不可用字符。");
+  if(required&&!value)fail(422,"TEXT_REQUIRED",{field});
+  if([...value].length>max||/[\x00-\x08\x0b-\x1f\x7f]/.test(value))fail(422,"TEXT_TOO_LONG_OR_INVALID",{field});
+  if(!multiline&&/[\n\t]/.test(value))fail(422,"TEXT_ONE_LINE_EDGE",{field});
   return value;
 }
 function calendarDate(v){
   if(v==null||v==="")return null;
-  if(typeof v!=="string"||!/^\d{4}-\d\d-\d\d$/.test(v))fail(422,"日期请按年-月-日填写。");
+  if(typeof v!=="string"||!/^\d{4}-\d\d-\d\d$/.test(v))fail(422,"DATE_FORMAT_INVALID");
   const [y,m,d]=v.split("-").map(Number), dt=new Date(Date.UTC(y,m-1,d));
-  if(y<1900||y>9998||dt.getUTCFullYear()!==y||dt.getUTCMonth()!==m-1||dt.getUTCDate()!==d)fail(422,"日期不存在，请检查。");
+  if(dt.getUTCFullYear()!==y||dt.getUTCMonth()!==m-1||dt.getUTCDate()!==d)fail(422,"DATE_INVALID_SHORT");
+  if(y<1900||y>9998)fail(422,"DATE_OUT_OF_RANGE_EDGE");
   return v;
 }
 function archiveDate(v){
   if(v==null||v==="")return null;
-  if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v))fail(422,"归档时间格式无效。");
+  if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v))fail(422,"ARCHIVE_TIMESTAMP_INVALID");
   const d=new Date(v);
-  if(!Number.isFinite(d.getTime())||d.getUTCFullYear()<1900||d.getUTCFullYear()>9998||d.toISOString()!==v)fail(422,"归档时间格式无效。");
+  if(!Number.isFinite(d.getTime())||d.getUTCFullYear()<1900||d.getUTCFullYear()>9998||d.toISOString()!==v)fail(422,"ARCHIVE_TIMESTAMP_INVALID");
   return v;
 }
 function itemInput(obj){
   const out={};
   for(const [k,v] of Object.entries(obj)){
-    if(!itemKeys.includes(k))fail(422,"包含无法识别的物品信息。");
-    if(Object.hasOwn(txtMax,k))out[k]=clean(v,labels[k],txtMax[k],k==="name",k==="notes");
+    if(!itemKeys.includes(k))fail(422,"ITEM_FIELDS_INVALID");
+    if(Object.hasOwn(txtMax,k))out[k]=clean(v,k,txtMax[k],k==="name",k==="notes");
     else if(dates.has(k))out[k]=calendarDate(v);
     else if(k==="archived_at")out[k]=archiveDate(v);
     else if(k==="currency"){
       const c=typeof v==="string"?(v.trim().toUpperCase()||"CNY"):(v==null?"CNY":"");
-      if(!currencies.has(c))fail(422,"请选择有效的货币代码。");out[k]=c;
+      if(!currencies.has(c))fail(422,"CURRENCY_INVALID");out[k]=c;
     }else if(k==="price"){
       if(v==null||v===""){out[k]=null;continue;}
       if((typeof v!=="number"&&typeof v!=="string")||!/^\d{1,12}(\.\d{1,4})?$/.test(String(v).trim()))
-        fail(422,"金额须为非负数，最多十二位整数、四位小数。");
+        fail(422,"PRICE_RANGE_INVALID");
       out[k]=String(v).trim().replace(/^0+(?=\d)/,"");
     }
   }
   return out;
 }
-function checkDates(v){if(v.purchased_on&&[v.return_until,v.warranty_until].some(x=>x&&x<v.purchased_on))fail(422,"退货或保修截止日不能早于购买日。");}
+function checkDates(v){if(v.purchased_on&&[v.return_until,v.warranty_until].some(x=>x&&x<v.purchased_on))fail(422,"DATE_ORDER_INVALID");}
 async function own(env,uid,iid){
-  if(!validID(iid))miss();
+  if(!validID(iid))itemMissing();
   const r=await sql(env,`SELECT ${attrs.join(",")} FROM items WHERE owner_id=? AND id=?`,uid,iid).first();
-  if(!r)miss();return r;
+  if(!r)itemMissing();return r;
 }
 export async function itemDetail(env,uid,iid,originals=null){
-  if(!validID(iid))miss();
+  if(!validID(iid))itemMissing();
   const [item,events,files]=await env.DB.batch([
     sql(env,`SELECT ${attrs.join(",")} FROM items WHERE owner_id=? AND id=?`,uid,iid),
     sql(env,"SELECT id,kind,title,date,notes FROM item_events WHERE item_id IN (SELECT id FROM items WHERE owner_id=? AND id=?) ORDER BY date DESC,created_at DESC,id",uid,iid),
     sql(env,"SELECT id,name,mime,size"+(originals?",content_sha256":"")+" FROM item_attachments WHERE state='ready' AND item_id IN (SELECT id FROM items WHERE owner_id=? AND id=?) ORDER BY created_at,id",uid,iid)
   ]);
-  const base=item.results[0];if(!base)miss();
+  const base=item.results[0];if(!base)itemMissing();
   const attachments=originals?files.results.map(({content_sha256,...file})=>{
     originals.set(file.id,{...file,content_sha256});return file;
   }):files.results;
   return {...base,events:events.results,attachments};
 }
-const unavailable="凭证原件不完整，请从备份恢复或重新上传。";
+const unavailable="ORIGINAL_INTEGRITY_FAILED";
 const checksumHex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");
 class OriginalUnavailable extends Error {}
 function inspectOriginal(object,meta){
-  if(!object)throw new OriginalUnavailable("凭证文件不可用，请重新上传原件。");
+  if(!object)throw new OriginalUnavailable("ORIGINAL_MISSING");
   if(object.size!==meta.size||meta.size>MAX_FILE||meta.size<=0)throw new OriginalUnavailable(unavailable);
   const checksum=object.checksums?.sha256;
   if(meta.content_sha256&&checksum&&checksumHex(checksum)!==meta.content_sha256)throw new OriginalUnavailable(unavailable);
@@ -107,7 +110,7 @@ export async function readOriginal(env,meta){
   let trusted;
   try{trusted=inspectOriginal(object,meta);}
   catch(error){await object?.body?.cancel().catch(()=>{});throw error;}
-  if(!object.body)throw new OriginalUnavailable("凭证文件不可用，请重新上传原件。");
+  if(!object.body)throw new OriginalUnavailable("ORIGINAL_MISSING");
   if(trusted)return object.body;
   // Old R2 objects can have a trusted upload receipt but no native checksum.
   // Verify one bounded original at a time, without buffering a complete dossier.
@@ -121,9 +124,9 @@ export async function readOriginal(env,meta){
   return new Blob([bytes]).stream();
 }
 async function attachmentMeta(env,uid,iid,aid){
-  if(!validID(iid)||!validID(aid))miss();
+  if(!validID(iid)||!validID(aid))attachmentMissing();
   const meta=await sql(env,"SELECT a.id,a.name,a.mime,a.size,a.content_sha256 FROM item_attachments a JOIN items i ON i.id=a.item_id WHERE a.state='ready' AND i.owner_id=? AND a.item_id=? AND a.id=?",uid,iid,aid).first();
-  if(!meta)miss();
+  if(!meta)attachmentMissing();
   return meta;
 }
 export async function getAttachment(env,uid,iid,aid){
@@ -166,7 +169,7 @@ function fileName(original){
   const raw=String(original||"").replaceAll("\\","/").split("/").pop().normalize("NFC");
   let name=raw.replace(/\p{C}/gu,"").replace(/[<>:"|?*]/g,"_").replace(/^[ .]+|[ .]+$/g,"");
   const match=/^(.*)\.([^.]+)$/.exec(name);
-  if(!match||!match[1].trim()||!Object.hasOwn(extMime,match[2].toLowerCase()))fail(415,"请选择 PDF、JPG、PNG 或 WebP 格式的凭证。");
+  if(!match||!match[1].trim()||!Object.hasOwn(extMime,match[2].toLowerCase()))fail(415,"ATTACHMENT_FORMAT_INVALID");
   let base=match[1],suffix=match[2].toLowerCase();
   if(/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(base))base="_"+base;
   const enc=new TextEncoder(),max=200-enc.encode("."+suffix).length;
@@ -201,19 +204,19 @@ function verifyBytes(bytes,mime){
       if([192,193,194,195,197,198,199,201,202,203,205,206,207].includes(marker)&&len>=8){ok=dimension(d.getUint16(o+5),d.getUint16(o+3));break;}o+=len;
     }
   }
-  if(!ok)fail(415,"文件内容与格式不符，或图片超过 3200 万像素。");
+  if(!ok)fail(415,"ATTACHMENT_CONTENT_INVALID");
 }
 async function attachmentUpload(req,env,uid,iid){
   await own(env,uid,iid); await drain(env);
-  if(!/^multipart\/form-data(?:;|$)/i.test(req.headers.get("content-type")||""))fail(415,"请选择凭证文件。");
-  const cl=Number(req.headers.get("Content-Length")||0);if(cl>MAX_FILE+1048576)fail(413,"单份凭证不能超过 12 MiB。");
+  if(!/^multipart\/form-data(?:;|$)/i.test(req.headers.get("content-type")||""))fail(415,"ATTACHMENT_REQUIRED");
+  const cl=Number(req.headers.get("Content-Length")||0);if(cl>MAX_FILE+1048576)fail(413,"ATTACHMENT_SIZE_LIMIT");
   const key=req.headers.get("Idempotency-Key");
-  if(key!==null&&!validID(key))fail(422,"本次上传标识无效，请重新选择文件。");
-  let form;try{form=await req.formData()}catch{fail(400,"无法读取上传的文件。")}
+  if(key!==null&&!validID(key))fail(422,"UPLOAD_KEY_INVALID");
+  let form;try{form=await req.formData()}catch{fail(400,"UPLOAD_READ_FAILED")}
   const file=form.get("file");
-  if(!file||typeof file.arrayBuffer!=="function"||form.getAll("file").length!==1)fail(422,"请选择一份凭证。");
-  if(file.size>MAX_FILE)fail(413,"单份凭证不能超过 12 MiB。");
-  if(!file.size)fail(422,"文件为空，请选择凭证原件。");
+  if(!file||typeof file.arrayBuffer!=="function"||form.getAll("file").length!==1)fail(422,"ATTACHMENT_SINGLE_REQUIRED");
+  if(file.size>MAX_FILE)fail(413,"ATTACHMENT_SIZE_LIMIT");
+  if(!file.size)fail(422,"EMPTY_ATTACHMENT");
   const {name,mime}=fileName(file.name), bytes=await file.arrayBuffer();
   verifyBytes(bytes,mime);
   const checksum=await crypto.subtle.digest("SHA-256",bytes);
@@ -237,10 +240,10 @@ async function attachmentUpload(req,env,uid,iid){
     await own(env,uid,iid);
     const saved=key===null?null:await sql(env,`SELECT u.attachment_id AS id,a.name,a.mime,a.size,a.state,u.upload_digest
       FROM item_receipt_uploads u LEFT JOIN item_attachments a ON a.id=u.attachment_id WHERE u.item_id=? AND u.upload_key=?`,iid,key).first();
-    if(!saved)fail(409,"凭证数量或空间已满，请先移除不再需要的文件。");
-    if(saved.id===null)fail(410,"这份凭证已被移除。如需重新添加，请重新选择文件。");
+    if(!saved)fail(409,"ATTACHMENT_CAPACITY");
+    if(saved.id===null)fail(410,"ATTACHMENT_REMOVED");
     if(saved.name!==name||saved.mime!==mime||saved.size!==file.size||saved.upload_digest!==digest)
-      fail(409,"这次上传的文件与原件不同，请重新选择文件。");
+      fail(409,"UPLOAD_INTENT_CONFLICT");
     if(saved.state==="ready")return json({item:await itemDetail(env,uid,iid),replayed:true},201);
     // Complete the same reservation if a previous request ended before the object was recorded.
     aid=saved.id;
@@ -250,7 +253,7 @@ async function attachmentUpload(req,env,uid,iid){
   }catch{
     // A transient object-store failure leaves a keyed reservation resumable.
     if(key===null){await sql(env,"DELETE FROM item_attachments WHERE id=? AND state='staging'",aid).run();await drain(env);}
-    fail(503,"凭证暂未保存，请稍后重试。");
+    fail(503,"ATTACHMENT_SAVE_UNAVAILABLE");
   }
   const settled=await env.DB.batch([
     sql(env,"UPDATE item_attachments SET state='ready' WHERE id=? AND state='staging' AND item_id IN (SELECT id FROM items WHERE id=? AND owner_id=?)",aid,iid,uid),
@@ -263,23 +266,23 @@ async function attachmentUpload(req,env,uid,iid){
     await sql(env,"INSERT OR IGNORE INTO item_discard_queue(id) VALUES(?)",aid).run();await drain(env,[aid]);
     await own(env,uid,iid);
     if(key!==null&&await sql(env,"SELECT 1 FROM item_receipt_uploads WHERE item_id=? AND upload_key=? AND expires_at>unixepoch()",iid,key).first())
-      fail(410,"这份凭证已被移除。如需重新添加，请重新选择文件。");
-    fail(503,"凭证暂未保存，请稍后重试。");
+      fail(410,"ATTACHMENT_REMOVED");
+    fail(503,"ATTACHMENT_SAVE_UNAVAILABLE");
   }
   return json({item:await itemDetail(env,uid,iid)},201);
 }
 
 export async function itemsRoute(req,env,path,user){
   const m=/^\/api\/items(?:\/([^/]+)(?:\/(events|attachments|archive)(?:\/([^/]+))?)?)?\/?$/.exec(path);
-  if(!m)return null; if(!user?.id)fail(401,"请先登录。");
+  if(!m)return null; if(!user?.id)fail(401,"SIGN_IN_REQUIRED_SHORT");
   const uid=user.id,iid=m[1],bucket=m[2],child=m[3],method=req.method.toUpperCase();
   if(iid==="lookup-serial"&&!bucket&&method==="POST"){
     const body=await jsonBody(req);
-    if(Object.keys(body).some(key=>key!=="query"))fail(422,"包含无法识别的查找条件。");
+    if(Object.keys(body).some(key=>key!=="query"))fail(422,"SEARCH_FIELDS_INVALID");
     const serialKey=(v)=>v.normalize("NFKC").replace(/[ ‐‑‒–—-]/gu,"").toUpperCase();
-    if(typeof body.query!=="string"||[...body.query].length>180)fail(422,"请填写有效序列号。");
-    const key=serialKey(clean(body.query,"序列号",180,true));
-    if(!key)fail(422,"请输入序列号或末四位。");
+    if(typeof body.query!=="string"||[...body.query].length>180)fail(422,"SERIAL_INVALID");
+    const key=serialKey(clean(body.query,"serial",180,true));
+    if(!key)fail(422,"SERIAL_SEARCH_REQUIRED");
     const suffix=[...key].length===4;
     const owned=await rows(sql(env,`SELECT id,name,brand,model,merchant,purchased_on,archived_at,serial
       FROM items WHERE owner_id=? AND serial<>'' ORDER BY updated_at DESC,id`,uid));
@@ -288,7 +291,7 @@ export async function itemsRoute(req,env,path,user){
       return value===key||(suffix&&value.endsWith(key))?[summary]:[];
     })});
   }
-  if(iid==="export.csv"&&!bucket&&method==="GET")return inventorySheet(env,uid);
+  if(iid==="export.csv"&&!bucket&&method==="GET")return inventorySheet(env,uid,exportLanguage(req));
   if(iid==="import"&&!bucket&&method==="POST")return importBatch(req,env,uid);
   if(!iid){
     if(method==="GET"){
@@ -300,40 +303,40 @@ export async function itemsRoute(req,env,path,user){
       return json({items:records,capabilities:{archive_status:true,restore_empty:true,attachment_idempotency:true,creation_idempotency:true,event_idempotency:true,pass_idempotency:true,serial_lookup:true}});
     }
     if(method==="POST"){
-      const data=itemInput(await jsonBody(req));if(!data.name)fail(422,"请填写物品名称。");checkDates(data);
+      const data=itemInput(await jsonBody(req));if(!data.name)fail(422,"ITEM_NAME_REQUIRED");checkDates(data);
       const key=req.headers.get("Idempotency-Key");
       if(key!==null){
-        if(!validID(key))fail(422,"建档请求标记无效，请重新打开表单。");
+        if(!validID(key))fail(422,"ITEM_KEY_INVALID");
         const normalized=Object.fromEntries(Object.entries(data).sort(([a],[z])=>a<z?-1:a>z?1:0));
         const saved=await saveRows(env,uid,[normalized],"create:"+key,false,true);
         let item;
         try{item=await itemDetail(env,uid,saved.ids[0]);}
-        catch(err){if(err instanceof Response&&err.status===404)fail(410,"这份档案已被删除，没有重新创建。");throw err;}
+        catch(err){if(err instanceof Response&&err.status===404)fail(410,"ITEM_REMOVED");throw err;}
         return json({item,replayed:saved.replayed},201);
       }
       const t=now(),newId=id(),v={...data,id:newId,owner_id:uid,created_at:t,updated_at:t},keys=Object.keys(v);
       const result=await sql(env,`INSERT INTO items(${keys.join(",")}) SELECT ${placeholders(keys)}
         WHERE (SELECT count(*) FROM items WHERE owner_id=?)<?`,...Object.values(v),uid,MAX_ITEMS).run();
-      if(!changed(result))fail(409,"每个账户最多保存 1000 件物品。");
+      if(!changed(result))fail(409,"ITEM_CAPACITY_EDGE");
       return json({item:await itemDetail(env,uid,newId)},201);
     }
   }else if(!bucket){
     if(method==="GET")return json({item:await itemDetail(env,uid,iid)});
     if(method==="PATCH"){
       const base=await own(env,uid,iid),expected=req.headers.get("If-Match");
-      if(expected!==null&&expected!=='"'+base.updated_at+'"')fail(412,"此物品已在其他页面更新，请核对最新内容后再保存。");
-      const data=itemInput(await jsonBody(req));if(Object.hasOwn(data,"archived_at"))fail(422,"请使用归档或恢复操作改变物品状态。");checkDates({...base,...data});
+      if(expected!==null&&expected!=='"'+base.updated_at+'"')fail(412,"ITEM_REVISION_CONFLICT");
+      const data=itemInput(await jsonBody(req));if(Object.hasOwn(data,"archived_at"))fail(422,"ARCHIVE_OPERATION_REQUIRED");checkDates({...base,...data});
       if(Object.keys(data).length){
         data.updated_at=nextStamp(base.updated_at);
         const out=await sql(env,`UPDATE items SET ${Object.keys(data).map(k=>k+"=?").join(",")} WHERE id=? AND owner_id=? AND updated_at=?`,
           ...Object.values(data),iid,uid,base.updated_at).run();
-        if(!changed(out))fail(expected!==null?412:409,"物品刚刚被更新，请刷新后重试。");
+        if(!changed(out))fail(expected!==null?412:409,"ITEM_REVISION_RACE");
       }
       return json({item:await itemDetail(env,uid,iid)});
     }
     if(method==="DELETE"){
       const base=await own(env,uid,iid),expected=req.headers.get("If-Match");
-      if(expected!==null&&expected!=='"'+base.updated_at+'"')fail(412,"此物品资料已更新，请核对最新内容再决定是否删除。");
+      if(expected!==null&&expected!=='"'+base.updated_at+'"')fail(412,"ITEM_DELETE_REVISION_CONFLICT");
       const [documentIDs,result]=await env.DB.batch([ownedAttachmentIDsStatement(env,uid,iid),
         expected===null?sql(env,"DELETE FROM items WHERE id=? AND owner_id=?",iid,uid):
           sql(env,"DELETE FROM items WHERE id=? AND owner_id=? AND updated_at=?",iid,uid,base.updated_at),
@@ -347,7 +350,7 @@ export async function itemsRoute(req,env,path,user){
           AND NOT EXISTS(SELECT 1 FROM items WHERE id=?)`,uid,"pass:"+iid+":","pass:"+iid+";",iid)]);
       if(!changed(result)){
         await own(env,uid,iid);
-        fail(412,"此物品资料已更新，请核对最新内容再决定是否删除。");
+        fail(412,"ITEM_DELETE_REVISION_CONFLICT");
       }
       await drain(env,documentIDs.results.map(x=>x.id));return json({ok:true});
     }
@@ -355,27 +358,27 @@ export async function itemsRoute(req,env,path,user){
     const input=await jsonBody(req);
     if(Object.keys(input).some(k=>!["archived","expected_updated_at"].includes(k))||
       typeof input.archived!=="boolean"||typeof input.expected_updated_at!=="string"||
-      !input.expected_updated_at||input.expected_updated_at.length>64)fail(422,"请核对物品状态。");
+      !input.expected_updated_at||input.expected_updated_at.length>64)fail(422,"ARCHIVE_INPUT_INVALID");
     const base=await own(env,uid,iid);
     const expected=input.expected_updated_at;
-    if(base.updated_at!==expected)fail(409,"档案已更新，请核对最新内容后重试。");
+    if(base.updated_at!==expected)fail(409,"ARCHIVE_REVISION_CONFLICT");
     if(input.archived!==(base.archived_at!==null)){
       const stamp=input.archived?now():null;
       const result=await sql(env,"UPDATE items SET archived_at=?,updated_at=? WHERE owner_id=? AND id=? AND updated_at=?",stamp,nextStamp(base.updated_at),uid,iid,expected).run();
-      if(!changed(result))fail(409,"档案已更新，请核对最新内容后重试。");
+      if(!changed(result))fail(409,"ARCHIVE_REVISION_CONFLICT");
     }
     const item=await itemDetail(env,uid,iid);
-    if(input.archived!==(item.archived_at!==null))fail(409,"档案已更新，请核对最新内容后重试。");
+    if(input.archived!==(item.archived_at!==null))fail(409,"ARCHIVE_REVISION_CONFLICT");
     return json({item});
   }else if(bucket==="events"){
     if(method==="POST"&&!child){
       await own(env,uid,iid);
       const data=await jsonBody(req);
-      if(Object.keys(data).some(k=>!["date","kind","title","notes"].includes(k)))fail(422,"包含无法识别的服务记录信息。");
-      const dt=calendarDate(data.date);if(!dt)fail(422,"请填写记录日期。");
-      const title=clean(data.title,"记录标题",160,true),kind=clean(data.kind,"记录类型",40)||"记录",notes=clean(data.notes,"记录说明",4000,false,true),eid=id(),t=now();
+      if(Object.keys(data).some(k=>!["date","kind","title","notes"].includes(k)))fail(422,"EVENT_FIELDS_INVALID");
+      const dt=calendarDate(data.date);if(!dt)fail(422,"EVENT_DATE_REQUIRED");
+      const title=clean(data.title,"title",160,true),kind=clean(data.kind,"kind",40)||"记录",notes=clean(data.notes,"event_notes",4000,false,true),eid=id(),t=now();
       const key=req.headers.get("Idempotency-Key");
-      if(key!==null&&!validID(key))fail(422,"保存标记无效，请重新打开表单。");
+      if(key!==null&&!validID(key))fail(422,"EVENT_KEY_INVALID");
       const attempt=key?id():null,receipt=key?"event:"+key:null,hash=key?await digestString(JSON.stringify([iid,kind,title,dt,notes])):null;
       const admit=`FROM items i WHERE i.id=? AND i.owner_id=?
         AND (SELECT count(*) FROM item_events WHERE item_id=i.id)<?
@@ -396,33 +399,33 @@ export async function itemsRoute(req,env,path,user){
       if(receipt)ops.push(sql(env,"SELECT digest,attempt FROM item_import_batches WHERE owner_id=? AND batch_id=?",uid,receipt));
       const result=await env.DB.batch(ops),prior=receipt?result.at(-1).results[0]:null;
       if(prior){
-        if(!prior.digest)fail(410,"这条售后记录已被删除，没有重新添加。");
-        if(prior.digest!==hash)fail(409,"这次保存对应其他内容，请核对物品档案。");
+        if(!prior.digest)fail(410,"EVENT_REMOVED_INTENT");
+        if(prior.digest!==hash)fail(409,"EVENT_INTENT_CONFLICT");
         return json({item:await itemDetail(env,uid,iid),replayed:prior.attempt!==attempt},201);
       }
       if(!changed(result[writeIndex])){
         await own(env,uid,iid);
         const total=await sql(env,"SELECT count(*) AS n FROM item_events e JOIN items i ON e.item_id=i.id WHERE i.owner_id=?",uid).first();
-        if(Number(total.n)>=MAX_ACCOUNT_EVENTS)fail(409,"每个账户最多可保存 5000 条售后记录。");
-        fail(409,"每件物品最多保存 500 条记录。");
+        if(Number(total.n)>=MAX_ACCOUNT_EVENTS)fail(409,"ACCOUNT_EVENT_CAPACITY_EDGE");
+        fail(409,"ITEM_EVENT_CAPACITY_EDGE");
       }
       return json({item:await itemDetail(env,uid,iid)},201);
     }
     if(method==="PATCH"&&child){
-      if(!validID(child))miss();
+      if(!validID(child))eventMissing();
       const base=await itemDetail(env,uid,iid), saved=base.events.find(e=>e.id===child);
-      if(!saved)fail(404,"这条使用记录已移除。");
+      if(!saved)fail(404,"EVENT_REMOVED");
       const expected=req.headers.get("If-Match");
-      if(expected===null)fail(428,"请先读取最新物品档案。");
-      if(expected!=='"'+base.updated_at+'"')fail(412,"这份档案已更新，请核对最新内容后再保存。");
+      if(expected===null)fail(428,"EVENT_REVISION_REQUIRED");
+      if(expected!=='"'+base.updated_at+'"')fail(412,"EVENT_REVISION_CONFLICT");
       const input=await jsonBody(req), data={};
       for(const [key,value] of Object.entries(input)){
         switch(key){
-          case "title": data.title=clean(value,"记录标题",160,true); break;
-          case "kind": data.kind=clean(value,"记录类型",40)||"记录"; break;
-          case "notes": data.notes=clean(value,"记录说明",4000,false,true); break;
-          case "date": data.date=calendarDate(value);if(!data.date)fail(422,"请填写记录日期。");break;
-          default: fail(422,"包含无法识别的服务记录信息。");
+          case "title": data.title=clean(value,"title",160,true); break;
+          case "kind": data.kind=clean(value,"kind",40)||"记录"; break;
+          case "notes": data.notes=clean(value,"event_notes",4000,false,true); break;
+          case "date": data.date=calendarDate(value);if(!data.date)fail(422,"EVENT_DATE_REQUIRED");break;
+          default: fail(422,"EVENT_FIELDS_INVALID");
         }
       }
       const changedFields=Object.keys(data).filter(k=>data[k]!==saved[k]);
@@ -437,14 +440,14 @@ export async function itemsRoute(req,env,path,user){
         ]);
         if(!changed(result[0])){
           const current=await itemDetail(env,uid,iid);
-          if(!current.events.some(e=>e.id===child))fail(404,"这条使用记录已移除。");
-          fail(412,"这份档案已更新，请核对最新内容后再保存。");
+          if(!current.events.some(e=>e.id===child))fail(404,"EVENT_REMOVED");
+          fail(412,"EVENT_REVISION_CONFLICT");
         }
       }
       return json({item:await itemDetail(env,uid,iid)});
     }
     if(method==="DELETE"&&child){
-      if(!validID(child))miss();
+      if(!validID(child))eventMissing();
       const expected=req.headers.get("If-Match");
       // Gate the destructive write itself; only a committed removal may
       // advance the parent revision or retire its original creation receipt.
@@ -460,9 +463,10 @@ export async function itemsRoute(req,env,path,user){
       ]);
       if(!changed(result[0])){
         const current=result[3].results[0];
-        if(!current||!current.event_exists)miss();
-        if(expected!==null&&expected!=='"'+current.updated_at+'"')fail(412,"这份档案已更新，请核对最新内容后再删除记录。");
-        miss();
+        if(!current)itemMissing();
+        if(!current.event_exists)eventMissing();
+        if(expected!==null&&expected!=='"'+current.updated_at+'"')fail(412,"EVENT_DELETE_REVISION_CONFLICT");
+        eventMissing();
       }
       return json({item:await itemDetail(env,uid,iid)});
     }
@@ -476,15 +480,19 @@ export async function itemsRoute(req,env,path,user){
         "Content-Disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(meta.name).replace(/['()*]/g,c=>"%"+c.charCodeAt(0).toString(16).toUpperCase())}});
     }
     if(method==="DELETE"&&child){
-      if(!validID(child))miss();
+      if(!validID(child))attachmentMissing();
       const result=await env.DB.batch([
         sql(env,"UPDATE items SET updated_at="+bumpStamp+" WHERE id=? AND owner_id=? AND EXISTS(SELECT 1 FROM item_attachments WHERE id=? AND item_id=? AND state='ready')",now(),iid,uid,child,iid),
-        sql(env,"DELETE FROM item_attachments WHERE id=? AND state='ready' AND item_id IN (SELECT id FROM items WHERE id=? AND owner_id=?)",child,iid,uid)
+        sql(env,"DELETE FROM item_attachments WHERE id=? AND state='ready' AND item_id IN (SELECT id FROM items WHERE id=? AND owner_id=?)",child,iid,uid),
+        sql(env,"SELECT 1 AS owned FROM items WHERE id=? AND owner_id=?",iid,uid)
       ]);
-      if(!changed(result[1]))miss();await drain(env,[child]);return json({item:await itemDetail(env,uid,iid)});
+      if(!changed(result[1])){
+        if(!result[2].results.length)itemMissing();
+        attachmentMissing();
+      }await drain(env,[child]);return json({item:await itemDetail(env,uid,iid)});
     }
   }
-  fail(405,"此操作不适用于当前地址。");
+  fail(405,"METHOD_NOT_ALLOWED_AT_PATH");
 }
 function nextStamp(previous){const t=Date.now(),old=Date.parse(previous);return new Date(Number.isFinite(old)&&t<=old?old+1:t).toISOString();}
 
@@ -496,14 +504,14 @@ async function digestString(input){
 async function importBatch(req,env,uid){
   const b=await jsonBody(req);
   if(Object.keys(b).some(k=>!["rows","import_id","require_empty"].includes(k))||(Object.hasOwn(b,"require_empty")&&typeof b.require_empty!=="boolean")||typeof b.import_id!=="string"||!validID(b.import_id)||!Array.isArray(b.rows)||b.rows.length<1||b.rows.length>100)
-    fail(422,"每批可导入 1 至 100 件物品，请重新预览。");
+    fail(422,"IMPORT_BATCH_SIZE");
   const normalized=[];
   for(let i=0;i<b.rows.length;i++){
     try{
-      const v=b.rows[i];if(!v||typeof v!=="object"||Array.isArray(v))fail(422,"此行格式不正确。");
-      const parsed=itemInput(v);if(!parsed.name)fail(422,"请填写物品名称。");checkDates(parsed);
+      const v=b.rows[i];if(!v||typeof v!=="object"||Array.isArray(v))fail(422,"IMPORT_ROW_INVALID");
+      const parsed=itemInput(v);if(!parsed.name)fail(422,"ITEM_NAME_REQUIRED");checkDates(parsed);
       normalized.push(Object.fromEntries(Object.entries(parsed).sort(([a],[z])=>a<z?-1:a>z?1:0)));
-    }catch(e){if(e instanceof Response){const msg=await e.json();fail(422,`第 ${i+1} 条：${msg.detail}`);}throw e;}
+    }catch(e){if(e instanceof Response){throw rowProblem(e,i+1);}throw e;}
   }
   return json(await saveRows(env,uid,normalized,b.import_id,b.require_empty));
 }
@@ -529,21 +537,21 @@ async function saveRows(env,uid,normalized,batchId,requireEmpty,manual=false){
   const out=await env.DB.batch([...clean,receipt,insert,
     sql(env,"SELECT digest,result_json,attempt FROM item_import_batches WHERE owner_id=? AND batch_id=?",uid,batchId)]);
   const stored=out.at(-1).results[0];
-  if(!stored)fail(409,manual?"每个账户最多保存 1000 件物品。":requireEmpty?"目标账户已有资料，未执行首次恢复。":"本批导入后会超出 1000 件上限，未写入任何物品。");
-  if(manual&&!stored.digest)fail(410,"这份档案已被删除，没有重新创建。");
-  if(stored.digest!==hash)fail(409,manual?"此建档请求已保存其他内容，请回到物品库核对。":"本次导入内容已更改，请重新预览。");
+  if(!stored)fail(409,manual?"ITEM_CAPACITY_EDGE":requireEmpty?"RESTORE_NOT_EMPTY":"IMPORT_CAPACITY",{limit:MAX_ITEMS});
+  if(manual&&!stored.digest)fail(410,"ITEM_REMOVED");
+  if(stored.digest!==hash)fail(409,manual?"ITEM_INTENT_CONFLICT":"IMPORT_INTENT_CONFLICT");
   return {...JSON.parse(stored.result_json),replayed:stored.attempt!==attempt};
 }
 
 const sheetCols=[["name","物品名称"],["category","分类"],["brand","品牌"],["model","型号"],["purchased_on","购买日期"],["return_until","退货截止日"],["warranty_until","保修截止日"],["merchant","商家"],["currency","币种"],["price","实付金额"],["serial","序列号"],["notes","备注"],["archived_at","归档时间"]];
 const csvToken=value=>'"'+String(value??"").replaceAll('"','""')+'"';
 function sheetCell(value){const s=String(value??"");return s.startsWith("'")||/^[=+@-]/.test(s.trimStart())||/^[\r\n\t]/.test(s)?"'"+s:s;}
-async function inventorySheet(env,uid){
+async function inventorySheet(env,uid,lang){
   const cols=sheetCols.map(x=>x[0]);
   const idx=await rows(sql(env,"SELECT id FROM items WHERE owner_id=? ORDER BY created_at,id",uid));
   const text=new TextEncoder(),line=c=>text.encode(c.map(csvToken).join(",")+"\r\n");
   async function* pieces(){
-    yield text.encode("\uFEFF"+[...sheetCols.map(x=>x[1]),"清单格式"].map(csvToken).join(",")+"\r\n");
+    yield text.encode("\uFEFF"+[...sheetCols.map(x=>message("documents.sheet."+x[0],lang)),message("documents.sheet.format",lang)].map(csvToken).join(",")+"\r\n");
     // Keep read batches small: many long service notes must not exhaust the Worker heap.
     for(let start=0;start<idx.length;start+=40){
       const ids=idx.slice(start,start+40).map(x=>x.id);
@@ -554,5 +562,5 @@ async function inventorySheet(env,uid){
   }
   const it=pieces();
   return new Response(new ReadableStream({async pull(controller){try{const n=await it.next();if(n.done)controller.close();else controller.enqueue(n.value);}catch(e){controller.error(e);}},async cancel(){await it.return();}}),
-    {headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":'attachment; filename="foliorill-inventory.csv"',"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
+    {headers:{"Content-Type":"text/csv; charset=utf-8","Content-Language":lang,"Content-Disposition":'attachment; filename="foliorill-inventory.csv"',"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
 }

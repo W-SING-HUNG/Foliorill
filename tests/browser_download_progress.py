@@ -150,7 +150,7 @@ def run(browser,origin,gate):
 
 def offline_item_archive(browser,origin):
     # Open the real portable document without the app or a network connection.
-    context=browser.new_context(accept_downloads=True)
+    context=browser.new_context(locale="zh-CN",accept_downloads=True)
     try:
         api=context.request
         assert api.post(origin+"/api/auth/register",data={"name":"林禾","email":f"portable-{uuid4().hex}@example.test","password":"Private sample phrase 2026!"}).ok

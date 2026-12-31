@@ -1,0 +1,186 @@
+{
+  "itemEditor.return-deadline": {
+    "zh-CN": "退货截止日",
+    "en": "Return deadline"
+  },
+  "itemEditor.warranty-deadline": {
+    "zh-CN": "保修截止日",
+    "en": "Warranty deadline"
+  },
+  "itemEditor.common-currencies": {
+    "zh-CN": "常用币种",
+    "en": "Common currencies"
+  },
+  "itemEditor.other-currencies-by-code": {
+    "zh-CN": "其他币种（按代码排列）",
+    "en": "Other currencies (by code)"
+  },
+  "itemEditor.find-a-currency-by-code-or-name": {
+    "zh-CN": "按代码或名称查找币种",
+    "en": "Find a currency by code or name"
+  },
+  "itemEditor.find-a-category-by-name": {
+    "zh-CN": "按名称查找分类",
+    "en": "Find a category by name"
+  },
+  "itemEditor.e-g-chf-swiss-franc": {
+    "zh-CN": "例如：CHF、瑞士法郎",
+    "en": "e.g. CHF, Swiss franc"
+  },
+  "itemEditor.e-g-photography-equipment": {
+    "zh-CN": "例如：摄影器材",
+    "en": "e.g. Photography equipment"
+  },
+  "itemEditor.enter-a-code-or-name-to-find-a-match": {
+    "zh-CN": "输入代码或名称，快速定位。",
+    "en": "Enter a code or name to find a match."
+  },
+  "itemEditor.no-matching-results": {
+    "zh-CN": "没有匹配项。",
+    "en": "No matching results."
+  },
+  "itemEditor.item-name": {
+    "zh-CN": "物品名称",
+    "en": "Item name"
+  },
+  "itemEditor.e-g-noise-cancelling-headphones": {
+    "zh-CN": "例如：降噪耳机",
+    "en": "e.g. Noise-cancelling headphones"
+  },
+  "itemEditor.category": {
+    "zh-CN": "分类",
+    "en": "Category"
+  },
+  "itemEditor.uncategorized": {
+    "zh-CN": "暂不分类",
+    "en": "Uncategorized"
+  },
+  "itemEditor.create-category": {
+    "zh-CN": "新建分类…",
+    "en": "Create category…"
+  },
+  "itemEditor.your-categories": {
+    "zh-CN": "已有分类",
+    "en": "Your categories"
+  },
+  "itemEditor.suggested-categories": {
+    "zh-CN": "常用分类",
+    "en": "Suggested categories"
+  },
+  "itemEditor.new-category-name": {
+    "zh-CN": "新分类名称",
+    "en": "New category name"
+  },
+  "itemEditor.after-saving-you-can-use-this-category-for-other-items": {
+    "zh-CN": "保存后可以在其他物品中选用。",
+    "en": "After saving, you can use this category for other items."
+  },
+  "itemEditor.basic-details": {
+    "zh-CN": "基本信息",
+    "en": "Basic details"
+  },
+  "itemEditor.brand": {
+    "zh-CN": "品牌",
+    "en": "Brand"
+  },
+  "itemEditor.model": {
+    "zh-CN": "型号",
+    "en": "Model"
+  },
+  "itemEditor.optional": {
+    "zh-CN": "选填",
+    "en": "Optional"
+  },
+  "itemEditor.purchase-deadlines": {
+    "zh-CN": "购买与期限",
+    "en": "Purchase & deadlines"
+  },
+  "itemEditor.purchase-date": {
+    "zh-CN": "购买日期",
+    "en": "Purchase date"
+  },
+  "itemEditor.use-the-dates-provided-by-the-seller-leave-unknown-dates-blank": {
+    "zh-CN": "按商家列明的日期填写，暂未确定可留空。",
+    "en": "Use the dates provided by the seller. Leave unknown dates blank."
+  },
+  "itemEditor.more-details": {
+    "zh-CN": "更多资料",
+    "en": "More details"
+  },
+  "itemEditor.seller-serial-amount-and-notes": {
+    "zh-CN": "商家、序列号、金额和备注",
+    "en": "Seller, serial, amount and notes"
+  },
+  "itemEditor.seller": {
+    "zh-CN": "商家",
+    "en": "Seller"
+  },
+  "itemEditor.serial-number": {
+    "zh-CN": "序列号",
+    "en": "Serial number"
+  },
+  "itemEditor.amount-paid": {
+    "zh-CN": "购买价格",
+    "en": "Amount paid"
+  },
+  "itemEditor.currency": {
+    "zh-CN": "币种",
+    "en": "Currency"
+  },
+  "itemEditor.notes": {
+    "zh-CN": "备注",
+    "en": "Notes"
+  },
+  "itemEditor.enter-an-item-name": {
+    "zh-CN": "请填写物品名称。",
+    "en": "Enter an item name."
+  },
+  "itemEditor.enter-a-new-category-name": {
+    "zh-CN": "请填写新分类名称。",
+    "en": "Enter a new category name."
+  },
+  "itemEditor.return-and-warranty-deadlines-cannot-precede-the-purchase-date": {
+    "zh-CN": "退货和保修截止日不能早于购买日期。",
+    "en": "Return and warranty deadlines cannot precede the purchase date."
+  },
+  "itemEditor.find": {
+    "zh-CN": "查找{field}",
+    "en": "Find {field}"
+  },
+  "itemEditor.results": {
+    "zh-CN": "{field}搜索结果",
+    "en": "{field} search results"
+  },
+  "itemEditor.create": {
+    "zh-CN": "新建分类：{name}",
+    "en": "Create category: {name}"
+  },
+  "itemEditor.matchesMore.one": {
+    "zh-CN": "找到 {count} 项，显示前 6 项。",
+    "en": "Found {count} match; showing first 6."
+  },
+  "itemEditor.matchesMore.other": {
+    "zh-CN": "找到 {count} 项，显示前 6 项。",
+    "en": "Found {count} matches; showing first 6."
+  },
+  "itemEditor.matches.one": {
+    "zh-CN": "找到 {count} 项。",
+    "en": "Found {count} match."
+  },
+  "itemEditor.matches.other": {
+    "zh-CN": "找到 {count} 项。",
+    "en": "Found {count} matches."
+  },
+  "itemEditor.invalidDeadline": {
+    "zh-CN": "{field}不能早于购买日期。",
+    "en": "{field} cannot precede the purchase date."
+  },
+  "itemEditor.filled.one": {
+    "zh-CN": "{count} 项已填写",
+    "en": "{count} field filled"
+  },
+  "itemEditor.filled.other": {
+    "zh-CN": "{count} 项已填写",
+    "en": "{count} fields filled"
+  }
+}

@@ -101,7 +101,7 @@ def check(browser, base):
 
 def check_delayed_reset(browser, base):
     """An old reset response must not erase a newer account's cookie."""
-    ctx=browser.new_context()
+    ctx=browser.new_context(locale="zh-CN")
     first=f"delay-first-{uuid4().hex[:8]}@example.test"
     second=f"delay-second-{uuid4().hex[:8]}@example.test"
     def register(address):

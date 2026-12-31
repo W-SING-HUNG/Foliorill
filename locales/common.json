@@ -1,0 +1,18 @@
+{
+  "common.notSet":{"zh-CN":"未填写","en":"Not set"},
+  "common.loading":{"zh-CN":"正在读取…","en":"Loading…"},
+  "common.close":{"zh-CN":"关闭","en":"Close"},
+  "common.cancel":{"zh-CN":"取消","en":"Cancel"},
+  "common.retry":{"zh-CN":"重试","en":"Try again"},
+  "common.save":{"zh-CN":"保存","en":"Save"},
+  "common.back":{"zh-CN":"返回","en":"Back"},
+  "common.language":{"zh-CN":"语言","en":"Language"},
+  "common.languageRegion":{"zh-CN":"语言与地区","en":"Language & region"},
+  "common.region":{"zh-CN":"地区格式","en":"Regional format"},
+  "common.changeBlocked":{"zh-CN":"当前操作尚未完成，请先完成或安全关闭后再更改语言或地区。","en":"Finish or safely close the current task before changing language or region."},
+  "common.regionChina":{"zh-CN":"中国 · 中文格式","en":"China · Chinese format"},
+  "common.regionUS":{"zh-CN":"美国 · 英文格式","en":"United States · English format"},
+  "common.regionUK":{"zh-CN":"英国 · 英文格式","en":"United Kingdom · English format"},
+  "common.requestFailed":{"zh-CN":"操作未完成，请重试。","en":"The action could not be completed. Try again."},
+  "common.connectionFailed":{"zh-CN":"暂时连不上物续笺。请检查网络后重试。","en":"Cannot reach Foliorill. Check your connection and try again."}
+}

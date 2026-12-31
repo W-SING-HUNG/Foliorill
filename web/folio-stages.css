@@ -9,8 +9,8 @@
 .folio-index-label{color:#4c6458;font-weight:650;white-space:nowrap}
 .folio-switches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 .folio-switches a{display:flex;gap:9px;align-items:center;justify-content:center;min-height:46px;min-width:0;padding:5px clamp(10px,1.8vw,24px);color:#405a49;border:1px solid transparent;border-radius:5px;font-weight:650;font-size:14px;line-height:1.3;text-decoration:none;box-sizing:border-box}
-.folio-switches a span,.folio-eyebrow,.folio-desk-label>span:first-child,.folio-paper-head>span{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
-.folio-switches a span{font-size:10px;letter-spacing:.04em;color:#3e5545}
+.folio-switches a span[aria-hidden="true"],.folio-eyebrow,.folio-desk-label>span:first-child,.folio-paper-head>span{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.folio-switches a span[aria-hidden="true"]{font-size:10px;letter-spacing:.04em;color:#3e5545}
 .folio-switches a:hover{background:#edf1e7}
 .folio-switches a[aria-selected="true"]{color:#173e31;background:#e3ebda;border-color:#acbfa9}
 .folio-switches a:focus-visible{outline:3px solid #716414;outline-offset:-2px}.folio-go:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -41,7 +41,7 @@
 .folio-paper-data dl>div{display:flex;gap:8px;align-items:baseline;justify-content:space-between}.folio-paper-data dd{font-size:12px;font-weight:630;margin:0;text-align:right}
 .folio-case-foot{padding:10px clamp(14px,2.8vw,44px);background:#f6f7ef;color:#4e6556;justify-content:flex-start;flex-wrap:wrap}.folio-case-foot b{font-weight:600;color:#2d4938}.folio-case-foot>span:last-child{margin-left:auto}
 @media(max-width:760px){.folio-index{gap:5px;padding:5px 8px}.folio-index-label{display:none}.folio-switches{width:100%;gap:3px}.folio-switches a{padding:4px 2px;gap:5px}.folio-desk{padding:17px clamp(13px,5vw,27px) 22px}.folio-desk-label{font-size:10px;margin-bottom:16px}.folio-scene{grid-template-columns:1fr;gap:13px}.folio-story{max-width:none}.folio-story .folio-eyebrow{display:none}.folio-story h3{font-size:25px}.folio-story>p:not(.folio-eyebrow){font-size:14px;margin:6px 0 1px;min-height:3.7em}.folio-go{font-size:13px}.folio-specimen{justify-self:center;max-width:420px}.folio-paper-data{min-height:157px;padding:14px 22px}.folio-case-foot{gap:5px 9px;font-size:11px}.folio-desk-label span:first-child{font-size:10px}.folio-paper-main b{font-size:28px}}
-@media(max-width:340px){.folio-switches a span{display:none}.folio-index{padding-inline:3px}.folio-desk{padding-inline:12px}.folio-case-foot>span:last-child{margin-left:0}}
+@media(max-width:340px){.folio-switches a span[aria-hidden="true"]{display:none}.folio-index{padding-inline:3px}.folio-desk{padding-inline:12px}.folio-case-foot>span:last-child{margin-left:0}}
 @media(prefers-reduced-motion:reduce){.folio-casebook *{animation:none!important;transition:none!important}.folio-go:hover span{transform:none}}
 
 @media(scripting:enabled){.folio-casebook:not([data-ready]) .folio-scene:not([data-folio-scene="record"]):not(:target){display:none}.folio-casebook:not([data-ready]):has(.folio-scene:target:not([data-folio-scene="record"])) .folio-scene[data-folio-scene="record"]{display:none}}

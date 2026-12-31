@@ -1,13 +1,14 @@
+import {t} from "./locale.js";
 /** Bounded ZIP reader/writer for portable Foliorill archives; no path extraction. */
 const utf=new TextEncoder(),decoder=new TextDecoder("utf-8",{fatal:true});
 const MiB=1048576,MAX_ENTRIES=13001,MAX_TOTAL=2*MiB+1000*64*1024+5000*20*1024+128*MiB;
 const MAX_FILE=12*MiB;
 const validPath=s=>s==="manifest.json"||/^records\/[a-f0-9]{32}\.json$/.test(s)||/^documents\/[a-f0-9]{32}\/(?:0[1-9]|1[0-2])\.bin$/.test(s);
-const need=(ok,msg="归档 ZIP 已损坏或不属于受支持的物续笺格式。")=>{if(!ok)throw Error(msg)};
+const need=(ok,msg=t("backupZip.the-archive-zip-is-damaged-or-is-not-a-supported-foliorill-format"))=>{if(!ok)throw Error(msg)};
 const table=Uint32Array.from({length:256},(_,n)=>{let c=n;for(let j=0;j<8;j++)c=(c&1)?0xedb88320^(c>>>1):c>>>1;return c>>>0});
 export function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=table[(c^b)&255]^(c>>>8);return(c^0xffffffff)>>>0;}
 export async function sha256(bytes){
-  need(globalThis.crypto?.subtle,"这个浏览器需要 HTTPS 或本机环境才能校验归档。");
+  need(globalThis.crypto?.subtle,t("backupZip.this-browser-requires-https-or-a-local-environment-to-verify-archive"));
   return [...new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
 const header=n=>new DataView(new ArrayBuffer(n));
@@ -20,7 +21,7 @@ export class ArchiveWriter{
     need(validPath(name)&&!this.names.has(name)&&this.names.size<MAX_ENTRIES);
     const bytes=typeof data==="string"?utf.encode(data):data;
     need(bytes instanceof Uint8Array&&bytes.length<=limitFor(name));
-    this.total+=bytes.length;need(this.total<=MAX_TOTAL,"归档数据超出可用容量。");
+    this.total+=bytes.length;need(this.total<=MAX_TOTAL,t("backupZip.the-archive-data-exceeds-the-available-capacity"));
     const n=utf.encode(name),crc=crc32(bytes),local=header(30),central=header(46),d=new Date();
     const time=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),date=((Math.min(2107,Math.max(1980,d.getFullYear()))-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
     u32(local,0,0x04034b50);u16(local,4,20);u16(local,6,0x800);u16(local,10,time);u16(local,12,date);u32(local,14,crc);u32(local,18,bytes.length);u32(local,22,bytes.length);u16(local,26,n.length);
@@ -40,7 +41,7 @@ async function blobBytes(blob,start=0,end=blob.size){
 }
 export class ArchiveReader {
   static async open(blob){
-    need(blob instanceof Blob&&blob.size>=22&&blob.size<=MAX_TOTAL+4*MiB,"归档文件大小不符合支持范围。");
+    need(blob instanceof Blob&&blob.size>=22&&blob.size<=MAX_TOTAL+4*MiB,t("backupZip.the-archive-file-size-is-outside-the-supported-range"));
     const tail=asView(await blobBytes(blob,blob.size-22,blob.size)),r16=(j)=>tail.getUint16(j,true),r32=(j)=>tail.getUint32(j,true);
     need(r32(0)===0x06054b50&&r16(4)===0&&r16(6)===0&&r16(8)===r16(10)&&r16(20)===0);
     const count=r16(10),size=r32(12),offset=r32(16);
@@ -53,12 +54,12 @@ export class ArchiveReader {
       const flag=v.getUint16(pos+8,true),method=v.getUint16(pos+10,true),compressed=v.getUint32(pos+20,true),length=v.getUint32(pos+24,true);
       need(n>=1&&n<=80&&extra===0&&comment===0&&pos+46+n<=central.length&&v.getUint16(pos+34,true)===0);
       // Standard CLI exports use seekable ZIP32 records (store/deflate, no encryption).
-      need((flag&~0x800)===0&&(method===0||method===8)&&!(method===0&&compressed!==length),"归档 ZIP 使用了不支持的加密或压缩格式。");
+      need((flag&~0x800)===0&&(method===0||method===8)&&!(method===0&&compressed!==length),t("backupZip.the-archive-zip-uses-an-unsupported-encryption-or-compression-format"));
       const kind=(v.getUint32(pos+38,true)>>>16)&0xf000;
       need(kind===0||kind===0x8000);
       const path=decoder.decode(central.subarray(pos+46,pos+46+n)),local=v.getUint32(pos+42,true);
       need(validPath(path)&&!entries.has(path)&&length<=limitFor(path)&&compressed<=limitFor(path)+65536);
-      total+=length;need(total<=MAX_TOTAL,"归档解压后的大小超出账户支持范围。");
+      total+=length;need(total<=MAX_TOTAL,t("backupZip.the-extracted-archive-size-exceeds-account-limits"));
       entries.set(path,{path,local,compressed,length,method,flag,crc:v.getUint32(pos+16,true)});
       pos+=46+n;
     }
@@ -84,18 +85,18 @@ export class ArchiveReader {
     let bytes;
     if(e.method===0)bytes=await blobBytes(this.blob,e.offset,e.offset+e.length);
     else{
-      need(typeof DecompressionStream==="function","当前浏览器无法打开压缩归档。请使用支持 ZIP 解压的最新版浏览器，或使用个人归档命令行工具。");
-      let decompressor;try{decompressor=new DecompressionStream("deflate-raw");}catch{throw Error("当前浏览器不支持此归档压缩格式。请更新浏览器后再试。");}
+      need(typeof DecompressionStream==="function",t("backupZip.this-browser-cannot-open-compressed-archives-use-a-current-browser-t"));
+      let decompressor;try{decompressor=new DecompressionStream("deflate-raw");}catch{throw Error(t("backupZip.this-browser-does-not-support-the-archive-compression-format-update-"));}
       const reader=this.blob.slice(e.offset,e.offset+e.compressed).stream().pipeThrough(decompressor).getReader();
       // Preallocate only the declared single member size; cancel if expansion exceeds it.
       bytes=new Uint8Array(e.length);let used=0;
       try{
         for(;;){const {done,value}=await reader.read();if(done)break;
-          need(value.length<=bytes.length-used,"归档解压大小与清单不符。");bytes.set(value,used);used+=value.length;}
+          need(value.length<=bytes.length-used,t("backupZip.the-extracted-archive-size-does-not-match-its-manifest"));bytes.set(value,used);used+=value.length;}
         need(used===bytes.length);
       }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
     }
-    need(crc32(bytes)===e.crc,"归档文件校验失败。");
+    need(crc32(bytes)===e.crc,t("backupZip.archive-file-verification-failed"));
     return bytes;
   }
 }

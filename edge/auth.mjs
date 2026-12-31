@@ -1,11 +1,12 @@
+import {problem} from "./i18n.mjs";
 /** Accounts for the HTTPS edge runtime. Durable state is stored in the DB binding. */
 import {drainDeletedAttachments,ownedAttachmentIDsStatement} from './items.mjs';
 import {scrypt as scryptAsync, timingSafeEqual} from 'node:crypto';
 const ABSOLUTE_AGE=30*86400,IDLE_AGE=14*86400, COOKIE='__Host-foliorill_session';
 const encoder=new TextEncoder();
 const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers}});
-const fail=(status,detail,headers)=>{throw json({detail},status,headers)};
-const accountChanged=()=>{throw json({detail:'当前登录账户已更换，请重新打开此页面。',code:'ACCOUNT_CHANGED'},409)};
+const fail=(status,key,headers)=>{throw problem(status,key,{headers})};
+const accountChanged=()=>{throw problem(409,"ACCOUNT_CHANGED")};
 const expectedHeader='X-Foliorill-Account-ID';
 const now=()=>Math.floor(Date.now()/1000);
 const random=n=>crypto.getRandomValues(new Uint8Array(n));
@@ -21,30 +22,30 @@ function recovery(){
   // One independent 5-bit symbol per random byte, for a total of 160 random bits.
   return 'FR-'+Array.from(random(32),b=>alphabet[b&31]).join('').match(/.{4}/g).join('-');
 }
-function safeText(v,max){if(typeof v!=='string'||Array.from(v).length>max)fail(422,'有一项信息格式不正确，请检查后重试。');return v}
+function safeText(v,max){if(typeof v!=='string'||Array.from(v).length>max)fail(422,"VALIDATION_FAILED");return v}
 function email(v){
-  const s=safeText(v,254).trim(),parts=s.split('@');if(parts.length!==2)fail(422,'请输入完整的邮箱地址。');
+  const s=safeText(v,254).trim(),parts=s.split('@');if(parts.length!==2)fail(422,"EMAIL_INVALID");
   const [local,d]=parts;let domain='';
   if(d&&/^[\p{L}\p{N}.-]+$/u.test(d)){try{domain=new URL('https://'+d+'/').hostname.toLowerCase()}catch{}}
   const labels=domain.split('.');
   if(!/^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}$/i.test(local)||local.startsWith('.')||local.endsWith('.')||local.includes('..')||labels.length<2||
-     !labels.every(l=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(l))||local.length+domain.length>=254)fail(422,'请输入完整的邮箱地址。');
+     !labels.every(l=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(l))||local.length+domain.length>=254)fail(422,"EMAIL_INVALID");
   return local.toLowerCase()+'@'+domain;
 }
-function displayName(input){const n=safeText(input,64).normalize('NFC').trim();if(!n||/[\p{Cc}\p{Cf}]/u.test(n))fail(422,'称呼需为 1 到 64 个可见字符。');return n}
+function displayName(input){const n=safeText(input,64).normalize('NFC').trim();if(!n||/[\p{Cc}\p{Cf}]/u.test(n))fail(422,"DISPLAY_NAME_INVALID");return n}
 function password(input,fresh=false){
   const p=safeText(input,128).normalize('NFC');
-  if(!p)fail(422,'请输入密码。');
+  if(!p)fail(422,"PASSWORD_REQUIRED");
   if(fresh){
-    if(Array.from(p).length<15||!p.trim())fail(422,'请使用 15 到 128 个字符的密码，支持空格和中文。');
+    if(Array.from(p).length<15||!p.trim())fail(422,"PASSWORD_LENGTH_INVALID");
     const common=['passwordpassword','password123456','123456789012','123456789012345','qwertyuiop123','12345678901234567890','iloveyouiloveyou'];
-    if(new Set(Array.from(p)).size<2||common.includes(p.toLowerCase()))fail(422,'这个密码太容易猜到，请换一组词或使用密码管理器。');
+    if(new Set(Array.from(p)).size<2||common.includes(p.toLowerCase()))fail(422,"PASSWORD_WEAK");
   }return p;
 }
 const scryptProfile={N:32768,r:8,p:3,maxmem:64*1024*1024};
 let hashesInFlight=0;
 async function derivePassword(value,salt){
-  if(hashesInFlight>=2)fail(503,'请求较多，请稍后重试。',{'Retry-After':'3'});
+  if(hashesInFlight>=2)fail(503,"SERVER_BUSY",{'Retry-After':'3'});
   hashesInFlight++;
   try{
     return await new Promise((resolve,reject)=>scryptAsync(encoder.encode(value),salt,32,scryptProfile,(err,bytes)=>err?reject(err):resolve(bytes)));
@@ -67,9 +68,9 @@ function device(req){const u=(req.headers.get('User-Agent')||'').slice(0,512).to
 function readCookie(req){const raw=(req.headers.get('cookie')||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(COOKIE+'='))?.slice(COOKIE.length+1);return raw&&/^[a-zA-Z0-9_-]{30,100}$/.test(raw)?raw:null}
 const cookie=(v,age=ABSOLUTE_AGE)=>({'Set-Cookie':COOKIE+'='+v+'; Path=/; Max-Age='+age+'; HttpOnly; SameSite=Lax; Secure'});
 async function assertSession(req,env){
-  const raw=readCookie(req);if(!raw)fail(401,'请登录物续笺账户。');const t=now();
+  const raw=readCookie(req);if(!raw)fail(401,"SIGN_IN_REQUIRED");const t=now();
   const u=await stmt(env,'SELECT u.id,u.name,u.email,u.auth_epoch,s.id AS session_id,s.last_seen FROM users u JOIN auth_sessions s ON s.user_id=u.id AND s.epoch=u.auth_epoch WHERE s.token_hash=? AND s.expires_at>? AND s.last_seen>?',await digest(raw),t,t-IDLE_AGE).first();
-  if(!u)fail(401,'登录已结束，请重新登录。');
+  if(!u)fail(401,"SESSION_EXPIRED");
   const expected=req.headers.get(expectedHeader);if(expected!==null&&expected!==u.id)accountChanged();
   if(u.last_seen<t-300)await stmt(env,'UPDATE auth_sessions SET last_seen=? WHERE id=?',t,u.session_id).run();
   return u;
@@ -82,7 +83,7 @@ async function limit(req,env,action,owner,ownerMax,hostMax,win=900){
   const sql='INSERT INTO auth_limits (bucket,hits,expires_at) VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET hits=CASE WHEN expires_at<=? THEN 1 ELSE hits+1 END,expires_at=CASE WHEN expires_at<=? THEN excluded.expires_at ELSE expires_at END RETURNING hits,expires_at';
   const results=await env.DB.batch([stmt(env,'DELETE FROM auth_limits WHERE expires_at<=?',t),stmt(env,sql,k1,t+win,t,t),stmt(env,sql,k2,t+win,t,t)]);
   const a=results[1].results[0],b=results[2].results[0];
-  if(a.hits>hostMax||b.hits>ownerMax)fail(429,'尝试次数较多，请稍后再试。',{'Retry-After':String(Math.max(a.expires_at,b.expires_at)-t)});
+  if(a.hits>hostMax||b.hits>ownerMax)fail(429,"RATE_LIMITED",{'Retry-After':String(Math.max(a.expires_at,b.expires_at)-t)});
 }
 async function newSessionStatements(req,env,uid,passwordHash,epoch){
   const raw=token(32), sid=token(20), t=now(), prev=readCookie(req);
@@ -94,11 +95,11 @@ async function newSessionStatements(req,env,uid,passwordHash,epoch){
   stmts.push(stmt(env,'DELETE FROM auth_sessions WHERE user_id=? AND id NOT IN(SELECT id FROM auth_sessions WHERE user_id=? ORDER BY created_at DESC,rowid DESC LIMIT 12)',uid,uid));
   return {raw,stmts,index};
 }
-async function reauth(req,env,pw){const u=await assertSession(req,env);await limit(req,env,'reauth',u.id,12,90);const row=await stmt(env,'SELECT password_hash FROM users WHERE id=? AND auth_epoch=?',u.id,u.auth_epoch).first();if(!await matches(password(pw),row?.password_hash))fail(401,'当前密码不正确。');return [u,row.password_hash]}
+async function reauth(req,env,pw){const u=await assertSession(req,env);await limit(req,env,'reauth',u.id,12,90);const row=await stmt(env,'SELECT password_hash FROM users WHERE id=? AND auth_epoch=?',u.id,u.auth_epoch).first();if(!await matches(password(pw),row?.password_hash))fail(401,"CURRENT_PASSWORD_INVALID");return [u,row.password_hash]}
 async function body(req,allowed){
-  if((req.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()!=='application/json')fail(415,'请提交 JSON 格式的信息。');
-  let d;try{d=await req.json()}catch{fail(422,'有一项信息格式不正确，请检查后重试。')}
-  if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).some(k=>!allowed.includes(k))||allowed.some(k=>!(k in d)))fail(422,'有一项信息格式不正确，请检查后重试。');return d;
+  if((req.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()!=='application/json')fail(415,"JSON_REQUIRED_AUTH");
+  let d;try{d=await req.json()}catch{fail(422,"VALIDATION_FAILED")}
+  if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).some(k=>!allowed.includes(k))||allowed.some(k=>!(k in d)))fail(422,"VALIDATION_FAILED");return d;
 }
 export async function authRoute(req,env,path=new URL(req.url).pathname){
   if(!path.startsWith('/api/auth/'))return null;
@@ -115,16 +116,16 @@ export async function authRoute(req,env,path=new URL(req.url).pathname){
     const pw=await hashPw(p),key=recovery(),id=token(18),epoch=token(16),ss=await newSessionStatements(req,env,id,pw,epoch),k=await fingerprint(key);
     // A duplicate email leaves the insert-select session guard false; no account data are returned.
     const results=await env.DB.batch([stmt(env,'INSERT INTO users(id,email,name,password_hash,recovery_hash,auth_epoch,created_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(email) DO NOTHING',id,e,n,pw,k,epoch,now()),...ss.stmts]);
-    if(!results[0].meta.changes)fail(409,'此邮箱无法注册。已有账户可以直接登录或使用恢复密钥。');
+    if(!results[0].meta.changes)fail(409,"EMAIL_REGISTER_FAILED");
     return json({user:{id,name:n,email:e,email_verified:false},recovery_code:key},201,cookie(ss.raw));
   }
   if(action==='login'&&m==='POST'){
     const b=await body(req,['email','password']),e=email(b.email),v=password(b.password);
     await limit(req,env,'login',e,12,90);
     const u=await stmt(env,'SELECT * FROM users WHERE email=?',e).first();
-    if(!await matches(v,u?.password_hash)||!u)fail(401,'邮箱或密码不正确。');
+    if(!await matches(v,u?.password_hash)||!u)fail(401,"LOGIN_INVALID");
     const ss=await newSessionStatements(req,env,u.id,u.password_hash,u.auth_epoch),rs=await env.DB.batch(ss.stmts);
-    if(!rs[ss.index].meta.changes)fail(401,'账户信息已更新，请重新登录。');return json({user:userFields(u)},200,cookie(ss.raw));
+    if(!rs[ss.index].meta.changes)fail(401,"ACCOUNT_REVISION_EXPIRED");return json({user:userFields(u)},200,cookie(ss.raw));
   }
   if(action==='me'&&m==='GET')return json({user:await requireUser(req,env)});
   if(action==='logout'&&m==='POST'){const raw=readCookie(req);if(raw)await stmt(env,'DELETE FROM auth_sessions WHERE token_hash=?',await digest(raw)).run();return json({ok:true},200,cookie('',0))}
@@ -134,23 +135,23 @@ export async function authRoute(req,env,path=new URL(req.url).pathname){
   }
   if(/^sessions\/[A-Za-z0-9_-]{15,70}$/.test(action)&&m==='DELETE'){
     const u=await assertSession(req,env),id=action.slice(9),r=await stmt(env,'DELETE FROM auth_sessions WHERE user_id=? AND id=?',u.id,id).run();
-    if(!r.meta.changes)fail(404,'该会话已结束。');return json({ok:true},200,id===u.session_id?cookie('',0):{});
+    if(!r.meta.changes)fail(404,"SESSION_NOT_FOUND");return json({ok:true},200,id===u.session_id?cookie('',0):{});
   }
   if(action==='profile'&&m==='PATCH'){
     const u=await assertSession(req,env),b=await body(req,['name']),n=displayName(b.name);
     const r=await stmt(env,'UPDATE users SET name=? WHERE id=? AND auth_epoch=?',n,u.id,u.auth_epoch).run();
-    if(!r.meta.changes)fail(401,'账户信息已更新，请重新登录。');return json({user:{...userFields(u),name:n}});
+    if(!r.meta.changes)fail(401,"ACCOUNT_REVISION_EXPIRED");return json({user:{...userFields(u),name:n}});
   }
   if(action==='password'&&m==='POST'){
     const b=await body(req,['current_password','new_password']),v=password(b.new_password,true),[u,old]=await reauth(req,env,b.current_password);
-    if(v===password(b.current_password))fail(422,'新密码不能与当前密码相同。');const pw=await hashPw(v),ep=token(16),ss=await newSessionStatements(req,env,u.id,pw,ep);
+    if(v===password(b.current_password))fail(422,"PASSWORD_UNCHANGED");const pw=await hashPw(v),ep=token(16),ss=await newSessionStatements(req,env,u.id,pw,ep);
     const rs=await env.DB.batch([stmt(env,'UPDATE users SET password_hash=?,auth_epoch=? WHERE id=? AND password_hash=? AND auth_epoch=?',pw,ep,u.id,old,u.auth_epoch),
       stmt(env,'DELETE FROM auth_sessions WHERE user_id=? AND epoch=? AND EXISTS (SELECT 1 FROM users WHERE id=? AND auth_epoch=?)',u.id,u.auth_epoch,u.id,ep),...ss.stmts]);
-    if(!rs[0].meta.changes||!rs[ss.index+2].meta.changes)fail(409,'账户信息已变化，请重新登录。');return json({ok:true},200,cookie(ss.raw));
+    if(!rs[0].meta.changes||!rs[ss.index+2].meta.changes)fail(409,"ACCOUNT_REVISION_CONFLICT");return json({ok:true},200,cookie(ss.raw));
   }
   if(action==='recovery-code'&&m==='POST'){
     const b=await body(req,['password']),[u,old]=await reauth(req,env,b.password),key=recovery(),r=await stmt(env,'UPDATE users SET recovery_hash=? WHERE id=? AND password_hash=? AND auth_epoch=?',await fingerprint(key),u.id,old,u.auth_epoch).run();
-    if(!r.meta.changes)fail(409,'账户信息已变化，请重新登录。');return json({recovery_code:key});
+    if(!r.meta.changes)fail(409,"ACCOUNT_REVISION_CONFLICT");return json({recovery_code:key});
   }
   if(action==='recover'&&m==='POST'){
     const b=await body(req,['email','recovery_code','new_password']),e=email(b.email),v=password(b.new_password,true),h=await fingerprint(safeText(b.recovery_code,100));
@@ -159,17 +160,17 @@ export async function authRoute(req,env,path=new URL(req.url).pathname){
       if(current&&current.email!==e)accountChanged();
     }
     await limit(req,env,'recover',e,8,40,3600);const u=await stmt(env,'SELECT id,auth_epoch FROM users WHERE email=? AND recovery_hash=?',e,h).first();
-    if(!u)fail(400,'邮箱与恢复密钥不匹配。');
+    if(!u)fail(400,"RECOVERY_KEY_INVALID");
     const pw=await hashPw(v),key=recovery(),ep=token(16),r=await env.DB.batch([stmt(env,'UPDATE users SET password_hash=?,recovery_hash=?,auth_epoch=? WHERE id=? AND recovery_hash=?',pw,await fingerprint(key),ep,u.id,h),
       stmt(env,'DELETE FROM auth_sessions WHERE user_id=? AND epoch=? AND EXISTS (SELECT 1 FROM users WHERE id=? AND auth_epoch=?)',u.id,u.auth_epoch,u.id,ep)]);
-    if(!r[0].meta.changes)fail(400,'恢复密钥已使用，请使用最新密钥。');return json({ok:true,recovery_code:key});
+    if(!r[0].meta.changes)fail(400,"RECOVERY_KEY_USED");return json({ok:true,recovery_code:key});
   }
   if(action==='account'&&m==='DELETE'){
-    const b=await body(req,['password','confirm']);if(b.confirm!==true)fail(422,'请确认删除账户及关联档案。');
+    const b=await body(req,['password','confirm']);if(b.confirm!==true)fail(422,"ACCOUNT_DELETE_CONFIRM_REQUIRED");
     const [u,pw]=await reauth(req,env,b.password),[ids,r]=await env.DB.batch([ownedAttachmentIDsStatement(env,u.id), stmt(env,'DELETE FROM users WHERE id=? AND password_hash=? AND auth_epoch=?',u.id,pw,u.auth_epoch)]);
-    if(!r.meta.changes)fail(409,'账户信息已变化，请重新登录。');
+    if(!r.meta.changes)fail(409,"ACCOUNT_REVISION_CONFLICT");
     try{await drainDeletedAttachments(env,{preferred:ids.results.map(x=>x.id)})}catch{}
     return json({ok:true},200,cookie('',0));
   }
-  fail(404,'找不到这个账户操作。');
+  fail(404,"ACCOUNT_ACTION_NOT_FOUND");
 }

@@ -30,7 +30,7 @@ async def held_response(scope, receive, send):
 
 def run(browser,origin,gate):
     ctx=browser.new_context(viewport={"width":390,"height":844},locale="zh-CN",has_touch=True)
-    visitor=browser.new_context()
+    visitor=browser.new_context(locale="zh-CN")
     try:
         page=ctx.new_page()
         page.add_init_script("""{

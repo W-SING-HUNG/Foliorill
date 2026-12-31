@@ -1,3 +1,4 @@
+import {t} from "./locale.js";
 /** Complete account archive, checked migration and resumable recovery. */
 import {ArchiveReader,ArchiveWriter,sha256} from "./backup-zip.js";
 
@@ -14,7 +15,7 @@ const ID=x=>typeof x==="string"&&/^[a-f0-9]{32}$/.test(x);
 const HASH=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
 const obj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
 const keys=(o,ks)=>obj(o)&&Object.keys(o).length===ks.length&&ks.every(k=>Object.hasOwn(o,k));
-const need=(value,message="个人归档资料格式不正确。")=>{if(!value)throw Error(message);};
+const need=(value,message=t("backupCore.the-personal-archive-format-is-invalid"))=>{if(!value)throw Error(message);};
 const project=(o,names)=>Object.fromEntries(names.map(k=>[k,o[k]]));
 function sorted(o){
   if(Array.isArray(o))return o.map(sorted);
@@ -39,7 +40,7 @@ function parse(bytes){
     if(c==="{"){
       i++;ws();if(s[i]==="}"){i++;return;}
       const seen=new Set();
-      for(;;){ws();const k=string();need(!seen.has(k),"归档 JSON 含有重复字段。");seen.add(k);ws();need(s[i++]===":");walk(depth+1);ws();const next=s[i++];if(next==="}")return;need(next===",");}
+      for(;;){ws();const k=string();if(seen.has(k)){const error=Error(t("backupCore.the-archive-json-contains-duplicate-fields"));error.code="DUPLICATE_ARCHIVE_KEY";throw error;}seen.add(k);ws();need(s[i++]===":");walk(depth+1);ws();const next=s[i++];if(next==="}")return;need(next===",");}
     }
     if(c==="["){
       i++;ws();if(s[i]==="]"){i++;return;}
@@ -50,7 +51,7 @@ function parse(bytes){
     need(num.test(s));i=num.lastIndex;
   }
   try{walk(0);ws();need(i===s.length);return JSON.parse(s);}
-  catch(e){throw Error(e?.message?.includes("重复字段")?e.message:"归档 JSON 格式不正确。");}
+  catch(e){if(e?.code==="DUPLICATE_ARCHIVE_KEY")throw e;throw Error(t("backupCore.the-archive-json-format-is-invalid"));}
 }
 function dateValid(v,optional=true){
   if(v===null)return optional;
@@ -66,21 +67,21 @@ function boundedText(v,n,multi=false,required=false){
     !/[\x00-\x08\x0b-\x1f\x7f\p{Cs}]/u.test(v)&&(multi||!/[\n\t]/.test(v));
 }
 function validateMeta(m,format=VERSION){
-  need(keys(m,format===LEGACY?META:[...META,"archived_at"]),"物品字段与归档版本不符。");
-  if(format!==LEGACY)need(archiveDate(m.archived_at),"归档时间无效。");
-  for(const [k,n] of Object.entries(TEXT))need(boundedText(m[k],n,k==="notes",k==="name"),"物品文字长度或格式无效。");
-  need(DATES.every(k=>dateValid(m[k]))&&(!m.purchased_on||[m.return_until,m.warranty_until].every(x=>x===null||x>=m.purchased_on)),"物品日期无效。");
-  need(typeof m.currency==="string"&&CURRENCIES.has(m.currency),"物品币种无效。");
-  need(m.price===null||typeof m.price==="string"&&/^(?:0|[1-9]\d{0,11})(?:\.\d{1,4})?$/.test(m.price),"物品金额无效。");
+  need(keys(m,format===LEGACY?META:[...META,"archived_at"]),t("backupCore.item-fields-do-not-match-the-archive-version"));
+  if(format!==LEGACY)need(archiveDate(m.archived_at),t("backupCore.the-archive-timestamp-is-invalid"));
+  for(const [k,n] of Object.entries(TEXT))need(boundedText(m[k],n,k==="notes",k==="name"),t("backupCore.item-text-has-an-invalid-length-or-format"));
+  need(DATES.every(k=>dateValid(m[k]))&&(!m.purchased_on||[m.return_until,m.warranty_until].every(x=>x===null||x>=m.purchased_on)),t("backupCore.item-dates-are-invalid"));
+  need(typeof m.currency==="string"&&CURRENCIES.has(m.currency),t("backupCore.the-item-currency-is-invalid"));
+  need(m.price===null||typeof m.price==="string"&&/^(?:0|[1-9]\d{0,11})(?:\.\d{1,4})?$/.test(m.price),t("backupCore.the-item-amount-is-invalid"));
 }
-function validateEvent(e){need(keys(e,EVENT)&&dateValid(e.date,false)&&boundedText(e.kind,40,false,true)&&boundedText(e.title,160,false,true)&&boundedText(e.notes,4000,true),"相关记录格式无效。");}
+function validateEvent(e){need(keys(e,EVENT)&&dateValid(e.date,false)&&boundedText(e.kind,40,false,true)&&boundedText(e.title,160,false,true)&&boundedText(e.notes,4000,true),t("backupCore.a-history-entry-has-an-invalid-format"));}
 function validateDoc(d,n,id){
-  need(keys(d,["name","mime","size","sha256","entry"]),"凭证清单格式无效。");
+  need(keys(d,["name","mime","size","sha256","entry"]),t("backupCore.the-document-list-format-is-invalid"));
   const name=d.name;
-  need(typeof name==="string"&&enc.encode(name).length>=1&&enc.encode(name).length<=200&&name===name.normalize("NFC").replace(/^[ .]+|[ .]+$/g,"")&&!/[<>:"/\\|?*\p{C}]/u.test(name),"凭证名称无效。");
+  need(typeof name==="string"&&enc.encode(name).length>=1&&enc.encode(name).length<=200&&name===name.normalize("NFC").replace(/^[ .]+|[ .]+$/g,"")&&!/[<>:"/\\|?*\p{C}]/u.test(name),t("backupCore.a-document-filename-is-invalid"));
   const dot=name.lastIndexOf("."),ext=name.slice(dot),stem=name.slice(0,dot);
-  need(dot>0&&Object.hasOwn(MIME,ext)&&MIME[ext]===d.mime&&!/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(stem),"凭证格式无效。");
-  need(Number.isInteger(d.size)&&d.size>0&&d.size<=MAX_FILE&&HASH(d.sha256)&&d.entry===`documents/${id}/${String(n).padStart(2,"0")}.bin`,"凭证大小或校验信息无效。");
+  need(dot>0&&Object.hasOwn(MIME,ext)&&MIME[ext]===d.mime&&!/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(stem),t("backupCore.a-document-format-is-invalid"));
+  need(Number.isInteger(d.size)&&d.size>0&&d.size<=MAX_FILE&&HASH(d.sha256)&&d.entry===`documents/${id}/${String(n).padStart(2,"0")}.bin`,t("backupCore.a-document-size-or-checksum-is-invalid"));
 }
 function validateOriginalBytes(bytes,mime){
   const u=bytes,d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),n=u.length;
@@ -109,31 +110,31 @@ function validateOriginalBytes(bytes,mime){
       if([192,193,194,195,197,198,199,201,202,203,205,206,207].includes(marker)&&len>=8){ok=dimension(d.getUint16(o+5),d.getUint16(o+3));break;}o+=len;
     }
   }
-  need(ok,"归档中的原件内容与文件格式不符。");
+  need(ok,t("backupCore.an-original-document-does-not-match-its-file-format"));
 }
 
 function recordCheck(r,id,format){
-  need(keys(r,["id","item","events","attachments"])&&r.id===id&&ID(id),"物品记录格式无效。");
+  need(keys(r,["id","item","events","attachments"])&&r.id===id&&ID(id),t("backupCore.the-item-record-format-is-invalid"));
   validateMeta(r.item,format);
-  need(Array.isArray(r.events)&&r.events.length<=MAX_EVENTS&&Array.isArray(r.attachments)&&r.attachments.length<=MAX_DOCS,"记录或凭证数量超出范围。");
+  need(Array.isArray(r.events)&&r.events.length<=MAX_EVENTS&&Array.isArray(r.attachments)&&r.attachments.length<=MAX_DOCS,t("backupCore.the-number-of-entries-or-documents-is-out-of-range"));
   r.events.forEach(validateEvent);r.attachments.forEach((d,i)=>validateDoc(d,i+1,id));return r;
 }
 function stamp(list){return keyOf(Object.fromEntries(list.map(x=>[x.id,[x.updated_at,x.attachment_count,x.event_count,x.archived_at??null]])));}
 async function list(api){
   const result=await api("GET","/api/items");
   need(Array.isArray(result.items)&&result.items.length<=MAX_ITEMS&&result.items.every(x=>obj(x)&&ID(x.id)&&typeof x.updated_at==="string")&&
-    new Set(result.items.map(x=>x.id)).size===result.items.length,"物品清单无法完整读取。");
+    new Set(result.items.map(x=>x.id)).size===result.items.length,t("backupCore.could-not-read-the-complete-item-collection"));
   return result;
 }
 function counts(){return {items:0,archived:0,events:0,attachments:0,attachment_bytes:0};}
 function addCounts(s,r){
   s.items++;s.archived+=r.item.archived_at!=null?1:0;s.events+=r.events.length;s.attachments+=r.attachments.length;
   for(const d of r.attachments)s.attachment_bytes+=d.size;
-  need(s.items<=MAX_ITEMS&&s.events<=MAX_ACCOUNT_EVENTS&&s.attachment_bytes<=MAX_BYTES,"资料总量超出账户容量。");
+  need(s.items<=MAX_ITEMS&&s.events<=MAX_ACCOUNT_EVENTS&&s.attachment_bytes<=MAX_BYTES,t("backupCore.the-total-data-exceeds-the-account-limit"));
 }
 async function detail(api,id){
   const o=(await api("GET","/api/items/"+id)).item;
-  need(obj(o)&&o.id===id&&Array.isArray(o.events)&&Array.isArray(o.attachments)&&o.events.length<=MAX_EVENTS&&o.attachments.length<=MAX_DOCS,"无法完整读取物品档案。");return o;
+  need(obj(o)&&o.id===id&&Array.isArray(o.events)&&Array.isArray(o.attachments)&&o.events.length<=MAX_EVENTS&&o.attachments.length<=MAX_DOCS,t("backupCore.could-not-read-the-complete-item-record"));return o;
 }
 function metadata(item){
   const m={...project(item,META),archived_at:item.archived_at??null};validateMeta(m);if(m.archived_at===null)delete m.archived_at;return m;
@@ -141,25 +142,25 @@ function metadata(item){
 async function original(api,id,file){
   need(ID(file.id)&&Number.isInteger(file.size)&&file.size>0&&file.size<=MAX_FILE);
   const bytes=await api("GET","/api/items/"+id+"/attachments/"+file.id,undefined,{binary:true,limit:MAX_FILE});
-  need(bytes.length===file.size,"原件长度与记录不符，未生成归档。");return bytes;
+  need(bytes.length===file.size,t("backupCore.the-original-document-size-differs-from-its-record-no-archive-was-cr"));return bytes;
 }
 export async function exportAccount(api,onProgress=()=>{}){
   const before=(await list(api)).items,s=counts(),writer=new ArchiveWriter(),items=[];
   for(const row of before){
     const item=await detail(api,row.id);
-    need(item.updated_at===row.updated_at&&item.archived_at===row.archived_at,"导出时档案发生变化，请暂停编辑后重试。");
+    need(item.updated_at===row.updated_at&&item.archived_at===row.archived_at,t("backupCore.a-record-changed-during-export-pause-editing-and-try-again"));
     const record={id:item.id,item:{...project(item,META),archived_at:item.archived_at??null},events:item.events.map(e=>project(e,EVENT)),attachments:[]};
     for(const [j,file] of item.attachments.entries()){
       const bytes=await original(api,item.id,file),info={name:file.name,mime:file.mime,size:bytes.length,sha256:await sha256(bytes),entry:`documents/${item.id}/${String(j+1).padStart(2,"0")}.bin`};
       validateDoc(info,j+1,item.id);record.attachments.push(info);writer.add(info.entry,bytes);
-      onProgress(s.items,before.length,"读取凭证原件");
+      onProgress(s.items,before.length,t("backupCore.reading-original-documents"));
     }
     recordCheck(record,item.id,VERSION);addCounts(s,record);
-    const bytes=encode(record),entry="records/"+item.id+".json";need(bytes.length<=MAX_FILE,"单件物品记录过大。");
+    const bytes=encode(record),entry="records/"+item.id+".json";need(bytes.length<=MAX_FILE,t("backupCore.an-individual-item-record-is-too-large"));
     writer.add(entry,bytes);items.push({id:item.id,entry,size:bytes.length,sha256:await sha256(bytes)});
-    onProgress(s.items,before.length,"整理物品档案");await pause();
+    onProgress(s.items,before.length,t("backupCore.preparing-item-records"));await pause();
   }
-  need(stamp((await list(api)).items)===stamp(before),"导出时物品清单发生变化，请暂停编辑后重试。");
+  need(stamp((await list(api)).items)===stamp(before),t("backupCore.the-collection-changed-during-export-pause-editing-and-try-again"));
   const manifest={format:VERSION,created_at:new Date().toISOString(),items,events:s.events,attachments:s.attachments,attachment_bytes:s.attachment_bytes};
   writer.add("manifest.json",encode(manifest));
   return {blob:writer.finish(),summary:s};
@@ -167,25 +168,25 @@ export async function exportAccount(api,onProgress=()=>{}){
 
 export async function inspectArchive(blob,onProgress=()=>{}){
   const zip=await ArchiveReader.open(blob),source=await zip.read("manifest.json"),m=parse(source);
-  need(keys(m,["format","created_at","items","events","attachments","attachment_bytes"])&&[VERSION,LEGACY].includes(m.format)&&typeof m.created_at==="string"&&m.created_at.length<=80&&Array.isArray(m.items)&&m.items.length<=MAX_ITEMS,"请选择物续笺个人归档 ZIP（不是单件资料包）。");
+  need(keys(m,["format","created_at","items","events","attachments","attachment_bytes"])&&[VERSION,LEGACY].includes(m.format)&&typeof m.created_at==="string"&&m.created_at.length<=80&&Array.isArray(m.items)&&m.items.length<=MAX_ITEMS,t("backupCore.choose-a-foliorill-personal-archive-zip-not-an-individual-item-packe"));
   const names=new Set(["manifest.json"]),ids=new Set(),s=counts(),records=[];
   for(const entry of m.items){
-    need(keys(entry,["id","entry","size","sha256"])&&ID(entry.id)&&!ids.has(entry.id)&&entry.entry==="records/"+entry.id+".json"&&Number.isInteger(entry.size)&&entry.size>0&&entry.size<=MAX_FILE&&HASH(entry.sha256),"清单中的资料索引无效。");
+    need(keys(entry,["id","entry","size","sha256"])&&ID(entry.id)&&!ids.has(entry.id)&&entry.entry==="records/"+entry.id+".json"&&Number.isInteger(entry.size)&&entry.size>0&&entry.size<=MAX_FILE&&HASH(entry.sha256),t("backupCore.a-record-index-in-the-archive-is-invalid"));
     ids.add(entry.id);names.add(entry.entry);
-    const bytes=await zip.read(entry.entry);need(bytes.length===entry.size&&await sha256(bytes)===entry.sha256,"物品记录校验失败。");
+    const bytes=await zip.read(entry.entry);need(bytes.length===entry.size&&await sha256(bytes)===entry.sha256,t("backupCore.item-record-verification-failed"));
     const r=recordCheck(parse(bytes),entry.id,m.format);
     addCounts(s,r);
     for(const doc of r.attachments){
       need(!names.has(doc.entry));names.add(doc.entry);
       const data=await zip.read(doc.entry);
-      need(data.length===doc.size&&await sha256(data)===doc.sha256,"原件内容校验失败。");
+      need(data.length===doc.size&&await sha256(data)===doc.sha256,t("backupCore.original-document-verification-failed"));
       validateOriginalBytes(data,doc.mime);
     }
     if(m.format===LEGACY)r.item.archived_at=null;
-    records.push(r);onProgress(s.items,m.items.length,"校验记录和原件");await pause();
+    records.push(r);onProgress(s.items,m.items.length,t("backupCore.verifying-records-and-original-documents"));await pause();
   }
-  need(names.size===zip.entries.size&&[...zip.entries.keys()].every(k=>names.has(k)),"归档含有未列出的文件。");
-  for(const k of ["events","attachments","attachment_bytes"])need(Number.isInteger(m[k])&&m[k]===s[k],"归档统计与实际内容不匹配。");
+  need(names.size===zip.entries.size&&[...zip.entries.keys()].every(k=>names.has(k)),t("backupCore.the-archive-contains-unlisted-files"));
+  for(const k of ["events","attachments","attachment_bytes"])need(Number.isInteger(m[k])&&m[k]===s[k],t("backupCore.archive-counts-do-not-match-its-actual-contents"));
   return {zip,records,summary:{...s,created_at:m.created_at,fingerprint:await sha256(source)}};
 }
 
@@ -219,48 +220,48 @@ async function recoveryEntryKey(restoreId,id,kind,position){
 function stateCheck(state,groups,summary,owner){
   need(keys(state,["format","owner","fingerprint","restore_id","batches"])&&state.format==="foliorill.browser-restore/1"&&state.owner===owner&&
     state.fingerprint===summary.fingerprint&&ID(state.restore_id)&&Array.isArray(state.batches)&&state.batches.length<=groups.length,
-    "此账户已有其他恢复任务。请选择上次的同一份归档继续。");
+    t("backupCore.this-account-already-has-another-restore-task-select-the-same-archiv"));
   const known=new Set();
   for(const [i,b] of state.batches.entries()){
     if(keys(b,["pending"])&&b.pending===true){need(i===state.batches.length-1);continue;}
-    need(keys(b,["ids"])&&Array.isArray(b.ids)&&b.ids.length===groups[i].length&&b.ids.every(ID),"恢复进度记录不完整。");
-    for(const id of b.ids){need(!known.has(id),"恢复进度出现重复物品。");known.add(id);}
+    need(keys(b,["ids"])&&Array.isArray(b.ids)&&b.ids.length===groups[i].length&&b.ids.every(ID),t("backupCore.the-restore-progress-record-is-incomplete"));
+    for(const id of b.ids){need(!known.has(id),t("backupCore.restore-progress-contains-duplicate-items"));known.add(id);}
   }
   return known;
 }
 function wanted(r){return {events:multi(r.events.map(eventKey)),docs:multi(r.attachments.map(docKey))};}
 function checkContents(actual,group,complete=false){
   const w=wanted(group.record);
-  need(keyOf(actual.meta)===keyOf(group.meta)&&subset(actual.events,w.events)&&subset(actual.docs,w.docs),"目标含有修改过或额外的资料，已停止，不会覆盖已有档案。");
-  if(complete)need(sameMulti(actual.events,w.events)&&sameMulti(actual.docs,w.docs),"此次恢复还有资料未完成，请重新选择同一份归档继续。");
+  need(keyOf(actual.meta)===keyOf(group.meta)&&subset(actual.events,w.events)&&subset(actual.docs,w.docs),t("backupCore.the-destination-contains-modified-or-additional-records-stopped-with"));
+  if(complete)need(sameMulti(actual.events,w.events)&&sameMulti(actual.docs,w.docs),t("backupCore.some-data-remains-to-be-restored-select-the-same-archive-again-to-co"));
 }
 export function checkpoint(owner,storage=localStorage){
   const key="foliorill.backup.restore."+owner;
   return {
-    read(){const raw=storage.getItem(key);if(!raw)return null;try{return JSON.parse(raw)}catch{throw Error("恢复进度无法读取。请勿清理已恢复的资料，使用其他空账户可重新导入。");}},
+    read(){const raw=storage.getItem(key);if(!raw)return null;try{return JSON.parse(raw)}catch{throw Error(t("backupCore.could-not-read-restore-progress-do-not-clear-restored-data-you-can-i"));}},
     write(s){storage.setItem(key,JSON.stringify(s));},
     clear(){storage.removeItem(key);}
   };
 }
 export async function restoreAccount(api,archive,owner,store,onProgress=()=>{}){
   const {zip,records,summary}=archive;
-  need(records.length>0,"这份归档没有需要恢复的物品。");
+  need(records.length>0,t("backupCore.this-archive-contains-no-items-to-restore"));
   const groups=batches(records),first=await list(api);
-  need(first.capabilities?.archive_status===true||summary.archived===0,"目标站点的版本无法保留归档状态，请先升级。");
-  need(first.capabilities?.restore_empty===true,"目标站点需先更新到支持完整浏览器恢复的版本。");
+  need(first.capabilities?.archive_status===true||summary.archived===0,t("backupCore.the-destination-version-cannot-preserve-archived-status-upgrade-it-f"));
+  need(first.capabilities?.restore_empty===true,t("backupCore.update-the-destination-to-a-version-that-supports-full-browser-resto"));
   let state=store.read();
   if(state===null){
-    need(first.items.length===0,"请登录一个没有物品的账户进行完整恢复。");
+    need(first.items.length===0,t("backupCore.sign-in-to-an-account-with-no-items-for-a-complete-restore"));
     state={format:"foliorill.browser-restore/1",owner,fingerprint:summary.fingerprint,restore_id:crypto.randomUUID().replaceAll("-",""),batches:[]};
   }
   const known=stateCheck(state,groups,summary,owner),actual=idSet(first.items);
   const extras=[...actual].filter(k=>!known.has(k)),pending=state.batches.at(-1)?.pending===true;
-  need([...known].every(k=>actual.has(k)),"已恢复物品有缺失，不能继续覆盖。");
+  need([...known].every(k=>actual.has(k)),t("backupCore.previously-restored-items-are-missing-cannot-continue-by-overwriting"));
   if(extras.length){
-    need(pending&&extras.length===groups[state.batches.length-1].length,"目标含本次恢复之外的物品，已停止。");
+    need(pending&&extras.length===groups[state.batches.length-1].length,t("backupCore.the-destination-contains-items-outside-this-restore-stopped"));
     const found=[];
-    for(const id of extras){const item=await detail(api,id);need(item.events.length===0&&item.attachments.length===0,"未确认的恢复批次含附加内容。");found.push(keyOf(metadata(item)));}
-    need(sameMulti(multi(found),multi(groups[state.batches.length-1].map(g=>keyOf(g.meta)))),"未确认批次与归档不一致。");
+    for(const id of extras){const item=await detail(api,id);need(item.events.length===0&&item.attachments.length===0,t("backupCore.the-unconfirmed-restore-batch-contains-additional-content"));found.push(keyOf(metadata(item)));}
+    need(sameMulti(multi(found),multi(groups[state.batches.length-1].map(g=>keyOf(g.meta)))),t("backupCore.the-unconfirmed-batch-does-not-match-the-archive"));
   }
   // Verify all acknowledged items before issuing a new write.
   for(const [i,b] of state.batches.entries()){
@@ -272,11 +273,11 @@ export async function restoreAccount(api,archive,owner,store,onProgress=()=>{}){
     if(state.batches[i]?.ids)continue;
     if(!state.batches[i]){state.batches.push({pending:true});store.write(state);}
     const batch=await batchId(summary.fingerprint,state.restore_id,i),out=await api("POST","/api/items/import",{import_id:batch,rows:g.map(r=>r.meta),require_empty:i===0});
-    need(obj(out)&&Array.isArray(out.ids)&&out.ids.length===g.length&&out.imported===g.length&&out.ids.every(ID)&&new Set(out.ids).size===g.length,"这批物品未收到完整确认，请使用同一归档继续。");
+    need(obj(out)&&Array.isArray(out.ids)&&out.ids.length===g.length&&out.imported===g.length&&out.ids.every(ID)&&new Set(out.ids).size===g.length,t("backupCore.confirmation-for-this-batch-is-incomplete-use-the-same-archive-to-co"));
     state.batches[i]={ids:out.ids};store.write(state);
     const observed=idSet((await list(api)).items),ack=stateCheck(state,groups,summary,owner);
-    need(setEqual(observed,ack),"目标出现本次恢复之外的物品，操作已停止。");
-    onProgress(ack.size,summary.items,"建立物品档案");await pause();
+    need(setEqual(observed,ack),t("backupCore.items-outside-this-restore-appeared-at-the-destination-stopped"));
+    onProgress(ack.size,summary.items,t("backupCore.creating-item-records"));await pause();
   }
   let done=0;
   for(const [i,g] of groups.entries())for(const [j,pair] of g.entries()){
@@ -286,19 +287,19 @@ export async function restoreAccount(api,archive,owner,store,onProgress=()=>{}){
       const k=eventKey(e),n=actual.events.get(k)||0;
       if(n){actual.events.set(k,n-1);continue;}
       await api("POST","/api/items/"+id+"/events",e,{retryKey:await recoveryEntryKey(state.restore_id,id,"event",position)});
-      onProgress(done,summary.items,"恢复相关记录");
+      onProgress(done,summary.items,t("backupCore.restoring-history-entries"));
     }
     for(const [position,doc] of r.attachments.entries()){
       const k=docKey(doc),n=actual.docs.get(k)||0;
       if(n){actual.docs.set(k,n-1);continue;}
       const data=await zip.read(doc.entry);
-      need(data.length===doc.size&&await sha256(data)===doc.sha256,"凭证校验失败，已停止恢复。");
+      need(data.length===doc.size&&await sha256(data)===doc.sha256,t("backupCore.document-verification-failed-restore-stopped"));
       const form=new FormData();form.set("file",new Blob([data],{type:doc.mime}),doc.name);
       await api("POST","/api/items/"+id+"/attachments",form,{retryKey:await recoveryEntryKey(state.restore_id,id,"attachment",position)});
-      onProgress(done,summary.items,"恢复凭证原件");
+      onProgress(done,summary.items,t("backupCore.restoring-original-documents"));
     }
     checkContents(await contents(api,id),pair,true);
-    onProgress(++done,summary.items,"逐项核对恢复结果");await pause();
+    onProgress(++done,summary.items,t("backupCore.verifying-restored-items"));await pause();
   }
   // Verify immutable originals, then compare all observed revisions against one
   // collection snapshot. Changes during those asynchronous reads keep the checkpoint.
@@ -308,8 +309,8 @@ export async function restoreAccount(api,archive,owner,store,onProgress=()=>{}){
     checkContents(actual,pair,true);verified.push(actual.revision);
   }
   const finalRows=(await list(api)).items;
-  need(setEqual(idSet(finalRows),stateCheck(state,groups,summary,owner)),"目标清单已变化，请检查已恢复的资料。");
-  need(stamp(finalRows)===stamp(verified),"核对期间有档案被修改。请核对最新内容，再继续恢复。");
+  need(setEqual(idSet(finalRows),stateCheck(state,groups,summary,owner)),t("backupCore.the-destination-collection-has-changed-review-restored-data"));
+  need(stamp(finalRows)===stamp(verified),t("backupCore.records-changed-during-verification-review-the-latest-data-before-co"));
   store.clear();
   return summary;
 }

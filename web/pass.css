@@ -21,7 +21,7 @@
 .passport-art{align-self:center;justify-self:stretch;min-width:0;text-align:center;color:#adc7aa}
 .passport-art svg{width:100%;max-width:217px;height:auto;overflow:visible;display:block;margin-inline:auto}
 .passport-art small{display:block;font-size:10px;letter-spacing:.12em;margin-top:0;color:#c1d1b8}
-.passport-art small span{margin:0 5px;color:var(--citrus)}
+.passport-art small span[aria-hidden="true"]{margin:0 5px;color:var(--citrus)}
 .orbital{fill:none;stroke:#769c7a;stroke-width:.9}.orbital-small{stroke:#9db192;stroke-dasharray:3 6;opacity:.7}
 .tick{fill:none;stroke:#7eaa83;stroke-width:1.2;stroke-linecap:round}
 .record-back{fill:#365f50;stroke:#86a38d;stroke-width:1.3}.record-front{fill:#285143;stroke:#acc4a0;stroke-width:1.5}
@@ -204,3 +204,34 @@
 .record-dash{fill:none;stroke:#254b39;stroke-width:2;stroke-linecap:round;display:none}
 .sheet:not([data-state="valid"]) .record-checkline{display:none}
 .sheet:is([data-state="error"],[data-state="expired"]) .record-dash{display:block}
+
+/* The recipient chooses a display language independently of the shared snapshot. */
+.pass-locale {flex:none;}
+.pass-nav .pass-account-actions {margin-inline-start:auto;}
+.pass-locale select {min-height:44px;max-width:100%;border:1px solid var(--control-line,#768778);border-radius:7px;background:var(--surface);color:var(--ink);padding:6px 8px;font:inherit;font-size:.8rem;}
+.pass-locale select:focus-visible {outline:2px solid #267580;outline-offset:2px;}
+html[lang="en"] .pass-nav .brand>span {display:none;}
+html[lang="en"] .pass-nav .btn {white-space:normal;text-align:center;line-height:1.2;}
+/* Keep the public masthead on the shared 64/72px baseline. Language
+   belongs with the recipient's document context, not account actions. */
+.pass-context {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:11px;min-width:0;}
+.pass-context .pass-kicker {margin:0 0 0 3px;min-width:0;flex-wrap:wrap;gap:6px;}
+.pass-context .kicker-dot {flex:none;}
+@media screen and (max-width:550px) {
+ .pass-context {gap:8px;margin-bottom:9px;}
+ .pass-context .pass-kicker {letter-spacing:.035em;}
+}
+@media print {.pass-context{display:none!important}}
+@media screen and (max-width:360px) {
+ .pass-context .pass-locale select {min-width:94px;}
+}
+@media screen and (any-pointer:coarse) {.pass-locale select {min-height:48px;}}
+
+/* A shared document also reflows at enlarged text sizes without changing values. */
+@media screen {
+  .field-specs {container:passport-specs / inline-size;}
+  .field-specs dt {min-width:0;overflow-wrap:anywhere;}
+  @container passport-specs (max-width:12rem) {
+    .field-specs dl>div {grid-template-columns:minmax(0,1fr);gap:3px;}
+  }
+}

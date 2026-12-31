@@ -1,0 +1,382 @@
+{
+  "backup.title": {
+    "zh-CN": "备份与迁移 · 物续笺 Foliorill",
+    "en": "Backup & transfer · Foliorill"
+  },
+  "backup.skip": {
+    "zh-CN": "跳到主要内容",
+    "en": "Skip to main content"
+  },
+  "backup.nav": {
+    "zh-CN": "主导航",
+    "en": "Main navigation"
+  },
+  "backup.nav.items": {
+    "zh-CN": "我的物品",
+    "en": "My items"
+  },
+  "backup.nav.account": {
+    "zh-CN": "账户设置",
+    "en": "Account settings"
+  },
+  "backup.loading": {
+    "zh-CN": "正在加载账户资料…",
+    "en": "Loading account details…"
+  },
+  "backup.eyebrow": {
+    "zh-CN": "DATA MANAGEMENT / 私有档案",
+    "en": "DATA MANAGEMENT / PRIVATE ARCHIVE"
+  },
+  "backup.heading": {
+    "zh-CN": "备份与迁移",
+    "en": "Backup & transfer"
+  },
+  "backup.intro": {
+    "zh-CN": "把凭证和物品记录带走，在新账户或新服务器完整恢复。",
+    "en": "Move your documents and item history, and restore them to a new account or server."
+  },
+  "backup.back": {
+    "zh-CN": "返回物品库 ↗",
+    "en": "Back to item library ↗"
+  },
+  "backup.summary.label": {
+    "zh-CN": "当前账户的资料",
+    "en": "Current account data"
+  },
+  "backup.summary.account": {
+    "zh-CN": "当前账户",
+    "en": "Current account"
+  },
+  "backup.summary.active": {
+    "zh-CN": "在用物品",
+    "en": "Active items"
+  },
+  "backup.summary.archived": {
+    "zh-CN": "已归档",
+    "en": "Archived"
+  },
+  "backup.summary.records": {
+    "zh-CN": "相关记录",
+    "en": "Related records"
+  },
+  "backup.summary.originals": {
+    "zh-CN": "凭证原件",
+    "en": "Original documents"
+  },
+  "backup.inventory.retry": {
+    "zh-CN": "重新核对账户资料",
+    "en": "Verify account data again"
+  },
+  "backup.export.title": {
+    "zh-CN": "下载完整备份",
+    "en": "Download full backup"
+  },
+  "backup.export.intro": {
+    "zh-CN": "将当前账户在用和已归档的物品、购买资料、售后记录及原件整理为一个 ZIP 文件。",
+    "en": "Create one ZIP with active and archived items, purchase details, service history and original documents."
+  },
+  "backup.export.check1": {
+    "zh-CN": "所有物品字段与归档状态",
+    "en": "All item fields and archive status"
+  },
+  "backup.export.check2": {
+    "zh-CN": "相关记录与凭证原件",
+    "en": "Related records and original documents"
+  },
+  "backup.export.check3": {
+    "zh-CN": "逐项内容校验，可重新导入",
+    "en": "Verified content, ready to restore"
+  },
+  "backup.export.note": {
+    "zh-CN": "备份是私密原始资料，请妥善存放。账户密码、恢复密钥、交接链接和日历订阅不随物品备份转移。",
+    "en": "Keep this private archive somewhere secure. Passwords, recovery keys, handoff links and calendar subscriptions are not transferred."
+  },
+  "backup.export.prepare": {
+    "zh-CN": "整理完整备份",
+    "en": "Create full backup"
+  },
+  "backup.export.download": {
+    "zh-CN": "下载 ZIP",
+    "en": "Download ZIP"
+  },
+  "backup.export.ready": {
+    "zh-CN": "备份文件已准备好",
+    "en": "Backup ready"
+  },
+  "backup.restore.title": {
+    "zh-CN": "恢复个人档案",
+    "en": "Restore personal archive"
+  },
+  "backup.restore.intro": {
+    "zh-CN": "选择此前从物续笺导出的个人备份。先核对完整性和内容规模，再恢复到没有物品的账户。",
+    "en": "Choose a Foliorill backup. Verify its contents before restoring to an empty account."
+  },
+  "backup.restore.step1": {
+    "zh-CN": "选择此前导出的 ZIP 文件",
+    "en": "Choose a previously exported ZIP"
+  },
+  "backup.restore.step2": {
+    "zh-CN": "核对物品、记录及原件数量",
+    "en": "Review item, record and original document counts"
+  },
+  "backup.restore.step3": {
+    "zh-CN": "确认恢复到空白的当前账户",
+    "en": "Confirm restoration to the empty current account"
+  },
+  "backup.restore.note": {
+    "zh-CN": "如网络中断，请保留原备份文件。连接恢复后重新核对账户资料，在同一浏览器登录相同账户，再选回原文件继续。不会覆盖现有档案。",
+    "en": "Keep the original backup if the connection drops. When it returns, verify the account, sign in to the same account in this browser and select the same file to resume. Existing records are not overwritten."
+  },
+  "backup.restore.choose": {
+    "zh-CN": "选择个人备份 ZIP",
+    "en": "Choose personal backup ZIP"
+  },
+  "backup.restore.support": {
+    "zh-CN": "支持物续笺个人归档 v1 和 v2",
+    "en": "Supports Foliorill personal archive v1 and v2"
+  },
+  "backup.restore.file": {
+    "zh-CN": "选择文件",
+    "en": "Choose file"
+  },
+  "backup.restore.verified": {
+    "zh-CN": "归档内容已核对",
+    "en": "Archive verified"
+  },
+  "backup.preview.items": {
+    "zh-CN": "物品",
+    "en": "Items"
+  },
+  "backup.preview.archived": {
+    "zh-CN": "已归档",
+    "en": "Archived"
+  },
+  "backup.preview.events": {
+    "zh-CN": "记录",
+    "en": "Records"
+  },
+  "backup.preview.docs": {
+    "zh-CN": "原件",
+    "en": "Originals"
+  },
+  "backup.restore.confirm": {
+    "zh-CN": "确认将已核对的资料恢复到当前账户。",
+    "en": "Restore the verified archive to the current account."
+  },
+  "backup.restore.button": {
+    "zh-CN": "恢复到当前账户",
+    "en": "Restore to this account"
+  },
+  "backup.restore.discard": {
+    "zh-CN": "放弃未开始的恢复",
+    "en": "Discard unstarted restore"
+  },
+  "backup.operation.label": {
+    "zh-CN": "资料处理状态",
+    "en": "Operation status"
+  },
+  "backup.operation.pause": {
+    "zh-CN": "暂停",
+    "en": "Pause"
+  },
+  "backup.help.title": {
+    "zh-CN": "备份包含什么？哪些内容不会迁移？",
+    "en": "What is included in a backup? What is not transferred?"
+  },
+  "backup.help.body": {
+    "zh-CN": "个人备份保留物品、凭证、关联记录和归档状态。恢复后的物品属于目标账户，拥有新的记录编号。站点账号、密码、设备会话、已发布的交接链接以及日历订阅地址分别由所属站点管理，不会复制。",
+    "en": "A personal backup keeps items, documents, related records and archive status. Restored items belong to the destination account and receive new record IDs. Site accounts, passwords, sessions, published handoff links and calendar subscriptions are managed separately and are not copied."
+  },
+  "backup.help.cli": {
+    "zh-CN": "如果你的浏览器不支持必要的文件功能，也可以使用开源发行包随附的个人归档命令行工具。",
+    "en": "If your browser lacks the required file features, use the personal archive command-line tool included with the open-source release."
+  },
+  "backup.account.changed": {
+    "zh-CN": "登录状态已改变。请返回当前账户后继续。 ",
+    "en": "The sign-in session changed. Return to the current account to continue. "
+  },
+  "backup.reopen": {
+    "zh-CN": "重新打开",
+    "en": "Reopen"
+  },
+  "backup.read.serverLimit": {
+    "zh-CN": "服务器返回的数据超过支持范围。",
+    "en": "Server response exceeds the supported size."
+  },
+  "backup.read.limit": {
+    "zh-CN": "资料超过支持范围。",
+    "en": "Data exceeds the supported size."
+  },
+  "backup.account.reopen": {
+    "zh-CN": "请重新打开当前账户。",
+    "en": "Reopen the current account."
+  },
+  "backup.request.address": {
+    "zh-CN": "地址无效。",
+    "en": "Invalid address."
+  },
+  "backup.request.timeout": {
+    "zh-CN": "连接超时，请检查网络后重试。",
+    "en": "Connection timed out. Check your network and try again."
+  },
+  "backup.request.network": {
+    "zh-CN": "网络连接中断，请检查网络后重试。",
+    "en": "Connection interrupted. Check your network and try again."
+  },
+  "backup.account.changedShort": {
+    "zh-CN": "登录状态已改变。",
+    "en": "The sign-in session changed."
+  },
+  "backup.request.failed": {
+    "zh-CN": "操作暂未完成，请重试。",
+    "en": "The operation did not complete. Try again."
+  },
+  "backup.request.invalid": {
+    "zh-CN": "服务器返回的资料格式异常。",
+    "en": "The server returned an invalid data format."
+  },
+  "backup.progress.count": {
+    "zh-CN": "{done} / {total} 件",
+    "en": "{done} / {total} items"
+  },
+  "backup.inventory.checking": {
+    "zh-CN": "正在核对账户资料…",
+    "en": "Verifying account data…"
+  },
+  "backup.inventory.failed": {
+    "zh-CN": "暂时无法核对账户资料。连接恢复后可重新核对。",
+    "en": "Could not verify account data. Try again when the connection returns."
+  },
+  "backup.restore.target": {
+    "zh-CN": "目标：{email} · {status}",
+    "en": "Destination: {email} · {status}"
+  },
+  "backup.restore.targetUnknown": {
+    "zh-CN": "账户资料尚未核对",
+    "en": "Account data not verified"
+  },
+  "backup.restore.targetResume": {
+    "zh-CN": "继续上次恢复",
+    "en": "Resume previous restore"
+  },
+  "backup.restore.targetOther": {
+    "zh-CN": "有未完成的其他恢复，请重新选取上次的文件",
+    "en": "An unfinished restore exists. Select its original file."
+  },
+  "backup.restore.targetNotEmpty": {
+    "zh-CN": "当前账户已有 {count} 件物品，需使用空账户",
+    "en": "This account already has {count} items. An empty account is required."
+  },
+  "backup.restore.targetNotEmpty.one": {
+    "zh-CN": "当前账户已有 {count} 件物品，需使用空账户",
+    "en": "This account already has {count} item. An empty account is required."
+  },
+  "backup.restore.targetBrowser": {
+    "zh-CN": "请使用支持安全文件操作的最新版浏览器，或使用命令行工具。",
+    "en": "Use a current browser with safe file operations, or the command-line tool."
+  },
+  "backup.restore.targetEmpty": {
+    "zh-CN": "空账户，已准备恢复",
+    "en": "Empty account, ready to restore"
+  },
+  "backup.resume.unknown": {
+    "zh-CN": "恢复进度已保留。重新核对账户资料后，可继续原备份文件。",
+    "en": "Restore progress is kept. Verify account data before resuming the original file."
+  },
+  "backup.resume.discard": {
+    "zh-CN": "上次恢复尚未建立任何档案。可以选回原文件继续，也可以放弃本机恢复进度。",
+    "en": "The previous restore has not created any items. Resume with the original file or discard local restore progress."
+  },
+  "backup.resume.continue": {
+    "zh-CN": "发现此账户上次的恢复进度。请选回同一份备份文件继续。",
+    "en": "Previous restore progress found. Select the same backup file to continue."
+  },
+  "backup.inventory.invalid": {
+    "zh-CN": "账户资料格式不正确。",
+    "en": "Account data has an invalid format."
+  },
+  "backup.operation.paused": {
+    "zh-CN": "本次处理已暂停。可在同一账户选择原归档继续恢复。",
+    "en": "Operation paused. To resume restoration, select the original archive in this account."
+  },
+  "backup.export.start": {
+    "zh-CN": "开始读取资料",
+    "en": "Reading data"
+  },
+  "backup.export.filename": {
+    "zh-CN": "Foliorill-个人归档-{date}.zip",
+    "en": "Foliorill-personal-archive-{date}.zip"
+  },
+  "backup.export.items": {
+    "zh-CN": "{count} 件物品",
+    "en": "{count} items"
+  },
+  "backup.export.items.one": {
+    "zh-CN": "{count} 件物品",
+    "en": "{count} item"
+  },
+  "backup.export.events": {
+    "zh-CN": "{count} 条记录",
+    "en": "{count} records"
+  },
+  "backup.export.events.one": {
+    "zh-CN": "{count} 条记录",
+    "en": "{count} record"
+  },
+  "backup.export.docs": {
+    "zh-CN": "{count} 份原件",
+    "en": "{count} originals"
+  },
+  "backup.export.docs.one": {
+    "zh-CN": "{count} 份原件",
+    "en": "{count} original"
+  },
+  "backup.export.complete": {
+    "zh-CN": "完整备份已生成，请点击「下载 ZIP」保存。",
+    "en": "Full backup ready. Choose Download ZIP to save it."
+  },
+  "backup.restore.readZip": {
+    "zh-CN": "读取 ZIP 清单",
+    "en": "Reading ZIP manifest"
+  },
+  "backup.restore.integrity": {
+    "zh-CN": "完整性检查通过 · {docs}（{size}）",
+    "en": "Integrity check passed · {docs} ({size})"
+  },
+  "backup.restore.lock": {
+    "zh-CN": "另一个页面正在恢复档案，请结束后再试。",
+    "en": "Another page is restoring an archive. Finish that operation and try again."
+  },
+  "backup.restore.existing": {
+    "zh-CN": "账户已有恢复资料，请继续原备份文件。",
+    "en": "Restored data already exists. Resume the original backup."
+  },
+  "backup.restore.discarded": {
+    "zh-CN": "已清除本机未开始的恢复进度，可以重新选择备份文件。",
+    "en": "Unstarted restore progress cleared. You can choose another backup file."
+  },
+  "backup.restore.checkTarget": {
+    "zh-CN": "核对恢复目标",
+    "en": "Verifying restore destination"
+  },
+  "backup.restore.accountLock": {
+    "zh-CN": "此账户已在另一页面恢复档案，请先结束该操作。",
+    "en": "This account is restoring an archive in another tab. Finish that operation first."
+  },
+  "backup.restore.completed": {
+    "zh-CN": "恢复完成：已逐项核对 {items}、{events}和{docs}。",
+    "en": "Restore complete: verified {items}, {events} and {docs}."
+  },
+  "backup.restore.open": {
+    "zh-CN": "打开物品库 ↗",
+    "en": "Open item library ↗"
+  },
+  "backup.account.failed": {
+    "zh-CN": "暂时无法连接账户服务。请检查网络后重试。 ",
+    "en": "Could not connect to the account service. Check your network and try again. "
+  },
+  "backup.language.blocked": {
+    "zh-CN": "请先完成或暂停当前资料操作，再切换界面语言。",
+    "en": "Finish or pause the current data operation before changing the interface language."
+  }
+}

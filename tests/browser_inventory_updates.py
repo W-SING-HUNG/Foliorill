@@ -9,7 +9,7 @@ PDF=b"%PDF-1.4\n% purchase\n%%EOF\n"
 
 def check(browser,origin):
     for width,height,touch in ((320,568,True),(820,1180,True),(1440,900,False)):
-        ctx=browser.new_context(viewport={'width':width,'height':height},has_touch=touch,is_mobile=touch,reduced_motion='reduce')
+        ctx=browser.new_context(locale="zh-CN",viewport={'width':width,'height':height},has_touch=touch,is_mobile=touch,reduced_motion='reduce')
         try:
             page=ctx.new_page(); other=ctx.new_page()
             def post(path,data=None,multipart=None):

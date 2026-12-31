@@ -1,9 +1,10 @@
 import * as motion from './public-motion.js';
+import {t, region, formatCivilDate, onLocaleChange} from './locale.js';
 (() => {
-  const phases = [
-    {view:"/demo?view=record",type:"购买与保修",focus:"购买记录",date:"09.12",desc:"2026 · 收据已保存",listTitle:"档案里的资料",listStatus:"3 项信息",rows:[["购买商家","山间器物店"],["保修截止","2028.09.11"],["购买凭证","收据.png"]],caption:"收齐资料，有需要时直接查",link:"体验购买档案",symbol:"M22 19h20v26H22zM26 26h12M26 32h12M26 38h8"},
-    {view:"/demo#service-kit",type:"售后资料",focus:"本次问题",date:"维修",desc:"快门异常 · 两项资料已选",listTitle:"本次售后资料单",listStatus:"2 项已选",rows:[["型号","F35-S"],["购买日期","2026.09.12"],["原始凭证","自行选择是否附上"]],caption:"把这次需要的材料交给客服",link:"体验售后资料单",symbol:"M20 24h24v21H20zM26 17h12v10H26zM25 33l3 3 6-7M25 40h14"},
-    {view:"/demo?view=handoff",type:"物品交接",focus:"交接范围",date:"03 项",desc:"示例 · 可选择要分享的字段",listTitle:"接收人能看见的资料",listStatus:"名称始终显示",rows:[["分类","数码电子"],["品牌","拾光"],["型号","F35-S"]],caption:"转手时只给对方用得上的信息",link:"体验物品交接",symbol:"M24 37l-4 4a6 6 0 0 1-8-8l9-9a6 6 0 0 1 8 0m11 3 4-4a6 6 0 0 1 8 8l-9 9a6 6 0 0 1-8 0M25 38l14-14"}
+  const phases = () => [
+    {view:"/demo?view=record",type:t("public.home.purchase.warranty"),focus:t("public.home.purchase.record"),date:region()==="zh-CN"?"09.12":new Intl.DateTimeFormat(region(),{month:"short",day:"numeric",timeZone:"UTC"}).format(new Date("2026-09-12T00:00:00Z")),desc:t("public.home.2026.receipt.saved"),listTitle:t("public.home.record.details"),listStatus:t("public.home.3.details"),rows:[[t("public.field.merchant"),t("public.sample.shop")],[t("public.field.warranty"),formatCivilDate("2028-09-11")],[t("public.field.receipt"),t("public.home.receipt.png")]],caption:t("public.home.everything.ready.when.you.need.it"),link:t("public.home.try.an.item.record"),symbol:"M22 19h20v26H22zM26 26h12M26 32h12M26 38h8"},
+    {view:"/demo#service-kit",type:t("public.tab.service"),focus:t("public.home.phaseProblem"),date:t("public.kind.repair"),desc:t("public.home.phaseProblemDetails"),listTitle:t("public.home.phaseServiceTitle"),listStatus:t("public.home.phaseSelected"),rows:[[t("public.field.model"),"F35-S"],[t("public.field.purchaseDate"),formatCivilDate("2026-09-12")],[t("public.home.phaseOriginal"),t("public.home.phaseOptional")]],caption:t("public.home.phaseServiceCaption"),link:t("public.home.try.a.service.packet.60a22b"),symbol:"M20 24h24v21H20zM26 17h12v10H26zM25 33l3 3 6-7M25 40h14"},
+    {view:"/demo?view=handoff",type:t("public.tab.handoff"),focus:t("public.home.phaseHandoffScope"),date:t("public.home.phaseHandoffCount"),desc:t("public.home.phaseHandoffDetails"),listTitle:t("public.home.phaseRecipientDetails"),listStatus:t("public.home.phaseNameAlways"),rows:[[t("public.field.category"),t("public.sample.category")],[t("public.field.brand"),t("public.sample.brand")],[t("public.field.model"),"F35-S"]],caption:t("public.home.phaseHandoffCaption"),link:t("public.home.try.an.item.handoff"),symbol:"M24 37l-4 4a6 6 0 0 1-8-8l9-9a6 6 0 0 1 8 0m11 3 4-4a6 6 0 0 1 8 8l-9 9a6 6 0 0 1-8 0M25 38l14-14"}
   ];
   const controls=[...document.querySelectorAll("[data-phase]")],panel=document.querySelector("#scene-panel"),figure=document.querySelector(".object-hero");
   if(!controls.length||!panel)return;
@@ -28,7 +29,7 @@ import * as motion from './public-motion.js';
   if(typeof ResizeObserver==='function')new ResizeObserver(()=>markerAt(controls[current])).observe(strip);
   const set=(id,value)=>{document.getElementById(id).textContent=value};
   function choose(index,focus=false,initial=false){
-    const state=phases[index];if(!state)return;
+    const state=phases()[index];if(!state)return;
     const previous=current,changed=index!==current;current=index;
     controls.forEach((tab,n)=>{tab.setAttribute("aria-selected",String(n===index));tab.tabIndex=n===index?0:-1});
     figure.dataset.phaseCurrent=String(index);panel.setAttribute("aria-labelledby",controls[index].id);markerAt(controls[index],changed&&!initial);
@@ -52,4 +53,5 @@ import * as motion from './public-motion.js';
   }
   controls.forEach((tab,i)=>{tab.addEventListener("click",()=>choose(i));tab.addEventListener("keydown",e=>{let n=null;if(e.key==="ArrowLeft")n=(i+2)%3;else if(e.key==="ArrowRight")n=(i+1)%3;else if(e.key==="Home")n=0;else if(e.key==="End")n=2;if(n!==null){e.preventDefault();choose(n,true)}})});
   choose(0,false,true);
+  onLocaleChange(()=>{motion.cancelWithin(panel);choose(current,false,true);});
 })();

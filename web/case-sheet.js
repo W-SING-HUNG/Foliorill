@@ -1,7 +1,8 @@
 // A service sheet is assembled in this tab; its contents are chosen by the owner.
 import { play, enter, cancelWithin, reduced } from "./motion-runtime.js";
 import { mountReceiptReader } from "./receipt-reader.js";
-import { mountRecordSearch, recordSearchState } from "./event-search.js";
+import { mountRecordSearch, recordSearchState, recordKindLabel } from "./event-search.js";
+import { t, locale, region, formatCivilDate, formatAmount, onLocaleChange, guardLocaleChange } from "./locale.js";
 const html = (value) =>
   String(value ?? "").replace(
     /[&<>"']/g,
@@ -10,23 +11,14 @@ const html = (value) =>
         ch
       ],
   );
-const purposes = {
-  repair: "维修",
-  return: "退货",
-  exchange: "换货",
-  other: "其他售后",
-};
-const fields = {
-  brand: "品牌",
-  model: "型号",
-  category: "分类",
-  purchased_on: "购买日期",
-  warranty_until: "保修截止日",
-  return_until: "退货截止日",
-  merchant: "商家",
-  serial: "序列号",
-  price: "购买价格",
-};
+// These are stable protocol values; only the visible labels are localized.
+const purposes = ["repair","return","exchange","other"];
+const fields = ["brand","model","category","purchased_on","warranty_until","return_until","merchant","serial","price"];
+const purposeLabel=(key,language=locale())=>t("service.purpose."+key,{},language);
+const fieldLabel=(key,language=locale())=>t("service.field."+key,{},language);
+const outputLanguage=state=>state.outputLanguage==="auto"||!state.outputLanguage?locale():state.outputLanguage;
+const h=(key,args={},language=locale())=>html(t(key,args,language));
+const quantity=(key,count)=>t(key+(count===1?".one":""),{count});
 const included = (value) => value != null && String(value).trim() !== "";
 const date = (value) => String(value || "").slice(0, 10);
 const today = () => {
@@ -46,18 +38,28 @@ const labelFor = (item, key) => {
   }
   return String(item[key]);
 };
+// Regional formatting is presentation-only. The packet contract intentionally uses
+// unambiguous ISO civil dates and exact decimal currency codes in both languages.
+const editorDate=value=>region()==="zh-CN"?date(value):formatCivilDate(date(value),date(value));
+const editorLabelFor=(item,key)=>{
+  if(!included(item[key]))return "";
+  if(["purchased_on","warranty_until","return_until"].includes(key))return editorDate(item[key]);
+  if(key==="price"&&region()!=="zh-CN")return formatAmount(item.price,item.currency||"CNY",{currencyDisplay:"code"});
+  return labelFor(item,key);
+};
 const bytes = (n) =>
   n >= 1048576
     ? (n / 1048576).toFixed(1) + " MB"
     : Math.ceil((n || 0) / 1024) + " KB";
 const idHash = (id) => "#item/" + encodeURIComponent(id);
-const safeFile = (value) =>
+const safeFile = (value,language=locale()) =>
   String(value)
     .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, "-")
     .slice(0, 72)
-    .trim() || "物品";
+    .trim() || t("case.itemFallback",{},language);
 const initial = (item) => ({
   purpose: "repair",
+  outputLanguage:"auto",
   description: "",
   request: "",
   fields: new Set(
@@ -100,16 +102,16 @@ function choice(type, key, title, meta, state) {
   );
 }
 const prose = (value) => value.replace(/\r\n?/g, "\n").normalize("NFC").trim();
-const notes = (s) =>
+const notes = (s,language=outputLanguage(s)) =>
   [
-    prose(s.description) && ["情况说明", prose(s.description)],
-    prose(s.request) && ["希望的处理方式", prose(s.request)],
+    prose(s.description) && [t("service.document.description",{},language), prose(s.description)],
+    prose(s.request) && [t("service.document.request",{},language), prose(s.request)],
   ].filter(Boolean);
-function selection(item, state) {
-  const keys = Object.keys(fields).filter(
+function selection(item, state, language=outputLanguage(state)) {
+  const keys = fields.filter(
     (k) => state.fields.has(k) && included(item[k]),
   );
-  const facts = keys.map((k) => [fields[k], labelFor(item, k)]);
+  const facts = keys.map((k) => [fieldLabel(k,language), labelFor(item, k)]);
   const events = (item.events || [])
     .filter((e) => state.event_ids.has(e.id))
     .slice()
@@ -120,63 +122,65 @@ function selection(item, state) {
   return { keys, facts, events, files };
 }
 function asText(item, state) {
-  const { facts, events, files } = selection(item, state);
+  const language=outputLanguage(state);
+  const { facts, events, files } = selection(item, state,language);
   return (
     [
-      "售后资料单 · " + purposes[state.purpose],
+      t("service.document.titlePurpose",{purpose:purposeLabel(state.purpose,language)},language),
       item.name,
-      "整理日期：" + today(),
-      ...notes(state).map(([k, v]) => "\n" + k + "\n" + v),
+      t("service.document.date",{date:today()},language),
+      ...notes(state,language).map(([k, v]) => "\n" + k + "\n" + v),
       ...(facts.length
-        ? ["\n物品资料", ...facts.map(([k, v]) => k + "：" + v)]
+        ? ["\n"+t("service.document.facts",{},language), ...facts.map(([label,value]) => t("service.document.fact",{label,value},language))]
         : []),
       ...(events.length
         ? [
-            "\n相关记录",
-            ...events.map((e) => [date(e.date), e.kind, e.title].join(" · ")),
+            "\n"+t("service.document.records",{},language),
+            ...events.map((e) => [date(e.date), recordKindLabel(e.kind,language), e.title].join(" · ")),
           ]
         : []),
-      ...(files.length ? ["\n随附原件", ...files.map((f) => f.name)] : []),
+      ...(files.length ? ["\n"+t("service.document.files",{},language), ...files.map((f) => f.name)] : []),
     ].join("\n") + "\n"
   );
 }
 function sheet(item, state) {
-  const { keys, facts, events, files } = selection(item, state);
+  const language=outputLanguage(state);
+  const { keys, facts, events, files } = selection(item, state,language);
   return (
-    '<div class="case-paper-cap"><span class="case-logotype"><img src="/assets/mark.svg" alt="" width="21" height="21">物续笺</span><span lang="en">SERVICE SHEET</span></div>' +
-    '<div class="case-document-title"><span>售后资料单</span><strong data-sheet-key="purpose">' +
-    html(purposes[state.purpose]) +
+    '<div class="case-paper-cap"><span class="case-logotype"><img src="/assets/mark.svg" alt="" width="21" height="21">'+h("service.document.brand",{},language)+'</span><span lang="en">SERVICE PACKET</span></div>' +
+    '<div class="case-document-title"><span>'+h("service.document.title",{},language)+'</span><strong data-sheet-key="purpose">' +
+    html(purposeLabel(state.purpose,language)) +
     '</strong></div><h2 class="case-doc-item">' +
     html(item.name) +
     "</h2>" +
-    notes(state)
+    notes(state,language)
       .map(
         ([k, v], n) =>
           '<div class="case-doc-section" data-sheet-key="note:' + n + '"><h3>' +
-          k +
+          html(k) +
           "</h3><p>" +
           html(v) +
           "</p></div>",
       )
       .join("") +
     (facts.length
-      ? '<div class="case-doc-section"><h3 data-sheet-key="heading:facts">物品资料</h3><dl class="case-facts">' +
+      ? '<div class="case-doc-section"><h3 data-sheet-key="heading:facts">'+h("service.document.facts",{},language)+'</h3><dl class="case-facts">' +
         facts
           .map(
-            ([k, v], n) => '<div data-sheet-key="fields:'+ html(keys[n]) +'"><dt>' + k + "</dt><dd>" + html(v) + "</dd></div>",
+            ([k, v], n) => '<div data-sheet-key="fields:'+ html(keys[n]) +'"><dt>' + html(k) + "</dt><dd>" + html(v) + "</dd></div>",
           )
           .join("") +
         "</dl></div>"
       : "") +
     (events.length
-      ? '<div class="case-doc-section"><h3 data-sheet-key="heading:events">相关记录 <span>' +
+      ? '<div class="case-doc-section"><h3 data-sheet-key="heading:events">'+h("service.document.records",{},language)+' <span>' +
         events.length +
         "</span></h3><ol>" +
         events
           .map(
             (e) =>
               '<li data-sheet-key="event_ids:' + html(e.id) + '"><small>' +
-              html([date(e.date), e.kind].filter(Boolean).join(" · ")) +
+              html([date(e.date), recordKindLabel(e.kind,language)].filter(Boolean).join(" · ")) +
               "</small><span>" +
               html(e.title) +
               "</span></li>",
@@ -185,7 +189,7 @@ function sheet(item, state) {
         "</ol></div>"
       : "") +
     (files.length
-      ? '<div class="case-doc-section"><h3 data-sheet-key="heading:files">随附原件 <span>' +
+      ? '<div class="case-doc-section"><h3 data-sheet-key="heading:files">'+h("service.document.files",{},language)+' <span>' +
         files.length +
         "</span></h3><ul>" +
         files
@@ -200,8 +204,8 @@ function sheet(item, state) {
           .join("") +
         "</ul></div>"
       : "") +
-    '<div class="case-paper-foot" data-sheet-key="footer"><span lang="en">Foliorill</span><span>整理日期：' +
-    today() +
+    '<div class="case-paper-foot" data-sheet-key="footer"><span lang="en">Foliorill</span><span>' +
+    h("service.document.date",{date:today()},language) +
     "</span></div>"
   );
 }
@@ -213,36 +217,52 @@ function unavailableSelections(item,state) {
   };
 }
 function removalText({fields,events,files}) {
-  return [fields&&fields+" 项已选物品资料",events&&events+" 条已选记录",files&&files+" 份已选原件"].filter(Boolean).join("、");
+  const values=[fields&&quantity("case.removed.fields",fields),events&&quantity("case.removed.events",events),
+    files&&quantity("case.removed.files",files)].filter(Boolean);
+  return values.join(locale()==="en"?", ":"、");
 }
-function revisionChangeLines(before,after,state) {
-  const lines=[];
-  if(before.name!==after.name)lines.push("物品名称："+before.name+" → "+after.name);
+function revisionChanges(before,after,state) {
+  const changes=[];
+  if(before.name!==after.name)changes.push({key:"case.change.name",args:{before:before.name,after:after.name}});
   for(const key of state.fields){
     const old=labelFor(before,key),next=labelFor(after,key);
-    if(old!==next)lines.push(fields[key]+"："+(old||"未填写")+" → "+(next||"已移除"));
+    if(old!==next)changes.push({field:key,before:old,after:next});
   }
   for(const id of state.event_ids){
     const old=(before.events||[]).find(record=>record.id===id),next=(after.events||[]).find(record=>record.id===id);
     if(!old)continue;
-    const describe=record=>record.title+"（"+[date(record.date),record.kind].filter(Boolean).join(" · ")+"）";
-    if(!next)lines.push("已移除记录："+describe(old));
-    else if(describe(old)!==describe(next)){
-      const parts=[old.title===next.title?old.title:old.title+" → "+next.title];
-      if(old.date!==next.date)parts.push("日期 "+date(old.date)+" → "+date(next.date));
-      if(old.kind!==next.kind)parts.push("类型 "+old.kind+" → "+next.kind);
-      lines.push("记录："+parts.join("；"));
+    if(!next)changes.push({removedRecord:{title:old.title,date:date(old.date),kind:old.kind}});
+    else if(old.title!==next.title||old.date!==next.date||old.kind!==next.kind){
+      changes.push({record:{before:old.title,after:next.title,
+        date:old.date!==next.date?{before:date(old.date),after:date(next.date)}:null,
+        kind:old.kind!==next.kind?{before:old.kind,after:next.kind}:null}});
     }
   }
   for(const id of state.attachment_ids){
     const old=(before.attachments||[]).find(file=>file.id===id),next=(after.attachments||[]).find(file=>file.id===id);
     if(!old)continue;
     const same=(before.attachments||[]).filter(file=>file.name===old.name);
-    const label=old.name+(same.length>1?"（同名 "+(same.findIndex(file=>file.id===id)+1)+"/"+same.length+"）":"");
-    if(!next)lines.push("已移除原件："+label);
-    else if(next.name!==old.name||next.size!==old.size||next.mime!==old.mime)lines.push("原件："+label+" → "+next.name);
+    const details={before:old.name,number:same.findIndex(file=>file.id===id)+1,total:same.length};
+    if(!next)changes.push({fileRemoved:details});
+    else if(next.name!==old.name||next.size!==old.size||next.mime!==old.mime)changes.push({file:{...details,after:next.name}});
   }
-  return lines;
+  return changes;
+}
+function changeText(change){
+  if(change.key)return t(change.key,change.args);
+  if(change.field)return t("case.change.field",{label:fieldLabel(change.field),
+    before:change.before||t("case.change.empty"),after:change.after||t("case.change.removed")});
+  if(change.removedRecord){const r=change.removedRecord;
+    return t("case.change.recordRemoved",{record:t("case.change.recordDescription",{title:r.title,details:[r.date,recordKindLabel(r.kind)].filter(Boolean).join(" · ")})});
+  }
+  if(change.record){const r=change.record,parts=[r.before===r.after?r.before:r.before+" → "+r.after];
+    if(r.date)parts.push(t("case.change.date",r.date));
+    if(r.kind)parts.push(t("case.change.kind",{before:recordKindLabel(r.kind.before),after:recordKindLabel(r.kind.after)}));
+    return t("case.change.record",{changes:parts.join(locale()==="en"?"; ":"；")});
+  }
+  const f=change.fileRemoved||change.file;
+  const name=f.before+(f.total>1?(locale()==="en"?" (":"（")+t("case.duplicate",f)+(locale()==="en"?")":"）"):"");
+  return change.fileRemoved?t("case.change.fileRemoved",{name}):t("case.change.file",{before:name,after:f.after});
 }
 function caseControlKey(node,root) {
   if (!node || !root.contains(node)) return null;
@@ -270,7 +290,7 @@ function captureCasePosition(root) {
   const range=key&&typeof active.selectionStart==="number"?[active.selectionStart,active.selectionEnd,active.selectionDirection]:null;
   return {y:scrollY,anchor,anchorKey:caseControlKey(anchor,root),top:anchor?.getBoundingClientRect().top,
     focusKey:key,range,paperScroll:root.querySelector("#case-paper")?.scrollTop||0,
-    outputReview:!!active?.closest(".case-revision-output")};
+    outputReview:!!active?.closest(".case-revision-output"),diffExpanded:root.querySelector(".case-revision-diff")?.open};
 }
 function preserveCaseAnchor(root,mark,replaced=false) {
   const anchor=replaced?caseControl(root,mark.anchorKey):mark.anchor;
@@ -313,7 +333,7 @@ export function mountServiceSheet({
   const state = draft.state;
   const reconcile = () => {
     for (const [set, vals] of [
-      ["fields", Object.keys(fields).filter((k) => included(item[k]))],
+      ["fields", fields.filter((k) => included(item[k]))],
       ["event_ids", (item.events || []).map((x) => x.id)],
       ["attachment_ids", (item.attachments || []).map((x) => x.id)],
     ]) {
@@ -326,7 +346,7 @@ export function mountServiceSheet({
     '<h2 class="case-section-title"><span aria-hidden="true">' +
     n +
     "</span>" +
-    title +
+    html(title) +
     "</h2>";
   let view = "edit",
     busy = false,
@@ -334,7 +354,7 @@ export function mountServiceSheet({
     staged = null,
     missing = false,
     unavailable = false,
-    appliedNotice = "",
+    appliedNotice = null,
     appliedChanges = [],
     retrying = false,
     disposed = false,
@@ -379,23 +399,23 @@ export function mountServiceSheet({
     if(fresh.updated_at<latestRevision())return false;
     const same=fresh.updated_at===latestRevision(),wasUnavailable=unavailable,firstUpdate=!staged&&!same;
     unavailable=false;
-    if(!same){staged=fresh;appliedNotice="";appliedChanges=[];}
+    if(!same){staged=fresh;appliedNotice=null;appliedChanges=[];}
     if(!same||wasUnavailable)updateNotice();
-    if(firstUpdate)announceRevision("档案有更新，核对后再输出。");
+    if(firstUpdate)announceRevision(t("case.notify.update"));
     return !same;
   }
   function markMissing(){
     if(!alive())return;
     const firstMissing=!missing;
-    missing=true;staged=null;unavailable=false;appliedNotice="";appliedChanges=[];
+    missing=true;staged=null;unavailable=false;appliedNotice=null;appliedChanges=[];
     updateNotice();
-    if(firstMissing)announceRevision("档案已移除，填写的资料仍保留。");
+    if(firstMissing)announceRevision(t("case.notify.missing"));
   }
   function markUnavailable(){
     if(!alive()||missing)return;
     const firstUnavailable=!unavailable&&!staged;
     unavailable=true;updateNotice();
-    if(firstUnavailable)announceRevision("暂未同步档案，当前填写仍保留。");
+    if(firstUnavailable)announceRevision(t("case.notify.unavailable"));
   }
   async function retryRevision(){
     if(!alive()||retrying||missing)return;
@@ -410,13 +430,12 @@ export function mountServiceSheet({
   function applyFresh(fresh,{conflict=false}={}) {
     if(!alive()||missing||!fresh||fresh.id!==item.id||fresh.updated_at<latestRevision())return false;
     const mark=live?.root?captureCasePosition(live.root):null;
-    const removed=removalText(unavailableSelections(fresh,state));
-    appliedChanges=revisionChangeLines(item,fresh,state);
+    const removed=unavailableSelections(fresh,state);
+    appliedChanges=revisionChanges(item,fresh,state);
     item=fresh;staged=null;unavailable=false;
     refresh(fresh);
     reconcile();
-    appliedNotice=removed?"已保留你的填写及仍可用的选择；"+removed+"已从资料单移除。":
-      "已保留你的填写及所选资料。请核对最新内容。";
+    appliedNotice=removed;
     reviewRequired=conflict;
     draw();
     if(mark&&live?.root)preserveCaseAnchor(live.root,mark,true);
@@ -429,7 +448,7 @@ export function mountServiceSheet({
     previewFile=null;
     oldSignal = new AbortController();
     const { signal } = oldSignal;
-    const fs = Object.entries(fields).filter(([k]) => included(item[k]));
+    const fs = fields.filter(k => included(item[k])).map(k=>[k,fieldLabel(k)]);
     const events = (item.events || [])
       .slice()
       .sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -438,11 +457,11 @@ export function mountServiceSheet({
       ? '<div class="case-field-options">' +
         fs
           .map(([k, name]) =>
-            choice("fields", k, name, labelFor(item, k), state),
+            choice("fields", k, name, editorLabelFor(item, k), state),
           )
           .join("") +
         "</div>"
-      : '<p class="case-note">物品名称已列入资料单。需要品牌或保修日期时，可先在物品档案中补充。</p>';
+      : '<p class="case-note">'+h("case.noFields")+'</p>';
     const fileNames = new Map();
     for (const file of files) {
       if (!fileNames.has(file.name)) fileNames.set(file.name, []);
@@ -452,18 +471,18 @@ export function mountServiceSheet({
       const ids = fileNames.get(f.name), order = ids.indexOf(f.id) + 1;
       return ids.length === 1
         ? { tag: "", downloadName: f.name }
-        : { tag: "同名 " + order + "/" + ids.length, downloadName: order + "-" + f.name };
+        : { tag: t("case.duplicate",{number:order,total:ids.length}), downloadName: order + "-" + f.name };
     };
     const fileChoice = (f) => {
       const { tag: duplicate } = checkNames(f);
       const meta = [duplicate, bytes(f.size)].filter(Boolean).join(" · ");
-      const action = f.mime === "application/pdf" ? "下载核对" : "查看";
-      const label = [action + "凭证：" + f.name, duplicate].filter(Boolean).join("，");
+      const action = f.mime === "application/pdf" ? t("case.file.downloadCheck") : t("case.file.view");
+      const label = [t("case.file.accessName",{action,name:f.name}), duplicate].filter(Boolean).join(locale()==="en"?", ":"，");
       return '<div class="case-file-choice">' +
         choice("attachment_ids", f.id, f.name, meta, state) +
         '<button type="button" class="case-peek" data-file="' + html(f.id) +
         '" aria-label="' + html(label) + '">' + icon(f.mime === "application/pdf" ? "download" : "eye") +
-        "<span>" + action + "</span></button></div>";
+        "<span>" + html(action) + "</span></button></div>";
     };
     main.innerHTML =
       '<div class="case-work" data-view="' +
@@ -472,80 +491,83 @@ export function mountServiceSheet({
       idHash(item.id) +
       '">' +
       icon("back") +
-      "返回物品档案</a>" +
-      '<header class="case-heading"><div><span class="eyebrow">FOLIORILL / AFTERCARE</span><h1>制作售后资料单</h1><p>把这次售后用到的资料整理好，交给商家或维修点。</p></div><span class="case-item-tag">' +
+      h("case.back") + "</a>" +
+      '<header class="case-heading"><div><span class="eyebrow">FOLIORILL / AFTERCARE</span><h1>'+h("case.heading")+'</h1><p>'+h("case.intro")+'</p></div><span class="case-item-tag">' +
       icon("paper") +
       "<span>" +
       html(item.name) +
       "</span></span></header>" +
-      '<section id="case-update" class="case-revision" hidden aria-label="档案更新"><div class="case-revision-copy"><div role="status" aria-live="polite" aria-atomic="true"><strong class="case-revision-title" tabindex="-1"></strong><p></p></div><details class="case-revision-diff" hidden><summary></summary><ul></ul></details></div><button type="button" class="btn btn-primary" data-case="review-update" hidden>核对更新</button><button type="button" class="btn" data-case="retry-update" hidden>重新读取</button><a class="btn" href="#items" hidden>返回物品库</a></section>' +
-      '<nav class="case-small-nav" aria-label="资料单视图"><button type="button" data-view-to="edit">填写资料</button><button type="button" data-view-to="proof">核对资料单</button></nav>' +
+      '<section id="case-update" class="case-revision" hidden aria-label="'+h("case.revision.label")+'"><div class="case-revision-copy"><div role="status" aria-live="polite" aria-atomic="true"><strong class="case-revision-title" tabindex="-1"></strong><p></p></div><details class="case-revision-diff" hidden><summary></summary><ul></ul></details></div><button type="button" class="btn btn-primary" data-case="review-update" hidden>'+h("case.revision.review")+'</button><button type="button" class="btn" data-case="retry-update" hidden>'+h("case.revision.retry")+'</button><a class="btn" href="#items" hidden>'+h("case.backLibrary")+'</a></section>' +
+      '<nav class="case-small-nav" aria-label="'+h("case.view.label")+'"><button type="button" data-view-to="edit">'+h("case.view.edit")+'</button><button type="button" data-view-to="proof">'+h("case.view.proof")+'</button></nav>' +
       '<div class="case-spread"><div class="case-editor" id="case-editor">' +
       '<section class="case-section">' +
-      numberTitle("01", "本次售后") +
-      '<fieldset class="case-purpose"><legend>办理事项</legend><div>' +
-      Object.entries(purposes)
+      numberTitle("01", t("case.section.purpose")) +
+      '<fieldset class="case-purpose"><legend>'+h("case.section.purposeLabel")+'</legend><div>' +
+      purposes
         .map(
-          ([key, title]) =>
+          (key) =>
             '<label><input type="radio" name="purpose" value="' +
             key +
             '"' +
             (state.purpose === key ? " checked" : "") +
             "><span>" +
-            title +
+            html(purposeLabel(key)) +
             "</span></label>",
         )
         .join("") +
       "</div></fieldset>" +
-      '<label class="case-text-label" for="case-description">问题描述 <span>选填</span></label><textarea id="case-description" class="case-write" rows="3" maxlength="2000" placeholder="例：右耳机充电后仍无法开机。">' +
+      '<label class="case-text-label" for="case-description">'+h("case.description")+' <span>'+h("case.optional")+'</span></label><textarea id="case-description" class="case-write" rows="3" maxlength="2000" placeholder="'+h("case.description.placeholder")+'">' +
       html(state.description) +
       "</textarea>" +
-      '<label class="case-text-label" for="case-request">希望如何处理 <span>选填</span></label><textarea id="case-request" class="case-write" rows="2" maxlength="1000" placeholder="例：请检查充电触点，确认是否可以更换。">' +
+      '<label class="case-text-label" for="case-request">'+h("case.request")+' <span>'+h("case.optional")+'</span></label><textarea id="case-request" class="case-write" rows="2" maxlength="1000" placeholder="'+h("case.request.placeholder")+'">' +
       html(state.request) +
       "</textarea></section>" +
       '<section class="case-section">' +
-      numberTitle("02", "随单资料") +
-      '<p class="case-note">物品名称会随单附上。勾选还需要提供的资料。</p>' +
+      numberTitle("02", t("case.section.materials")) +
+      '<p class="case-note">'+h("case.material.note")+'</p>' +
       fieldsBody +
       "</section>" +
       '<section class="case-section">' +
-      numberTitle("03", "凭证与记录") +
-      '<h3 class="case-sub">原始凭证 <span>' +
+      numberTitle("03", t("case.section.documents")) +
+      '<h3 class="case-sub">'+h("case.originals")+' <span>' +
       files.length +
       "</span></h3>" +
       (files.length
         ? '<div class="case-files">' +
           files.map(fileChoice).join("") +
           '</div><p class="case-note">' +
-          (files.some(f => f.mime === "application/pdf") ? 'PDF 可先下载打开核对。' : '') +
-          '只有勾选的原文件会放入资料包。</p><p class="case-file-message" role="status" aria-live="polite" aria-atomic="true"></p>'
-        : '<p class="case-note">这件物品还没有上传凭证。</p>') +
-      '<h3 class="case-sub">相关记录 <span>' +
+          (files.some(f => f.mime === "application/pdf") ? h("case.pdfHelp")+(locale()==="en"?" ":"") : '') +
+          h("case.fileHelp")+'</p><p class="case-file-message" role="status" aria-live="polite" aria-atomic="true"></p>'
+        : '<p class="case-note">'+h("case.noFiles")+'</p>') +
+      '<h3 class="case-sub">'+h("service.document.records")+' <span>' +
       events.length +
       "</span></h3>" +
       (events.length
-        ? '<div data-record-search></div><p class="case-note">列出日期、类型和标题；记录备注留在物品库。</p>'
-        : '<p class="case-note">这件物品还没有使用记录。</p>') +
-      '<button type="button" class="btn btn-primary case-mobile-next" data-view-to="proof">核对资料单 ' +
+        ? '<div data-record-search></div><p class="case-note">'+h("case.recordHelp")+'</p>'
+        : '<p class="case-note">'+h("case.noRecords")+'</p>') +
+      '<button type="button" class="btn btn-primary case-mobile-next" data-view-to="proof">'+h("case.view.proof")+' ' +
       icon("arrow") +
       "</button></section></div>" +
-      '<section class="case-preview" id="case-proof" aria-label="资料单预览"><div class="case-preview-title"><span class="case-preview-live"><i></i>实时预览</span><button type="button" class="case-revision-jump" data-case="show-revision" aria-controls="case-update" hidden></button><small id="case-count"></small></div>' +
-      '<div class="case-print-hold"><h1>资料单尚未核对</h1><p>返回物续笺，重新读取并核对最新档案后再打印。</p></div>' +
-      '<article class="case-paper" id="case-paper" tabindex="0" aria-label="将要交给商家的资料"></article>' +
-      '<div class="case-output"><p class="case-output-note">资料包包含可打印的资料单、文字说明和勾选的原文件。</p><div class="case-revision-output" hidden><p></p><button type="button" class="btn" data-case="review-update">核对更新</button><a class="btn" href="#items" hidden>返回物品库</a></div><div class="case-tools"><button type="button" data-case="download" class="btn btn-primary">' +
+      '<section class="case-preview" id="case-proof" aria-label="'+h("case.preview.label")+'"><div class="case-preview-title"><span class="case-preview-live"><i></i>'+h("case.preview.live")+'</span><button type="button" class="case-revision-jump" data-case="show-revision" aria-controls="case-update" hidden></button><small id="case-count"></small></div>' +
+      '<div class="case-language"><label for="case-output-language">'+h("case.language.label")+'</label><select id="case-output-language" aria-describedby="case-language-hint">'+
+      ['auto','zh-CN','en'].map(value=>'<option value="'+value+'"'+(value==='auto'?'':' lang="'+value+'"')+((state.outputLanguage||'auto')===value?' selected':'')+'>'+ (value==='auto'?h("case.language.auto"):value==='zh-CN'?'简体中文':'English')+'</option>').join('')+
+      '</select><small id="case-language-hint">'+h("case.language.hint")+'</small></div>'+
+      '<div class="case-print-hold"><h1>'+h("case.print.holdTitle")+'</h1><p>'+h("case.print.holdBody")+'</p></div>' +
+      '<article class="case-paper" id="case-paper" tabindex="0" aria-label="'+h("case.paper.label")+'"></article>' +
+      '<div class="case-output"><p class="case-output-note">'+h("case.output.note")+'</p><div class="case-revision-output" hidden><p></p><button type="button" class="btn" data-case="review-update">'+h("case.revision.review")+'</button><a class="btn" href="#items" hidden>'+h("case.backLibrary")+'</a></div><div class="case-tools"><button type="button" data-case="download" class="btn btn-primary">' +
       icon("download") +
-      '下载售后资料包</button><button type="button" data-case="copy" class="btn">' +
+      h("case.output.download")+'</button><button type="button" data-case="copy" class="btn">' +
       icon("copy") +
-      '复制说明</button><button type="button" data-case="print" class="btn">' +
+      h("case.output.copy")+'</button><button type="button" data-case="print" class="btn">' +
       icon("print") +
-      '打印资料单</button></div><p class="case-message" role="status" id="case-message" hidden></p></div></section></div>' +
-      '<dialog class="case-lightbox" id="case-lightbox" aria-labelledby="case-lightbox-title"><header><h2 id="case-lightbox-title"></h2><button type="button" class="btn" data-case="close-image">关闭</button></header><div class="case-image-frame reader-host"></div></dialog></div>';
+      h("case.output.print")+'</button></div><p class="case-message" role="status" id="case-message" hidden></p></div></section></div>' +
+      '<dialog class="case-lightbox" id="case-lightbox" aria-labelledby="case-lightbox-title"><header><h2 id="case-lightbox-title"></h2><button type="button" class="btn" data-case="close-image">'+h("case.close")+'</button></header><div class="case-image-frame reader-host"></div></dialog></div>';
     const work = main.querySelector(".case-work"),
       paper = work.querySelector("#case-paper");
     const recordPicker=mountRecordSearch(work.querySelector(".case-editor [data-record-search]"),{
       records:events,state:draft.browse,selected:()=>state.event_ids,
       renderRows:records=>'<div class="case-records">'+records.map(ev=>
-        choice("event_ids",ev.id,ev.title,[date(ev.date),ev.kind].filter(Boolean).join(" · "),state)
+        choice("event_ids",ev.id,ev.title,[editorDate(ev.date),recordKindLabel(ev.kind)].filter(Boolean).join(" · "),state)
       ).join("")+'</div>',
       locked:()=>!stillCurrent() || signal.aborted || busy,
     });
@@ -560,28 +582,28 @@ export function mountServiceSheet({
       const proofNav=work.querySelector('.case-small-nav [data-view-to="proof"]');
       const marker=work.querySelector(".case-revision-jump"),previewLive=work.querySelector(".case-preview-live");
       const needsAttention=mode==="review"||mode==="missing"||mode==="unavailable";
-      const navLabel=mode==="missing"?"档案已移除":mode==="unavailable"?"待同步档案":"资料待核对";
-      proofNav.textContent=needsAttention?navLabel:"核对资料单";
+      const navLabel=mode==="missing"?t("case.revision.missing"):mode==="unavailable"?t("case.revision.syncPending"):t("case.revision.pending");
+      proofNav.textContent=needsAttention?navLabel:t("case.view.proof");
       proofNav.toggleAttribute("data-revision-attention",needsAttention);
       if(needsAttention)proofNav.setAttribute("aria-controls","case-update case-proof");
       else proofNav.removeAttribute("aria-controls");
       marker.hidden=!needsAttention;previewLive.hidden=needsAttention;
       marker.textContent=needsAttention?navLabel+" ↑":"";
-      marker.setAttribute("aria-label",needsAttention?navLabel+"，查看档案更新":"查看档案更新");
-      const title=missing?"档案已移除":staged?"档案有更新":unavailable?"暂未同步档案":appliedNotice?"档案已更新":"";
+      marker.setAttribute("aria-label",needsAttention?t("case.revision.jump",{label:navLabel}):t("case.revision.jumpDefault"));
+      const title=missing?t("case.revision.missing"):staged?t("case.revision.updated"):unavailable?t("case.revision.unavailable"):appliedNotice?t("case.revision.applied"):"";
       const removed=staged?removalText(unavailableSelections(staged,state)):"";
-      const text=missing?"本次填写仍保留。此档案已移除，无法生成售后资料。":
-        staged?"本次填写和原选择仍保留。核对更新后再输出。"+(removed?removed+"已不可用。":""):
-        unavailable?"保留上次读取的资料。可重新读取，生成资料时会再次核对。":appliedNotice;
+      const text=missing?t("case.revision.missingBody"):
+        staged?t("case.revision.pendingBody")+(removed?(locale()==="en"?" ":"")+t("case.revision.removedBody",{removed}):""):
+        unavailable?t("case.revision.unavailableBody"):appliedNotice?(removalText(appliedNotice)?t("case.applied.removed",{removed:removalText(appliedNotice)}):t("case.applied.current")):"";
       box.querySelector(".case-revision-title").textContent=title;
       box.querySelector("p").textContent=text;
-      const diff=box.querySelector(".case-revision-diff"),changes=staged?revisionChangeLines(item,staged,state):appliedChanges;
+      const diff=box.querySelector(".case-revision-diff"),changes=(staged?revisionChanges(item,staged,state):appliedChanges).map(changeText);
       const signature=JSON.stringify(changes);
       if(signature!==renderedChanges){
         renderedChanges=signature;
         diff.open=changes.length<=3;
         diff.hidden=!changes.length;
-        diff.querySelector("summary").textContent="查看 "+changes.length+" 项变化";
+        diff.querySelector("summary").textContent=quantity("case.revision.changeCount",changes.length);
         diff.querySelector("ul").replaceChildren(...changes.map(line=>{
           const entry=document.createElement("li");entry.textContent=line;return entry;
         }));
@@ -589,10 +611,10 @@ export function mountServiceSheet({
       const review=box.querySelector('[data-case="review-update"]'),retry=box.querySelector('[data-case="retry-update"]');
       review.hidden=!staged;review.disabled=busy;
       retry.hidden=mode!=="unavailable";retry.disabled=retrying||busy;
-      retry.textContent=retrying?"正在读取…":"重新读取";
+      retry.textContent=retrying?t("case.revision.loading"):t("case.revision.retry");
       box.querySelector("a").hidden=!missing;
       output.hidden=!blocked;
-      output.querySelector("p").textContent=missing?"档案已移除，无法生成资料包。":"资料单等待核对更新。";
+      output.querySelector("p").textContent=missing?t("case.output.missing"):t("case.output.pending");
       const outputReview=output.querySelector("button");
       outputReview.hidden=!staged;outputReview.disabled=busy;
       output.querySelector("a").hidden=!missing;
@@ -618,11 +640,11 @@ export function mountServiceSheet({
       const active=animate&&!reduced()&&visiblePaper(), old=active
         ? new Map(rows().map(n=>[n.dataset.sheetKey,n.getBoundingClientRect()])) : null;
       cancelWithin(paper);
+      paper.lang=outputLanguage(state);
       paper.innerHTML = sheet(item, state);
       recordPicker.updateSelection();
       const count=work.querySelector("#case-count");
-      count.textContent=state.fields.size + 1 + " 项资料 · " + state.event_ids.size +
-        " 条记录 · " + state.attachment_ids.size + " 份文件";
+      count.textContent=[quantity("case.preview.fields",state.fields.size+1),quantity("case.preview.events",state.event_ids.size),quantity("case.preview.files",state.attachment_ids.size)].join(" · ");
       if(animate&&!reduced()&&visiblePaper())play(count,[
         {color:"#23533f",backgroundColor:"#dcebd2"},
         {color:"#41584a",backgroundColor:"transparent"}
@@ -702,7 +724,13 @@ export function mountServiceSheet({
       "change",
       (e) => {
         const t = e.target;
-        if (t.name === "purpose" && Object.hasOwn(purposes, t.value))
+        if(t.id==="case-output-language"){
+          if(!busy&&['auto','zh-CN','en'].includes(t.value)){
+            state.outputLanguage=t.value;paint();message("");
+          }
+          return;
+        }
+        if (t.name === "purpose" && purposes.includes(t.value))
           state.purpose = t.value;
         else if (["fields", "event_ids", "attachment_ids"].includes(t.name))
           t.checked
@@ -753,7 +781,7 @@ export function mountServiceSheet({
           if (!file) return;
           if(!fileAvailable(file.id)){
             const note=work.querySelector(".case-file-message");
-            if(note)note.textContent="这份原件已移除，请核对档案更新。";
+            if(note)note.textContent=t("case.file.removed");
             return;
           }
           if (file.mime === "application/pdf") {
@@ -761,13 +789,13 @@ export function mountServiceSheet({
             const messageNode = work.querySelector(".case-file-message");
             const { downloadName: filename } = checkNames(file);
             b.setAttribute("aria-busy", "true");
-            messageNode.textContent = "正在读取 " + filename + "…";
+            messageNode.textContent = t("case.file.reading",{name:filename});
             try {
               const blob = await api("/api/items/" + encodeURIComponent(item.id) +
                 "/attachments/" + encodeURIComponent(file.id),
                 { download: "pdf", headers: { Accept: "application/pdf" } });
               if (!stillCurrent() || signal.aborted) return;
-              if(!fileAvailable(file.id)){messageNode.textContent="这份原件已移除，请核对档案更新。";return;}
+              if(!fileAvailable(file.id)){messageNode.textContent=t("case.file.removed");return;}
               const url = URL.createObjectURL(blob), link = document.createElement("a");
               link.href = url;
               link.download = filename;
@@ -775,10 +803,10 @@ export function mountServiceSheet({
               link.click();
               link.remove();
               setTimeout(() => URL.revokeObjectURL(url), 60000);
-              messageNode.textContent = "已发起下载：" + filename + "。";
+              messageNode.textContent = t("case.file.downloadStarted",{name:filename});
             } catch (err) {
               if (stillCurrent() && !signal.aborted)
-                messageNode.textContent = err.message || "暂时无法下载此原件，请重试。";
+                messageNode.textContent = err.message || t("case.file.downloadFailed");
             } finally {
               b.removeAttribute("aria-busy");
             }
@@ -812,18 +840,19 @@ export function mountServiceSheet({
             reader.show(previewURL,file.name);
           } catch (err) {
             if (light.open && seq === previewSequence)
-              reader.fail(err.message || "暂时无法打开凭证。");
+              reader.fail(err.message || t("case.file.openFailed"));
           }
           return;
         }
         const act = b.dataset.case;
         if (!["download", "print", "copy"].includes(act) || busy) return;
-        if(changedSinceReviewed()){message("请先核对档案更新。",true);return;}
+        if(changedSinceReviewed()){message(t("case.output.requireReview"),true);return;}
         work.querySelector(".case-copy-manual")?.remove();
         cancelWithin(paper);
         const projection = selection(item, state);
         const params = {
           purpose: state.purpose,
+          lang: outputLanguage(state),
           tz_offset: -new Date().getTimezoneOffset(),
           description: prose(state.description),
           request: prose(state.request),
@@ -837,12 +866,12 @@ export function mountServiceSheet({
         busy = true;
         b.setAttribute("aria-busy", "true");
         const controls = work.querySelectorAll(
-          ".case-editor input,.case-editor textarea,.case-editor select,.case-editor button,.case-output button",
+          ".case-editor input,.case-editor textarea,.case-editor select,.case-editor button,.case-output button,#case-output-language",
         );
         const lockedControls = [...controls].filter(n=>!n.disabled);
         lockedControls.forEach((n) => (n.disabled = true));
         renderRevision();
-        if (act === "download") message("正在整理资料包…");
+        if (act === "download") message(t("case.output.preparing"));
         try {
           if (act === "download") {
             const file = await api(
@@ -855,26 +884,26 @@ export function mountServiceSheet({
               },
             );
             if (!stillCurrent() || signal.aborted) return;
-            if(changedSinceReviewed()){message("档案已有更新，请核对后重新生成。",true);return;}
+            if(changedSinceReviewed()){message(t("case.output.changedRetry"),true);return;}
             if(unavailable){unavailable=false;updateNotice();}
             const a = document.createElement("a"),
               url = URL.createObjectURL(file);
             a.href = url;
-            a.download = safeFile(item.name) + "-售后资料包.zip";
+            a.download = safeFile(item.name,params.lang) + t("case.output.filename",{},params.lang);
             document.body.append(a);
             a.click();
             a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 60000);
-            message("资料包已生成，可以发送给商家。");
-            notify("售后资料包已生成");
+            message(t("case.output.generated"));
+            notify(t("case.output.notification"));
           } else {
             const latest = (
               await api("/api/items/" + encodeURIComponent(item.id))
             ).item;
             if (!stillCurrent() || signal.aborted) return;
-            if(changedSinceReviewed()){message("档案已有更新，请核对后继续。",true);return;}
+            if(changedSinceReviewed()){message(t("case.output.changed"),true);return;}
             if (latest.updated_at !== item.updated_at)
-              throw Object.assign(new Error("物品资料已更新。"), {
+              throw Object.assign(new Error(t("case.output.conflict")), {
                 status: 409,
               });
             if(unavailable){unavailable=false;updateNotice();}
@@ -882,19 +911,19 @@ export function mountServiceSheet({
             if (act === "copy") {
               try {
                 await navigator.clipboard.writeText(currentText);
-                message("说明已复制，可以粘贴到售后对话。");
+                message(t("case.output.copied"));
               } catch {
                 if (!stillCurrent() || signal.aborted) return;
                 const area = document.createElement("textarea");
                 area.value = currentText;
                 area.readOnly = true;
                 area.className = "case-copy-manual";
-                area.setAttribute("aria-label", "可复制的售后说明");
+                area.setAttribute("aria-label", t("case.output.manualLabel"));
                 work.querySelector(".case-copy-manual")?.remove();
                 work.querySelector(".case-output").append(area);
                 area.focus();
                 area.select();
-                message("文字已选中，可以手动复制。");
+                message(t("case.output.selected"));
               }
             }
           }
@@ -906,14 +935,14 @@ export function mountServiceSheet({
                 await api("/api/items/" + encodeURIComponent(item.id))
               ).item;
               if (!stillCurrent() || signal.aborted) return;
-              if(staged){stageFresh(fresh);message("档案已有更新，请核对后继续。",true);}
+              if(staged){stageFresh(fresh);message(t("case.output.changed"),true);}
               else applyFresh(fresh,{conflict:true});
             } catch (error) {
               if(error.status===404)markMissing();
-              else {markUnavailable();message("暂时无法刷新档案，请重试。", true);}
+              else {markUnavailable();message(t("case.output.refreshFailed"), true);}
             }
-          } else if(err.status===404){markMissing();message("档案已移除。",true);}
-          else message(err.message || "没有生成资料包，请再试一次。", true);
+          } else if(err.status===404){markMissing();message(t("case.revision.missing"),true);}
+          else message(err.message || t("case.output.failed"), true);
         } finally {
           busy = false;
           lockedControls.forEach((n) => (n.disabled = false));
@@ -925,14 +954,40 @@ export function mountServiceSheet({
     );
     if (reviewRequired) {
       message(
-        "这件物品刚刚有更新，已保留你的填写。请核对最新资料后再继续。",
+        t("case.output.reviewAgain"),
         true,
       );
       reviewRequired = false;
     }
   };
+  const unregisterGuard=guardLocaleChange(()=>{
+    if(!alive())return true;
+    if(busy||retrying||previewFile||live?.root?.querySelector('[data-file][aria-busy="true"]'))
+      return t("case.language.blocked");
+    return true;
+  });
+  const unregisterLocale=onLocaleChange(()=>{
+    if(!alive()||!live?.root)return;
+    const mark=captureCasePosition(live.root);
+    const manual=live.root.querySelector(".case-copy-manual");
+    const oldManual=manual?{value:manual.value,start:manual.selectionStart,end:manual.selectionEnd}:null;
+    draw();
+    if(live?.root){
+      if(oldManual){
+        const area=document.createElement("textarea"),text=asText(item,state);
+        area.value=text;area.readOnly=true;area.className="case-copy-manual";
+        area.setAttribute("aria-label",t("case.output.manualLabel"));
+        live.root.querySelector(".case-output").append(area);
+        if(text===oldManual.value)area.setSelectionRange(oldManual.start,oldManual.end);
+      }
+      const details=live.root.querySelector(".case-revision-diff");
+      if(details)details.open=Boolean(mark.diffExpanded);
+      preserveCaseAnchor(live.root,mark,true);
+    }
+  });
   draw();
   const dispose=()=>{
+    unregisterGuard();unregisterLocale();
     disposed=true;
     cancelWithin(main);
     oldSignal?.abort();

@@ -1,16 +1,45 @@
 import {exportAccount,inspectArchive,restoreAccount,checkpoint} from "./backup-core.js";
 import {mountWorkspaceRail} from "./workspace-shell.js";
 import {onAccountChange} from "./account-sync.js";
+import {t,tn,locale,localeHeaders,onLocaleChange,guardLocaleChange} from "./locale.js";
 
 mountWorkspaceRail("backup");
 const $=id=>document.getElementById(id),MiB=1048576,STATUS_TIMEOUT=8000;
 let owner=null,store=null,archive=null,downloadURL=null,controller=null,busy=false,invalid=false,inventory=[];
+let exportStatus=null,selectedName=null,messageState=null,gateMode=null;
+const ui=(key,args={})=>t("backup."+key,args), count=(key,n)=>tn("backup."+key,n),
+  notice=(key,args={})=>({key,args}), problem=(key,args={})=>Object.assign(new Error(ui(key,args)),{localizedNotice:notice(key,args)});
 let inventoryState="unknown",inventoryController=null,inventoryRetry=0,inventoryRetryTimer=null,inventoryRetryEpoch=0;
 const loginReturn="/login?next=%2Fbackup";
 const bytes=n=>n>=MiB?(n/MiB).toFixed(1)+" MB":Math.ceil(n/1024)+" KB";
-const info=(msg,error=false)=>{$("backup-message").textContent=msg;$("backup-message").classList.toggle("error",error);};
-function clearDownload(){if(downloadURL)URL.revokeObjectURL(downloadURL);downloadURL=null;$("save-backup").removeAttribute("href");$("save-backup").hidden=true;$("export-result").hidden=true;}
-function clearPreview(){archive=null;$("restore-preview").hidden=true;$("confirm-restore").checked=false;$("selected-file").textContent="支持物续笺个人归档 v1 和 v2";$("backup-file").value="";}
+function info(value,error=false,openLibrary=false){
+  messageState=value?{value:typeof value==="object"?value:{plain:value,language:locale()},error,openLibrary}:null;
+  renderInfo();
+}
+function renderInfo(){
+  const node=$("backup-message"),state=messageState;
+  node.textContent=!state?"":state.value.key?ui(state.value.key,Object.fromEntries(Object.entries(state.value.args||{}).map(([k,v])=>[k,typeof v==="object"&&v?.countKey?count(v.countKey,v.n):v]))):
+    state.value.language===locale()?state.value.plain:ui("request.failed");
+  node.classList.toggle("error",!!state?.error);
+  if(state?.openLibrary){const a=document.createElement("a");a.href="/app";a.textContent=" "+ui("restore.open");node.appendChild(a);}
+}
+function renderSelectedFile(){
+  const node=$("selected-file");node.removeAttribute("data-l10n");node.textContent=selectedName||ui("restore.support");
+}
+function renderExport(){
+  if(!downloadURL||!exportStatus)return;
+  const {summary,size,date}=exportStatus,anchor=$("save-backup");
+  anchor.download=ui("export.filename",{date});
+  $("export-summary").textContent=[count("export.items",summary.items),count("export.events",summary.events),
+    count("export.docs",summary.attachments),bytes(size)].join(" · ");
+}
+function renderGate(){
+  if(!gateMode)return;
+  $("loading").replaceChildren(document.createTextNode(ui(gateMode==="invalid"?"account.changed":"account.failed")));
+  const a=document.createElement("a");a.href=gateMode==="invalid"?loginReturn:"/backup";a.textContent=ui("reopen");$("loading").append(a);
+}
+function clearDownload(){if(downloadURL)URL.revokeObjectURL(downloadURL);downloadURL=null;exportStatus=null;$("save-backup").removeAttribute("href");$("save-backup").hidden=true;$("export-result").hidden=true;}
+function clearPreview(){archive=null;selectedName=null;$("restore-preview").hidden=true;$("confirm-restore").checked=false;renderSelectedFile();$("backup-file").value="";}
 function cancelInventoryRetry(){
   inventoryRetryEpoch++;
   if(inventoryRetryTimer!==null)clearTimeout(inventoryRetryTimer);
@@ -24,23 +53,22 @@ function invalidate(){
   $("backup-page").hidden=true;$("operation").hidden=true;$("loading").hidden=false;
   for(const id of ["owner-name","owner-email","target-info","active-count","archive-count","event-count","doc-count","preview-items","preview-archived","preview-events","preview-docs","export-summary","resume-note","inventory-note","operation-label","operation-count","backup-message"])$(id).replaceChildren();
   inventory=[];inventoryState="unknown";owner=null;store=null;
-  $("loading").replaceChildren(document.createTextNode("登录状态已改变。请返回当前账户后继续。 "));
-  const a=document.createElement("a");a.href=loginReturn;a.textContent="重新打开";$("loading").append(a);
+  gateMode="invalid";messageState=null;renderGate();
 }
 async function readBounded(response,limit){
   const declared=Number(response.headers.get("content-length")||0);
-  if(declared>limit)throw Error("服务器返回的数据超过支持范围。");
-  if(!response.body){const data=new Uint8Array(await response.arrayBuffer());if(data.length>limit)throw Error("资料超过支持范围。");return data;}
+  if(declared>limit)throw problem("read.serverLimit");
+  if(!response.body){const data=new Uint8Array(await response.arrayBuffer());if(data.length>limit)throw problem("read.limit");return data;}
   const reader=response.body.getReader(),chunks=[];let n=0;
   try{
-    for(;;){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>limit)throw Error("资料超过支持范围。");chunks.push(value);}
+    for(;;){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>limit)throw problem("read.limit");chunks.push(value);}
   }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
   const result=new Uint8Array(n);let off=0;for(const c of chunks){result.set(c,off);off+=c.length;}return result;
 }
 async function api(method,path,body,opts={}){
-  if(invalid)throw Error("请重新打开当前账户。");
-  if(!path.startsWith("/api/")||path.startsWith("//"))throw Error("地址无效。");
-  const headers={Accept:opts.binary?"application/octet-stream":"application/json"};
+  if(invalid)throw problem("account.reopen");
+  if(!path.startsWith("/api/")||path.startsWith("//"))throw problem("request.address");
+  const headers={...localeHeaders(),Accept:opts.binary?"application/octet-stream":"application/json"};
   if(owner)headers["X-Foliorill-Account-ID"]=owner.id;
   if(opts.retryKey)headers["Idempotency-Key"]=opts.retryKey;
   let payload;if(body!==undefined){if(body instanceof FormData)payload=body;else{headers["Content-Type"]="application/json";payload=JSON.stringify(body);}}
@@ -50,14 +78,14 @@ async function api(method,path,body,opts={}){
   if(limit){
     inherit=()=>limit.abort(parent.reason);
     if(parent?.aborted)inherit();else parent?.addEventListener("abort",inherit,{once:true});
-    timer=setTimeout(()=>limit.abort(new DOMException("连接超时，请检查网络后重试。","TimeoutError")),opts.timeout);
+    timer=setTimeout(()=>limit.abort(new DOMException(ui("request.timeout"),"TimeoutError")),opts.timeout);
   }
   try{
     let response;
     try{response=await fetch(path,{method,body:payload,headers,credentials:"same-origin",cache:"no-store",redirect:"error",signal});}
     catch(error){
       if(signal?.aborted)throw signal.reason??error;
-      if(error instanceof TypeError)throw Error("网络连接中断，请检查网络后重试。");
+      if(error instanceof TypeError)throw problem("request.network");
       throw error;
     }
     if(signal?.aborted)throw signal.reason??new DOMException("Paused","AbortError");
@@ -66,24 +94,24 @@ async function api(method,path,body,opts={}){
       let d;try{d=JSON.parse(new TextDecoder().decode(await readBounded(response,8192)));}catch{}
       if(signal?.aborted)throw signal.reason??new DOMException("Paused","AbortError");
       if(invalid)throw new DOMException("Paused","AbortError");
-      if(response.status===401||response.status===409&&d?.code==="ACCOUNT_CHANGED"){invalidate();throw Error("登录状态已改变。");}
-      throw Error(typeof d?.detail==="string"?d.detail:"操作暂未完成，请重试。");
+      if(response.status===401||response.status===409&&d?.code==="ACCOUNT_CHANGED"){invalidate();throw problem("account.changedShort");}
+      throw Error(typeof d?.detail==="string"?d.detail:ui("request.failed"));
     }
     const data=await readBounded(response,opts.limit??12*MiB);
     if(invalid)throw new DOMException("Paused","AbortError");
     if(signal?.aborted)throw signal.reason??new DOMException("Paused","AbortError");
     if(opts.binary)return data;
-    try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(data));}catch{throw Error("服务器返回的资料格式异常。");}
+    try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(data));}catch{throw problem("request.invalid");}
   }catch(error){
     if(signal?.aborted&&!invalid)throw signal.reason??error;
-    if(error instanceof TypeError)throw Error("网络连接中断，请检查网络后重试。");
+    if(error instanceof TypeError)throw problem("request.network");
     throw error;
   }
   finally{if(timer)clearTimeout(timer);if(inherit)parent?.removeEventListener("abort",inherit);}
 }
 function progress(done,total,label){
   if(invalid||controller?.signal.aborted)throw new DOMException("Paused","AbortError");
-  $("operation-label").textContent=label;$("operation-count").textContent=done+" / "+total+" 件";
+  $("operation-label").textContent=label;$("operation-count").textContent=ui("progress.count",{done,total});
   $("operation-progress").max=Math.max(1,total);$("operation-progress").value=total===0?1:done;$("operation").hidden=false;
 }
 function controls(){
@@ -92,14 +120,14 @@ function controls(){
   $("inventory-refresh").hidden=fresh||invalid;
   $("retry-inventory").disabled=busy||invalid||checking;
   $("retry-inventory").hidden=checking;
-  $("inventory-note").textContent=checking?"正在核对账户资料…":"暂时无法核对账户资料。连接恢复后可重新核对。";
+  $("inventory-note").textContent=checking?ui("inventory.checking"):ui("inventory.failed");
   let allowed=false;
   if(archive&&store){
     try{
       const state=store.read(),matches=state?.fingerprint===archive.summary.fingerprint;
       allowed=fresh&&archive.summary.items>0&&(inventory.length===0&&!state||matches)&&!!navigator.locks;
-      $("target-info").textContent="目标："+owner.email+" · "+(
-        !fresh?"账户资料尚未核对":matches?"继续上次恢复":state?"有未完成的其他恢复，请重新选取上次的文件":inventory.length?"当前账户已有 "+inventory.length+" 件物品，需使用空账户":!navigator.locks?"请使用支持安全文件操作的最新版浏览器，或使用命令行工具。":"空账户，已准备恢复");
+      $("target-info").textContent=ui("restore.target",{email:owner.email,status:(
+        !fresh?ui("restore.targetUnknown"):matches?ui("restore.targetResume"):state?ui("restore.targetOther"):inventory.length?count("restore.targetNotEmpty",inventory.length):!navigator.locks?ui("restore.targetBrowser"):ui("restore.targetEmpty"))});
     }catch(err){$("target-info").textContent=err.message;}
   }
   $("discard-checkpoint").disabled=blocked;
@@ -112,7 +140,7 @@ function reportResume(){
     const state=store.read();$("resume-note").hidden=!state;
     const fresh=inventoryState==="fresh",canDiscard=!!state&&fresh&&inventory.length===0&&!!navigator.locks;
     $("discard-checkpoint").hidden=!canDiscard;
-    if(state)$("resume-note").textContent=!fresh?"恢复进度已保留。重新核对账户资料后，可继续原备份文件。":canDiscard?"上次恢复尚未建立任何档案。可以选回原文件继续，也可以放弃本机恢复进度。":"发现此账户上次的恢复进度。请选回同一份备份文件继续。";
+    if(state)$("resume-note").textContent=!fresh?ui("resume.unknown"):canDiscard?ui("resume.discard"):ui("resume.continue");
   }catch(err){$("resume-note").hidden=false;$("resume-note").textContent=err.message;$("discard-checkpoint").hidden=true;}
 }
 function unknownInventory(){
@@ -127,7 +155,7 @@ async function loadInventory(){
   try{
     const data=await api("GET","/api/items",undefined,{signal:request.signal,timeout:STATUS_TIMEOUT});
     if(invalid||owner?.id!==account||inventoryController!==request||request.signal.aborted)return;
-    if(!Array.isArray(data.items))throw Error("账户资料格式不正确。");
+    if(!Array.isArray(data.items))throw problem("inventory.invalid");
     inventory=data.items;inventoryState="fresh";
     const archived=inventory.filter(x=>x.archived_at!=null).length;
     $("active-count").textContent=String(inventory.length-archived);$("archive-count").textContent=String(archived);
@@ -160,7 +188,7 @@ async function action(fn){
   if(busy||invalid||inventoryState!=="fresh")return;
   busy=true;controller=new AbortController();info("");controls();
   try{await fn();}
-  catch(err){if(!invalid)info(err.name==="AbortError"?"本次处理已暂停。可在同一账户选择原归档继续恢复。":err.message||"操作暂未完成，请重试。",err.name!=="AbortError");}
+  catch(err){if(!invalid)info(err.name==="AbortError"?notice("operation.paused"):err.localizedNotice||err.message||notice("request.failed"),err.name!=="AbortError");}
   finally{
     busy=false;controller=null;$("operation").hidden=true;
     if(!invalid)await loadInventory();
@@ -177,53 +205,53 @@ $("cancel-operation").addEventListener("click",()=>controller?.abort());
 $("retry-inventory").addEventListener("click",()=>loadInventory());
 $("confirm-restore").addEventListener("change",controls);
 $("export-button").addEventListener("click",()=>action(async()=>{
-  clearDownload();progress(0,inventory.length,"开始读取资料");
+  clearDownload();progress(0,inventory.length,ui("export.start"));
   const {blob,summary}=await exportAccount(api,progress);
   if(!await sameAccount(true)||controller.signal.aborted)throw new DOMException("Paused","AbortError");
   downloadURL=URL.createObjectURL(blob);
-  const anchor=$("save-backup");anchor.href=downloadURL;anchor.download="Foliorill-个人归档-"+new Date().toISOString().slice(0,10)+".zip";anchor.hidden=false;
-  $("export-summary").textContent=summary.items+" 件物品 · "+summary.events+" 条记录 · "+summary.attachments+" 份原件 · "+bytes(blob.size);
-  $("export-result").hidden=false;info("完整备份已生成，请点击「下载 ZIP」保存。");
+  exportStatus={summary,size:blob.size,date:new Date().toISOString().slice(0,10)};
+  const anchor=$("save-backup");anchor.href=downloadURL;anchor.hidden=false;renderExport();
+  $("export-result").hidden=false;info(notice("export.complete"));
 }));
 $("backup-file").addEventListener("change",()=>{
   const file=$("backup-file").files?.[0];archive=null;$("restore-preview").hidden=true;$("confirm-restore").checked=false;
   if(!file){clearPreview();controls();return;}
-  $("selected-file").textContent=file.name;controls();
+  selectedName=file.name;renderSelectedFile();controls();
   action(async()=>{
-    progress(0,0,"读取 ZIP 清单");
+    progress(0,0,ui("restore.readZip"));
     const checked=await inspectArchive(file,progress);
     if(!await sameAccount(true)||controller.signal.aborted)throw new DOMException("Paused","AbortError");
     archive=checked;const s=checked.summary;
     $("preview-items").textContent=String(s.items);$("preview-archived").textContent=String(s.archived);
     $("preview-events").textContent=String(s.events);$("preview-docs").textContent=String(s.attachments);
-    $("restore-preview").hidden=false;info("完整性检查通过 · "+s.attachments+" 份原件（"+bytes(s.attachment_bytes)+"）");
+    $("restore-preview").hidden=false;info(notice("restore.integrity",{docs:{countKey:"export.docs",n:s.attachments},size:bytes(s.attachment_bytes)}));
   }).then(()=>{$("backup-file").value="";});
 });
 $("discard-checkpoint").addEventListener("click",()=>action(async()=>{
   if(!navigator.locks)return;
   await navigator.locks.request("foliorill-backup-restore:"+owner.id,{ifAvailable:true,mode:"exclusive"},async lock=>{
-    if(!lock)throw Error("另一个页面正在恢复档案，请结束后再试。");
+    if(!lock)throw problem("restore.lock");
     if(!await sameAccount(true))return;
     const fresh=await api("GET","/api/items",undefined,{timeout:STATUS_TIMEOUT});
-    if(fresh.items.length!==0)throw Error("账户已有恢复资料，请继续原备份文件。");
+    if(fresh.items.length!==0)throw problem("restore.existing");
     store.clear();clearPreview();
-    info("已清除本机未开始的恢复进度，可以重新选择备份文件。");
+    info(notice("restore.discarded"));
   });
 }));
 $("restore-button").addEventListener("click",()=>{
   if(!archive||!$("confirm-restore").checked||!navigator.locks)return;
   const candidate=archive;
   action(async()=>{
-    progress(0,candidate.summary.items,"核对恢复目标");
+    progress(0,candidate.summary.items,ui("restore.checkTarget"));
     // Same-origin, same-account tabs cannot concurrently restore the same records.
     await navigator.locks.request("foliorill-backup-restore:"+owner.id,{ifAvailable:true,mode:"exclusive"},async lock=>{
-      if(!lock)throw Error("此账户已在另一页面恢复档案，请先结束该操作。");
+      if(!lock)throw problem("restore.accountLock");
       if(!await sameAccount(true)||controller.signal.aborted)throw new DOMException("Paused","AbortError");
       const summary=await restoreAccount(api,candidate,owner.id,store,progress);
       if(!await sameAccount())return;
       if(invalid)return;
-      clearPreview();info("恢复完成：已逐项核对 "+summary.items+" 件物品、"+summary.events+" 条记录和 "+summary.attachments+" 份原件。");
-      const a=document.createElement("a");a.href="/app";a.textContent=" 打开物品库 ↗";$("backup-message").appendChild(a);
+      clearPreview();
+      info(notice("restore.completed",{items:{countKey:"export.items",n:summary.items},events:{countKey:"export.events",n:summary.events},docs:{countKey:"export.docs",n:summary.attachments}}),false,true);
     });
   });
 });
@@ -231,14 +259,13 @@ async function start(){
   try{
     const account=(await api("GET","/api/auth/me",undefined,{noSignal:true,timeout:STATUS_TIMEOUT})).user;
     if(invalid)return;
-    if(!account?.id)throw Error("账户资料格式不正确。");
+    if(!account?.id)throw problem("inventory.invalid");
     owner=account;store=checkpoint(owner.id);
     $("owner-name").textContent=owner.name;$("owner-email").textContent=owner.email;
     $("loading").hidden=true;$("backup-page").hidden=false;
     await loadInventory();
   }catch(error){
-    if(!invalid){$("loading").replaceChildren(document.createTextNode("暂时无法连接账户服务。请检查网络后重试。 "));
-      const a=document.createElement("a");a.href="/backup";a.textContent="重新打开";$("loading").append(a);}
+    if(!invalid){gateMode="failed";renderGate();}
   }
 }
 function recheck(){
@@ -272,5 +299,13 @@ window.addEventListener("pageshow",async e=>{
 });
 window.addEventListener("pagehide",()=>{
   $("backup-page").style.visibility="hidden";controller?.abort();abandonInventoryRead();cancelInventoryRetry();clearDownload();clearPreview();
+});
+guardLocaleChange(()=>busy?ui("language.blocked"):true);
+onLocaleChange(()=>{
+  // Archive, verified destination, confirmation, recovery checkpoint and object URL
+  // all remain untouched. Only presentation changes after active work has paused.
+  if(gateMode)renderGate();
+  if(!owner||invalid)return;
+  renderSelectedFile();renderExport();renderInfo();reportResume();controls();
 });
 start();

@@ -19,13 +19,15 @@ from . import db, items
 from .auth import require_user
 from .passport import _ExportResponse, _finish_export, _reserve_export, safe_leaf
 
+from .i18n import Problem,translate,record_kind_label
+
 router = APIRouter()
 LAYOUT = json.loads(Path(__file__).with_name("service_kit_layout.json").read_text("utf-8"))
 FIELDS = LAYOUT["fields"]
 ID = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
 PURPOSE = Literal["repair", "return", "exchange", "other"]
-_CHANGED = "档案或所选资料已更新，请重新核对后生成。"
-_MISSING = "所选凭证原件暂不可用，请检查后重试。"
+_CHANGED = "SERVICE_REVISION_CONFLICT"
+_MISSING = "SERVICE_ORIGINAL_MISSING"
 
 
 class Selection(BaseModel):
@@ -38,6 +40,7 @@ class Selection(BaseModel):
     attachment_ids: list[ID] = Field(max_length=items.MAX_DOCUMENTS)
     expected_updated_at: str = Field(min_length=1, max_length=64)
     tz_offset: int = Field(default=0, ge=-840, le=840)
+    lang: Literal["zh-CN","en"] = "zh-CN"
 
     @field_validator("description", "request")
     @classmethod
@@ -64,33 +67,34 @@ def _rows(c, table, cols, selected, iid, uid):
         ) AND id IN (SELECT value FROM json_each(?))""", (iid, uid, json.dumps(selected)))
     found = {r["id"]: r for r in rows}
     if len(found) != len(selected):
-        raise HTTPException(409, _CHANGED)
+        raise Problem(409, _CHANGED)
     return [found[k] for k in selected]
 
 
 def _documents(name, selection, pairs, events, entries):
     e = lambda value: escape(str(value), quote=True)
     stamp = (datetime.now(timezone.utc) + timedelta(minutes=selection.tz_offset)).date().isoformat()
-    purpose = LAYOUT["purposes"][selection.purpose]
-    lines = ["售后资料单 · " + purpose, name, "整理日期：" + stamp]
+    purpose = translate("service.purpose."+selection.purpose,selection.lang)
+    t=lambda key,**values:translate("service.document."+key,selection.lang,**values)
+    lines = [t("titlePurpose",purpose=purpose), name, t("date",date=stamp)]
     sections = []
     def section(title, body, text):
         sections.append("<section><h2>" + e(title) + "</h2>" + body + "</section>")
         lines.extend(["", title, *text])
-    for title, value in [("情况说明", selection.description), ("希望的处理方式", selection.request)]:
+    for title, value in [(t("description"), selection.description), (t("request"), selection.request)]:
         if value:
             section(title, "<p>" + e(value) + "</p>", [value])
     if pairs:
-        section("物品资料", "<dl>" + "".join("<div><dt>"+e(k)+"</dt><dd>"+e(v)+"</dd></div>" for k,v in pairs) + "</dl>",
-                [k+"："+v for k,v in pairs])
+        section(t("facts"), "<dl>" + "".join("<div><dt>"+e(k)+"</dt><dd>"+e(v)+"</dd></div>" for k,v in pairs) + "</dl>",
+                [t("fact",label=k,value=v) for k,v in pairs])
     if events:
-        event_lines = [" · ".join([r["date"], r["kind"], r["title"]]) for r in events]
-        section("相关记录", "<ol>" + "".join("<li>"+e(s)+"</li>" for s in event_lines) + "</ol>", event_lines)
+        event_lines = [" · ".join([r["date"], record_kind_label(r["kind"],selection.lang), r["title"]]) for r in events]
+        section(t("records"), "<ol>" + "".join("<li>"+e(s)+"</li>" for s in event_lines) + "</ol>", event_lines)
     if entries:
-        section("随附原件", "<ul>" + "".join('<li><a href="'+e(quote(p,safe="/"))+'">'+e(n)+'</a></li>' for p,n in entries) + "</ul>",
+        section(t("files"), "<ul>" + "".join('<li><a href="'+e(quote(p,safe="/"))+'">'+e(n)+'</a></li>' for p,n in entries) + "</ul>",
                 [n for _,n in entries])
-    replacements={"date":e(stamp),"name":e(name),"purpose":e(purpose),"sections":"".join(sections)}
-    html = re.sub(r"\{\{(date|name|purpose|sections)\}\}", lambda m: replacements[m[1]], LAYOUT["html"])
+    replacements={"date":e(stamp),"name":e(name),"purpose":e(purpose),"sections":"".join(sections),"lang":e(selection.lang),"pageTitle":e(t("pageTitle")),"brand":"" if selection.lang=="en" else e(t("brand")),"packetTitle":e(t("title"))}
+    html = re.sub(r"\{\{(date|name|purpose|sections|lang|pageTitle|brand|packetTitle)\}\}", lambda m: replacements[m[1]], LAYOUT["html"])
     return html, "\n".join(lines)+"\n"
 
 
@@ -108,10 +112,10 @@ def service_kit(item_id: str, selection: Selection, user=Depends(require_user)):
                     cols.append("currency")
                 row = c.execute(f"SELECT {','.join(cols)} FROM items WHERE id=? AND owner_id=?", (item_id,uid)).fetchone()
                 if row is None:
-                    raise HTTPException(404, "没有找到这件物品。")
+                    raise Problem(404, "ITEM_NOT_FOUND")
                 if row["updated_at"] != selection.expected_updated_at:
-                    raise HTTPException(409, _CHANGED)
-                pairs = [(FIELDS[k], str(row[k]) + (" " + row["currency"] if k=="price" else "")) for k in selection.fields if row[k] not in ("", None)]
+                    raise Problem(409, _CHANGED)
+                pairs = [(translate("service.field."+k,selection.lang), str(row[k]) + (" " + row["currency"] if k=="price" else "")) for k in selection.fields if row[k] not in ("", None)]
                 events = _rows(c,"item_events","id,date,kind,title",selection.event_ids,item_id,uid)
                 files = _rows(c,"item_attachments","id,name,size,content_sha256",selection.attachment_ids,item_id,uid)
                 root = items._storage_root(c)
@@ -122,9 +126,9 @@ def service_kit(item_id: str, selection: Selection, user=Depends(require_user)):
                     try:
                         source = opened.enter_context((root/(f["id"]+".bin")).open("rb"))
                     except FileNotFoundError:
-                        raise HTTPException(410,_MISSING) from None
+                        raise Problem(410,_MISSING) from None
                     if os.fstat(source.fileno()).st_size != f["size"]:
-                        raise HTTPException(410,_MISSING)
+                        raise Problem(410,_MISSING)
                     docs.append((f"files/{i:02d}-"+safe_leaf(f["name"]), f["name"], source, f))
             html, plain = _documents(row["name"],selection,pairs,events,[(p,n) for p,n,_,_ in docs])
             handle = tempfile.TemporaryFile(mode="w+b")
@@ -134,7 +138,7 @@ def service_kit(item_id: str, selection: Selection, user=Depends(require_user)):
                 for path,_,source,f in docs:
                     with archive.open(path,"w") as member:
                         items.copy_original(source,member,f["size"],f["content_sha256"])
-        return _ExportResponse(handle,uid,filename="Foliorill-service-kit.zip")
+        return _ExportResponse(handle,uid,filename="Foliorill-service-kit.zip",language=selection.lang)
     except BaseException:
         _finish_export(uid,handle)
         raise

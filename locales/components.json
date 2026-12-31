@@ -1,0 +1,374 @@
+{
+  "intake.added": {
+    "zh-CN": "已选入 {count} 份。",
+    "en": "Added {count} files."
+  },
+  "intake.allowed": {
+    "zh-CN": "PDF、JPG、PNG、WebP，每份不超过 12 MiB。",
+    "en": "PDF, JPG, PNG or WebP. Up to 12 MiB per file."
+  },
+  "intake.batch": {
+    "zh-CN": "本次文件",
+    "en": "Files in this batch"
+  },
+  "intake.capacity": {
+    "zh-CN": "{stored} / {max} 份已入档",
+    "en": "{stored} / {max} originals saved"
+  },
+  "intake.choose": {
+    "zh-CN": "选择原始文件",
+    "en": "Choose original files"
+  },
+  "intake.confirmed": {
+    "zh-CN": "本次确认入档",
+    "en": "Confirmed originals"
+  },
+  "intake.connection": {
+    "zh-CN": "连接中断。恢复后可继续保存。",
+    "en": "Connection interrupted. Resume saving when it returns."
+  },
+  "intake.deletedElsewhere": {
+    "zh-CN": "这份凭证已在其他页面移除。若要再次入档，请重新选择文件。",
+    "en": "This original was removed in another view. Select the file again to save a new copy."
+  },
+  "intake.drag": {
+    "zh-CN": "也可将文件拖到这里 · ",
+    "en": "Or drag files here · "
+  },
+  "intake.duplicate": {
+    "zh-CN": "略过 {count} 份相同文件。",
+    "en": "Skipped {count} duplicate files."
+  },
+  "intake.empty": {
+    "zh-CN": "选好的文件会列在这里，确认后再保存。",
+    "en": "Selected files appear here. Review them before saving."
+  },
+  "intake.emptyFile": {
+    "zh-CN": "文件为空",
+    "en": "Empty file"
+  },
+  "intake.failed": {
+    "zh-CN": "未保存",
+    "en": "Not saved"
+  },
+  "intake.file": {
+    "zh-CN": "文件",
+    "en": "File"
+  },
+  "intake.full": {
+    "zh-CN": "档案已存满",
+    "en": "Record is full"
+  },
+  "intake.fullHelp": {
+    "zh-CN": "此档案已存满，可先在「凭证与文件」移除不再需要的原件。",
+    "en": "This record is full. Remove unused originals under Receipts & files to make space."
+  },
+  "intake.intro": {
+    "zh-CN": "把发票、保修卡和维修单放进同一份档案。",
+    "en": "Keep receipts, warranty cards and repair documents in one record."
+  },
+  "intake.issue": {
+    "zh-CN": "{name}：{reason}",
+    "en": "{name}: {reason}"
+  },
+  "intake.multi": {
+    "zh-CN": "支持多选和追加",
+    "en": "Select or add multiple files"
+  },
+  "intake.overflow": {
+    "zh-CN": "另有 {count} 份超出档案容量。",
+    "en": "{count} more files exceed record capacity."
+  },
+  "intake.pause": {
+    "zh-CN": "暂停后续",
+    "en": "Pause remaining"
+  },
+  "intake.pauseAfter": {
+    "zh-CN": "当前文件保存后暂停，余下的文件保留在列表中。",
+    "en": "Pause after the current file saves. Remaining files stay in the list."
+  },
+  "intake.paused": {
+    "zh-CN": "已暂停。余下的文件可继续保存。",
+    "en": "Paused. You can resume saving the remaining files."
+  },
+  "intake.pausedCount": {
+    "zh-CN": "已暂停。已入档 {count} 份，余下的文件可继续保存。",
+    "en": "Paused. {count} files saved; you can resume the rest."
+  },
+  "intake.pausing": {
+    "zh-CN": "正在暂停",
+    "en": "Pausing"
+  },
+  "intake.progress": {
+    "zh-CN": "本次确认入档 {confirmed} / {total} 份",
+    "en": "Saved {confirmed} of {total} originals"
+  },
+  "intake.progressValue": {
+    "zh-CN": "{confirmed} / {total} 份已确认入档",
+    "en": "{confirmed} of {total} originals confirmed"
+  },
+  "intake.queued": {
+    "zh-CN": "待保存",
+    "en": "Queued"
+  },
+  "intake.readFailed": {
+    "zh-CN": "部分文件无法读取，请重新选择。",
+    "en": "Some files could not be read. Select them again."
+  },
+  "intake.removeLabel": {
+    "zh-CN": "移除所选文件：{name}",
+    "en": "Remove selected file: {name}"
+  },
+  "intake.removed": {
+    "zh-CN": "已移除",
+    "en": "Removed"
+  },
+  "intake.removedSelection": {
+    "zh-CN": "已移出本次选择。",
+    "en": "Removed from this selection."
+  },
+  "intake.resumeCount": {
+    "zh-CN": "继续保存 {count} 份文件",
+    "en": "Resume {count} files"
+  },
+  "intake.review": {
+    "zh-CN": "待核对",
+    "en": "Review needed"
+  },
+  "intake.reviewList": {
+    "zh-CN": "请核对列表中的文件；已保存的不会重复提交。",
+    "en": "Review the files in this list. Files already saved will not be sent again."
+  },
+  "intake.save": {
+    "zh-CN": "保存文件",
+    "en": "Save files"
+  },
+  "intake.saveCount": {
+    "zh-CN": "保存 {count} 份文件",
+    "en": "Save {count} files"
+  },
+  "intake.saved": {
+    "zh-CN": "已保存",
+    "en": "Saved"
+  },
+  "intake.savedCount": {
+    "zh-CN": "已保存 {count} 份。",
+    "en": "Saved {count} files."
+  },
+  "intake.saving": {
+    "zh-CN": "保存中",
+    "en": "Saving"
+  },
+  "intake.savingEach": {
+    "zh-CN": "正在逐份保存。",
+    "en": "Saving files one at a time."
+  },
+  "intake.selected": {
+    "zh-CN": "所选文件",
+    "en": "Selected files"
+  },
+  "intake.tooLarge": {
+    "zh-CN": "超过 12 MiB",
+    "en": "Exceeds 12 MiB"
+  },
+  "intake.transfer": {
+    "zh-CN": "正在保存 {index} / {total}",
+    "en": "Saving {index} / {total}"
+  },
+  "intake.uncertain": {
+    "zh-CN": "请先关闭并核对档案，确认是否已保存。",
+    "en": "Close this dialog and check the record to confirm whether the file was saved."
+  },
+  "intake.unsupported": {
+    "zh-CN": "不支持这种格式",
+    "en": "Unsupported format"
+  },
+  "reader.closed": {
+    "zh-CN": "暂未打开",
+    "en": "Not opened"
+  },
+  "reader.controls": {
+    "zh-CN": "凭证阅读控制",
+    "en": "Receipt reading controls"
+  },
+  "reader.fit": {
+    "zh-CN": "适应窗口",
+    "en": "Fit window"
+  },
+  "reader.in": {
+    "zh-CN": "放大原图",
+    "en": "Zoom in"
+  },
+  "reader.loading": {
+    "zh-CN": "正在读取原始凭证…",
+    "en": "Loading original receipt…"
+  },
+  "reader.opening": {
+    "zh-CN": "正在打开凭证…",
+    "en": "Opening receipt…"
+  },
+  "reader.out": {
+    "zh-CN": "缩小原图",
+    "en": "Zoom out"
+  },
+  "reader.region": {
+    "zh-CN": "原始凭证阅读区域，可滚动查看放大后的图片",
+    "en": "Original receipt viewer. Scroll to inspect the enlarged image."
+  },
+  "reader.unavailable": {
+    "zh-CN": "凭证暂时无法显示，可下载原件。",
+    "en": "The receipt could not be displayed. You can download the original."
+  },
+  "reader.width": {
+    "zh-CN": "适应宽度",
+    "en": "Fit width"
+  },
+  "record.all": {
+    "zh-CN": "全部类型",
+    "en": "All types"
+  },
+  "record.allCount": {
+    "zh-CN": "（全部 {count} 条）",
+    "en": "({count} records)"
+  },
+  "record.clear": {
+    "zh-CN": "清除筛选",
+    "en": "Clear filters"
+  },
+  "record.empty": {
+    "zh-CN": "没有符合条件的记录。",
+    "en": "No matching records."
+  },
+  "record.filters": {
+    "zh-CN": "使用记录筛选",
+    "en": "Filter history"
+  },
+  "record.kind.maintenance": {
+    "zh-CN": "保养",
+    "en": "Maintenance"
+  },
+  "record.kind.other": {
+    "zh-CN": "其他",
+    "en": "Other"
+  },
+  "record.kind.purchase": {
+    "zh-CN": "购入",
+    "en": "Purchase"
+  },
+  "record.kind.record": {
+    "zh-CN": "记录",
+    "en": "Record"
+  },
+  "record.kind.repair": {
+    "zh-CN": "维修",
+    "en": "Repair"
+  },
+  "record.kind.service": {
+    "zh-CN": "售后",
+    "en": "Service"
+  },
+  "record.kind.transfer": {
+    "zh-CN": "转手",
+    "en": "Handoff"
+  },
+  "record.next": {
+    "zh-CN": "下一页",
+    "en": "Next"
+  },
+  "record.outside": {
+    "zh-CN": "另有 {count} 条",
+    "en": "{count} more"
+  },
+  "record.outsidePage": {
+    "zh-CN": "已选记录不在当前页",
+    "en": " selected outside this page"
+  },
+  "record.page": {
+    "zh-CN": "第 {page} / {pages} 页",
+    "en": "Page {page} / {pages}"
+  },
+  "record.placeholder": {
+    "zh-CN": "标题、维修编号、日期",
+    "en": "Title, repair reference, date"
+  },
+  "record.previous": {
+    "zh-CN": "上一页",
+    "en": "Previous"
+  },
+  "record.range": {
+    "zh-CN": "第 {start}–{end} 条，",
+    "en": "Showing {start}–{end}"
+  },
+  "record.search": {
+    "zh-CN": "查找记录",
+    "en": "Search history"
+  },
+  "record.selected": {
+    "zh-CN": "已选 {count} 条",
+    "en": "{count} selected"
+  },
+  "record.selectedMore": {
+    "zh-CN": "已选 {count} 条，",
+    "en": "{count} selected · "
+  },
+  "record.total": {
+    "zh-CN": "共 {count} 条",
+    "en": "· {count} total"
+  },
+  "record.type": {
+    "zh-CN": "记录类型",
+    "en": "Record type"
+  },
+  "record.zero": {
+    "zh-CN": "找到 0 条",
+    "en": "No results"
+  },
+  "serial.active": {
+    "zh-CN": "在用",
+    "en": "Active"
+  },
+  "serial.archived": {
+    "zh-CN": "已归档",
+    "en": "Archived"
+  },
+  "serial.empty": {
+    "zh-CN": "没有匹配的物品，请核对序列号或末四位。",
+    "en": "No matching items. Check the serial number or its last four characters."
+  },
+  "serial.help": {
+    "zh-CN": "输入完整序列号或末四位，可查在用和已归档的物品。",
+    "en": "Enter the full serial number or its last four characters to search active and archived items."
+  },
+  "serial.label": {
+    "zh-CN": "序列号",
+    "en": "Serial number"
+  },
+  "serial.library": {
+    "zh-CN": "物品库",
+    "en": "Items"
+  },
+  "serial.more": {
+    "zh-CN": "显示更多（{shown} / {total}）",
+    "en": "Show more ({shown} / {total})"
+  },
+  "serial.result.one": {
+    "zh-CN": "找到 {count} 件物品",
+    "en": "{count} item found"
+  },
+  "serial.result.other": {
+    "zh-CN": "找到 {count} 件物品",
+    "en": "{count} items found"
+  },
+  "serial.search": {
+    "zh-CN": "查找",
+    "en": "Search"
+  },
+  "serial.searching": {
+    "zh-CN": "正在查找…",
+    "en": "Searching…"
+  },
+  "serial.title": {
+    "zh-CN": "按序列号查找",
+    "en": "Find by serial number"
+  }
+}

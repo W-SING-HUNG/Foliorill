@@ -14,14 +14,17 @@ from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
+from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from . import db, items, public_origin
 from .auth import require_user
+
+from .i18n import Problem,api_language,translate,export_language,record_kind_label
 
 router=APIRouter()
 FIELDS={"category":"类别","brand":"品牌","model":"型号","purchased_on":"购入日期","warranty_until":"保修截止日"}
@@ -44,6 +47,11 @@ CREATE TABLE IF NOT EXISTS calendar_timezones(
     owner_id TEXT PRIMARY KEY REFERENCES calendar_links(owner_id) ON DELETE CASCADE,
     zone_name TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS calendar_locales(
+    owner_id TEXT PRIMARY KEY REFERENCES calendar_links(owner_id) ON DELETE CASCADE,
+    locale TEXT NOT NULL CHECK(locale IN ('zh-CN','en')),
+    changed_at TEXT NOT NULL
+);
           CREATE TABLE IF NOT EXISTS pass_receipts(
             pass_id TEXT NOT NULL REFERENCES passports(id) ON DELETE CASCADE,
             user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -62,16 +70,16 @@ def private_record(row):
 
 def owner_or_404(c,user_id,item_id):
     if not c.execute("SELECT 1 FROM items WHERE id=? AND owner_id=?",(item_id,user_id)).fetchone():
-        raise HTTPException(404,"找不到这件物品。")
+        raise Problem(404,"ITEM_NOT_FOUND_ALT")
 
 @router.post("/api/items/{item_id}/passes",status_code=201)
 def create_pass(item_id:str,payload:PassInput,user=Depends(require_user),
                 request_key:str|None=Header(default=None,alias="Idempotency-Key"),
                 if_match:str|None=Header(default=None,alias="If-Match")):
     if any(x not in FIELDS for x in payload.fields):
-        raise HTTPException(422,"所选公开字段无效。")
+        raise Problem(422,"PASS_FIELDS_INVALID")
     if request_key is not None and not items._ID.fullmatch(request_key):
-        raise HTTPException(422,"交接卡请求标记无效，请重新打开表单。")
+        raise Problem(422,"PASS_KEY_INVALID")
     names=list(dict.fromkeys(payload.fields))
     # The receipt identifies an intent, not the published snapshot or secret URL.
     batch="pass:"+item_id+":"+request_key if request_key is not None else None
@@ -79,7 +87,7 @@ def create_pass(item_id:str,payload:PassInput,user=Depends(require_user),
     with closing(db.connection()) as c, c:
         c.execute("BEGIN IMMEDIATE")
         row=c.execute("SELECT * FROM items WHERE id=? AND owner_id=?",(item_id,user["id"])).fetchone()
-        if not row: raise HTTPException(404,"找不到这件物品。")
+        if not row: raise Problem(404,"ITEM_NOT_FOUND_ALT")
         created=now(); created_at=created.isoformat()
         c.execute("DELETE FROM passports WHERE item_id=? AND expires_at<=?",(item_id,created_at))
         if batch:
@@ -89,16 +97,16 @@ def create_pass(item_id:str,payload:PassInput,user=Depends(require_user),
             if receipt:
                 prior=c.execute("SELECT * FROM passports WHERE item_id=? AND id=?",(item_id,json.loads(receipt["result_json"])["id"])).fetchone()
                 if prior is None:
-                    raise HTTPException(410,"这张交接卡已失效，没有重新生成。")
+                    raise Problem(410,"PASS_REMOVED")
                 if receipt["digest"]!=digest:
-                    raise HTTPException(409,"本次交接卡已采用其他分享选项，请回到原档案核对。")
+                    raise Problem(409,"PASS_INTENT_CONFLICT")
                 return {"pass":private_record(prior),"replayed":True}
         # The item displayed for confirmation must still be current. A replay
         # above confirms the original immutable snapshot, not a new disclosure.
         if if_match is not None and if_match!='"'+row["updated_at"]+'"':
-            raise HTTPException(412,"这份档案已更新，请核对最新内容后再生成交接卡。")
+            raise Problem(412,"PASS_REVISION_CONFLICT")
         if c.execute("SELECT COUNT(*) FROM passports WHERE item_id=?",(item_id,)).fetchone()[0]>=20:
-            raise HTTPException(409,"这件物品已有 20 个有效链接，请先撤销旧链接。")
+            raise Problem(409,"PASS_CAPACITY")
         snap={"name":row["name"],**{key:row[key] for key in names if row[key] not in (None,"")}}
         ident=uuid.uuid4().hex; token=secrets.token_urlsafe(24)
         c.execute("INSERT INTO passports VALUES(?,?,?,?,?,?,?)",(ident,item_id,token,json.dumps(names),json.dumps(snap,ensure_ascii=False),created_at,(created+timedelta(days=payload.expires_days)).isoformat()))
@@ -121,7 +129,7 @@ def revoke(item_id:str,pass_id:str,user=Depends(require_user)):
     with closing(db.connection()) as c, c:
         owner_or_404(c,user["id"],item_id)
         if not c.execute("DELETE FROM passports WHERE id=? AND item_id=?",(pass_id,item_id)).rowcount:
-            raise HTTPException(404,"链接不存在。")
+            raise Problem(404,"PASS_NOT_FOUND")
     return Response(status_code=204)
 
 @router.get("/api/public/{token}")
@@ -130,11 +138,11 @@ def public_detail(token:str):
         with closing(db.connection()) as c:
             row=c.execute("SELECT snapshot,created_at,expires_at FROM passports WHERE token=? AND expires_at>?",(token,now().isoformat())).fetchone()
         if row: return {"item":json.loads(row["snapshot"]),"created_at":row["created_at"],"expires_at":row["expires_at"]}
-    raise HTTPException(404,"此交接卡链接已失效。")
+    raise Problem(404,"PASS_UNAVAILABLE")
 
 @router.post("/api/public/{token}/save")
 def receive_copy(token:str,user=Depends(require_user)):
-    missing=HTTPException(404,"此交接卡链接已失效。")
+    missing=Problem(404,"PASS_UNAVAILABLE")
     if not TOKEN_RE.fullmatch(token): raise missing
     with closing(db.connection()) as c, c:
         c.execute("BEGIN IMMEDIATE")
@@ -146,7 +154,7 @@ def receive_copy(token:str,user=Depends(require_user)):
         prior=c.execute("SELECT copy_id FROM pass_receipts WHERE pass_id=? AND user_id=?",(row["id"],user["id"])).fetchone()
         if prior: return {"item_id":prior["copy_id"],"created":False}
         if c.execute("SELECT COUNT(*) FROM items WHERE owner_id=?",(user["id"],)).fetchone()[0]>=items.MAX_ITEMS:
-            raise HTTPException(409,"物品档案数量已达上限。")
+            raise Problem(409,"ITEM_CAPACITY_RECEPTION")
         val=json.loads(row["snapshot"]);copy_id=uuid.uuid4().hex;stamp=now().isoformat()
         c.execute("INSERT INTO items(id,owner_id,name,category,brand,model,purchased_on,warranty_until,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
             (copy_id,user["id"],val["name"],val.get("category",""),val.get("brand",""),val.get("model",""),val.get("purchased_on"),val.get("warranty_until"),stamp,stamp))
@@ -167,23 +175,25 @@ def ics_fold(s):
 def calendar_zone(name: str):
     if (not re.fullmatch(r"[A-Za-z][A-Za-z0-9_+\-]*(/[A-Za-z0-9_+\-]+)*", name)
             or name.startswith(("posix/", "right/")) or name in ("localtime", "posixrules")):
-        raise HTTPException(422, "请选择有效的日历时区。")
+        raise Problem(422, "TIMEZONE_INVALID")
     try:
         return ZoneInfo(name)
     except (ValueError, ZoneInfoNotFoundError):
-        raise HTTPException(422, "请选择有效的日历时区。") from None
+        raise Problem(422, "TIMEZONE_INVALID") from None
 
-def calendar_for_owner(owner_id: str, tz_offset: int, subscribed: bool = False, tz_name: str | None = None):
+def calendar_for_owner(owner_id: str, tz_offset: int, subscribed: bool = False, tz_name: str | None = None, lang: str = "zh-CN", language_changed: str | None = None):
     instant=now()
     today=instant.astimezone(calendar_zone(tz_name)).date() if tz_name else (instant+timedelta(minutes=tz_offset)).date()
     with closing(db.connection()) as c:
         rows=c.execute("SELECT id,name,return_until,warranty_until,updated_at FROM items WHERE owner_id=? AND archived_at IS NULL ORDER BY id",(owner_id,)).fetchall()
-    lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Foliorill//Calendar//ZH-CN","CALSCALE:GREGORIAN","METHOD:PUBLISH","X-WR-CALNAME:物续笺 · 到期日历"]
+    lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Foliorill//Calendar//ZH-CN","CALSCALE:GREGORIAN","METHOD:PUBLISH","X-WR-CALNAME:"+ics_value(translate("documents.calendar.name",lang))]
     if subscribed:
         lines+=["REFRESH-INTERVAL;VALUE=DURATION:PT12H","X-PUBLISHED-TTL:PT12H"]
     for row in rows:
         stamp=datetime.fromisoformat(row["updated_at"].replace("Z","+00:00")).astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        for field,label in (("return_until","退换截止"),("warranty_until","保修截止")):
+        if language_changed:
+            stamp=max(stamp,datetime.fromisoformat(language_changed.replace("Z","+00:00")).astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
+        for field,label in (("return_until",translate("documents.calendar.return",lang)),("warranty_until",translate("documents.calendar.warranty",lang))):
             if not row[field]: continue
             try: when=date.fromisoformat(row[field])
             except (TypeError,ValueError): continue
@@ -192,12 +202,12 @@ def calendar_for_owner(owner_id: str, tz_offset: int, subscribed: bool = False, 
             if when < date.max: lines+=["DTEND;VALUE=DATE:"+(when+timedelta(days=1)).strftime("%Y%m%d")]
             lines+=["SUMMARY:"+ics_value(f"{row['name']} · {label}"),"TRANSP:TRANSPARENT","BEGIN:VALARM","ACTION:DISPLAY","TRIGGER:-P3D","DESCRIPTION:"+ics_value(f"{row['name']} · {label}"),"END:VALARM","END:VEVENT"]
     lines+=["END:VCALENDAR"]
-    return Response("\r\n".join(map(ics_fold,lines))+"\r\n",media_type="text/calendar; charset=utf-8",headers={"Content-Disposition":('inline' if subscribed else 'attachment')+'; filename="foliorill-dates.ics"',"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow, noarchive"})
+    return Response("\r\n".join(map(ics_fold,lines))+"\r\n",media_type="text/calendar; charset=utf-8",headers={"Content-Disposition":('inline' if subscribed else 'attachment')+'; filename="foliorill-dates.ics"',"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow, noarchive","Content-Language":lang})
 
 
 @router.get("/api/calendar.ics")
-def calendar(tz_offset: int = Query(default=0, ge=-840, le=840), user=Depends(require_user)):
-    return calendar_for_owner(user["id"],tz_offset)
+def calendar(request:Request,tz_offset: int = Query(default=0, ge=-840, le=840), user=Depends(require_user)):
+    return calendar_for_owner(user["id"],tz_offset,lang=export_language(request))
 
 def subscription_origin():
     origin=public_origin.configured()
@@ -208,18 +218,31 @@ class CalendarLinkInput(BaseModel):
     model_config=ConfigDict(extra="forbid")
     tz_offset:int=Field(default=0,ge=-840,le=840,strict=True)
     tz_name:str | None=Field(default=None,min_length=1,max_length=96,strict=True)
+    lang:Literal["zh-CN","en"] | None=None
+
+    @field_validator("lang",mode="before")
+    @classmethod
+    def language(cls,v):
+        if v is None:raise ValueError("Invalid language")
+        return v
 
 @router.get("/api/calendar/subscription")
-def subscription_info(user=Depends(require_user)):
+def subscription_info(request:Request,user=Depends(require_user)):
     with closing(db.connection()) as c:
-        r=c.execute("SELECT l.created_at,l.tz_offset,z.zone_name FROM calendar_links l LEFT JOIN calendar_timezones z ON z.owner_id=l.owner_id WHERE l.owner_id=?",(user["id"],)).fetchone()
+        r=c.execute("SELECT l.created_at,l.tz_offset,z.zone_name,g.locale FROM calendar_links l LEFT JOIN calendar_timezones z ON z.owner_id=l.owner_id LEFT JOIN calendar_locales g ON g.owner_id=l.owner_id WHERE l.owner_id=?",(user["id"],)).fetchone()
     return {"available":bool(subscription_origin()),"active":bool(r),"created_at":r["created_at"] if r else None,
-            **({"tz_offset":r["tz_offset"],"tz_name":r["zone_name"]} if r else {})}
+            **({"tz_offset":r["tz_offset"],"tz_name":r["zone_name"],**({"lang":r["locale"] or "zh-CN"} if api_language(request.headers)[1] else {})} if r else {})}
+
+def _set_calendar_language(c,owner,lang,stamp):
+    if lang is not None:
+        c.execute("""INSERT INTO calendar_locales(owner_id,locale,changed_at) VALUES(?,?,?)
+            ON CONFLICT(owner_id) DO UPDATE SET locale=excluded.locale,changed_at=excluded.changed_at
+            WHERE calendar_locales.locale<>excluded.locale""",(owner,lang,stamp))
 
 @router.post("/api/calendar/subscription",status_code=201)
-def create_subscription(payload:CalendarLinkInput,user=Depends(require_user)):
+def create_subscription(payload:CalendarLinkInput,request:Request,user=Depends(require_user)):
     origin=subscription_origin()
-    if not origin: raise HTTPException(409,"本站尚未开放日历订阅。")
+    if not origin: raise Problem(409,"CALENDAR_DISABLED")
     if payload.tz_name is not None: calendar_zone(payload.tz_name)
     token=secrets.token_urlsafe(32); digest=hashlib.sha256(token.encode("ascii")).hexdigest(); stamp=now().isoformat()
     with closing(db.connection()) as c, c:
@@ -230,17 +253,23 @@ def create_subscription(payload:CalendarLinkInput,user=Depends(require_user)):
             c.execute("INSERT INTO calendar_timezones(owner_id,zone_name) VALUES(?,?) ON CONFLICT(owner_id) DO UPDATE SET zone_name=excluded.zone_name", (user["id"],payload.tz_name))
         else:
             c.execute("DELETE FROM calendar_timezones WHERE owner_id=?", (user["id"],))
-    return {"url":origin+"/calendar/"+token+".ics","created_at":stamp}
+        _set_calendar_language(c,user["id"],payload.lang,stamp)
+        lang=c.execute("SELECT locale FROM calendar_locales WHERE owner_id=?",(user["id"],)).fetchone()
+    return {"url":origin+"/calendar/"+token+".ics","created_at":stamp,**({"lang":lang[0] if lang else "zh-CN"} if api_language(request.headers)[1] else {})}
 
 @router.patch("/api/calendar/subscription", status_code=204)
 def update_subscription_zone(payload: CalendarLinkInput, user=Depends(require_user)):
-    if not subscription_origin(): raise HTTPException(409, "本站尚未开放日历订阅。")
-    if not payload.tz_name: raise HTTPException(422, "请选择有效的日历时区。")
-    calendar_zone(payload.tz_name)
+    if not subscription_origin(): raise Problem(409, "CALENDAR_DISABLED")
+    if not payload.tz_name and payload.lang is None: raise Problem(422, "TIMEZONE_INVALID")
+    if payload.tz_name:calendar_zone(payload.tz_name)
     with closing(db.connection()) as c, c:
-        updated=c.execute("UPDATE calendar_links SET tz_offset=? WHERE owner_id=?", (payload.tz_offset,user["id"]))
-        if not updated.rowcount: raise HTTPException(404, "还没有日历订阅。")
-        c.execute("INSERT INTO calendar_timezones(owner_id,zone_name) VALUES(?,?) ON CONFLICT(owner_id) DO UPDATE SET zone_name=excluded.zone_name",(user["id"],payload.tz_name))
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM calendar_links WHERE owner_id=?",(user["id"],)).fetchone():
+            raise Problem(404, "CALENDAR_NOT_SUBSCRIBED")
+        if payload.tz_name:
+            c.execute("UPDATE calendar_links SET tz_offset=? WHERE owner_id=?", (payload.tz_offset,user["id"]))
+            c.execute("INSERT INTO calendar_timezones(owner_id,zone_name) VALUES(?,?) ON CONFLICT(owner_id) DO UPDATE SET zone_name=excluded.zone_name",(user["id"],payload.tz_name))
+        _set_calendar_language(c,user["id"],payload.lang,now().isoformat())
     return Response(status_code=204)
 
 @router.delete("/api/calendar/subscription",status_code=204)
@@ -253,10 +282,10 @@ def revoke_subscription(user=Depends(require_user)):
 def subscription(token:str):
     if subscription_origin() and re.fullmatch(r"[a-zA-Z0-9_-]{43}",token):
         with closing(db.connection()) as c:
-            r=c.execute("SELECT l.owner_id,l.tz_offset,z.zone_name FROM calendar_links l LEFT JOIN calendar_timezones z ON z.owner_id=l.owner_id WHERE l.digest=?",
+            r=c.execute("SELECT l.owner_id,l.tz_offset,z.zone_name,g.locale,g.changed_at FROM calendar_links l LEFT JOIN calendar_timezones z ON z.owner_id=l.owner_id LEFT JOIN calendar_locales g ON g.owner_id=l.owner_id WHERE l.digest=?",
                 (hashlib.sha256(token.encode("ascii")).hexdigest(),)).fetchone()
-        if r: return calendar_for_owner(r["owner_id"],r["tz_offset"],True,r["zone_name"])
-    raise HTTPException(404,"订阅地址已失效。")
+        if r: return calendar_for_owner(r["owner_id"],r["tz_offset"],True,r["zone_name"],r["locale"] or "zh-CN",r["changed_at"])
+    raise Problem(404,"CALENDAR_LINK_UNAVAILABLE")
 
 def safe_leaf(name):
     # Windows and POSIX archive names must always be relative and flat.
@@ -279,16 +308,17 @@ def csvstr(rows):
 def text(x): return escape(str(x if x is not None else ""),quote=True)
 _REPORT = json.loads(Path(__file__).with_name("item_report_layout.json").read_text("utf-8"))
 _REPORT_HTML = "\n".join(_REPORT["document"])
-_REPORT_FIELDS = re.compile(r"\{\{(name|date|style|metadata|events|attachments)\}\}")
+_REPORT_FIELDS = re.compile(r"\{\{(name|date|style|metadata|events|attachments|lang|titleSuffix|brandline|prepared|facts|history|documents)\}\}")
 
-def report_html(item,files):
+def report_html(item,files,lang="zh-CN"):
+    t=lambda key:translate("documents.report."+key,lang)
     def dl(pairs):
         return "".join("<div><dt>"+text(key)+"</dt><dd>"+text(value)+"</dd></div>" for key,value in pairs if value is not None and value!="")
-    metadata=dl((lab,item.get(key)) for key,lab in META.items())
-    events="".join("<li><time>"+text(e.get("date"))+"</time><b>"+text(e.get("title"))+"</b><p>"+text(e.get("notes"))+"</p></li>" for e in item.get("events",[])) or "<li>尚未记录售后事件</li>"
-    attachments="".join('<li><a href="'+text(url)+'">'+text(label)+'</a></li>' for url,label in files) or "<li>尚无凭证</li>"
+    metadata=dl((t(key),item.get(key)) for key in META)
+    events="".join("<li><time>"+text(e.get("date"))+"</time> · "+text(record_kind_label(e.get("kind"),lang))+"<b>"+text(e.get("title"))+"</b><p>"+text(e.get("notes"))+"</p></li>" for e in item.get("events",[])) or "<li>"+text(t("no_events"))+"</li>"
+    attachments="".join('<li><a href="'+text(url)+'">'+text(label)+'</a></li>' for url,label in files) or "<li>"+text(t("no_documents"))+"</li>"
     parts = {"name":text(item["name"]),"date":text(now().date()),"style":"\n".join(_REPORT["css"]),
-             "metadata":metadata,"events":events,"attachments":attachments}
+             "metadata":metadata,"events":events,"attachments":attachments,"lang":text(lang),"titleSuffix":text(t("title_suffix")),"brandline":text(t("brandline")),"prepared":text(t("prepared")),"facts":text(t("facts")),"history":text(t("events")),"documents":text(t("documents"))}
     return _REPORT_FIELDS.sub(lambda m: parts[m.group(1)], _REPORT_HTML)
 
 
@@ -298,7 +328,7 @@ _exports_by_owner={}
 def _reserve_export(owner):
     with _export_lock:
         if sum(_exports_by_owner.values())>=4 or _exports_by_owner.get(owner,0)>=2:
-            raise HTTPException(429,"有资料包正在下载，请稍后再试。",headers={"Retry-After":"5"})
+            raise Problem(429,"EXPORT_BUSY",headers={"Retry-After":"5"})
         _exports_by_owner[owner]=_exports_by_owner.get(owner,0)+1
 
 def _finish_export(owner,handle):
@@ -311,22 +341,23 @@ def _finish_export(owner,handle):
             else: _exports_by_owner[owner]=n-1
 
 class _ExportResponse(StreamingResponse):
-    def __init__(self,handle,owner,filename):
+    def __init__(self,handle,owner,filename,language="zh-CN"):
         self._owner=owner;self._handle=handle
         size=handle.seek(0,os.SEEK_END);handle.seek(0)
         def chunks():
             while piece:=handle.read(256*1024): yield piece
         super().__init__(chunks(),media_type="application/zip",headers={
             "Content-Disposition":f'attachment; filename="{filename}"',
-            "Content-Length":str(size),"Cache-Control":"private, no-store",
+            "Content-Length":str(size),"Cache-Control":"private, no-store","Content-Language":language,
         })
     async def __call__(self,scope,receive,send):
         try: await super().__call__(scope,receive,send)
         finally: _finish_export(self._owner,self._handle)
 
 @router.get("/api/items/{item_id}/export.zip")
-def export_pack(item_id:str,user=Depends(require_user)):
+def export_pack(item_id:str,request:Request,user=Depends(require_user)):
     from urllib.parse import quote
+    lang=export_language(request);t=lambda key:translate("documents.report."+key,lang)
     owner=user["id"];_reserve_export(owner);handle=None
     try:
         item=items.detail_for_owner(owner,item_id)
@@ -346,10 +377,10 @@ def export_pack(item_id:str,user=Depends(require_user)):
                     with z.open(member,"w") as out:
                         items.copy_original(source,out,meta["size"],meta["content_sha256"])
                 list_files.append((quote(arc,safe="/"),meta["name"]))
-            z.writestr("index.html",report_html(item,list_files))
+            z.writestr("index.html",report_html(item,list_files,lang))
             z.writestr("inventory.json",json.dumps({"format":"foliorill.inventory.v1","exported_at":now().isoformat(),"item":item},ensure_ascii=False,indent=2))
-            z.writestr("item.csv",csvstr([["项目","内容"],["物品",item["name"]],*[[label,item.get(key)] for key,label in META.items()]]))
-            z.writestr("timeline.csv",csvstr([["日期","类型","标题","记录"],*[[e.get(k,"") for k in ("date","kind","title","notes")] for e in item.get("events",[])]]))
-        return _ExportResponse(handle,owner,filename=f"Foliorill-{item_id[:8]}.zip")
+            z.writestr("item.csv",csvstr([[t("csv_item"),t("csv_content")],[t("name"),item["name"]],*[[t(key),item.get(key)] for key in META]]))
+            z.writestr("timeline.csv",csvstr([[t("csv_date"),t("csv_kind"),t("csv_title"),t("csv_notes")],*[[e.get(k,"") for k in ("date","kind","title","notes")] for e in item.get("events",[])]]))
+        return _ExportResponse(handle,owner,filename=f"Foliorill-{item_id[:8]}.zip",language=lang)
     except BaseException:
         _finish_export(owner,handle);raise

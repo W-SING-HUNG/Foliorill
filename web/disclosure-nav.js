@@ -1,4 +1,5 @@
 import {play, cancel} from "./motion-runtime.js";
+import {t, onLocaleChange} from "./locale.js";
 
 // Native disclosure links retain their usual Tab and Enter behavior.
 export function mountNavigation(menu, title) {
@@ -7,10 +8,10 @@ export function mountNavigation(menu, title) {
   if (!panel) return () => events.abort();
   menu.classList.add("nav-disclosure"); panel.classList.add("nav-sheet");
   const caption = document.createElement("span");
-  caption.className = "nav-sheet-caption"; caption.textContent = title;
+  caption.className = "nav-sheet-caption"; caption.textContent = t(title+".caption");
   caption.setAttribute("aria-hidden","true");
   panel.prepend(caption);
-  const opened = () => trigger.setAttribute("aria-label",(menu.open ? "关闭" : "打开")+title);
+  const opened = () => trigger.setAttribute("aria-label",t(menu.open?"nav.close":"nav.open",{title:t(title)}));
   // These queries mirror the disclosure breakpoints in the two header styles.
   const compact = matchMedia(menu.matches(".overview-menu") ? "(max-width:760px)" : "(max-width:1000px)");
   let frame = 0, watcher = 0, measured = "", measuredCompact = null;
@@ -50,6 +51,7 @@ export function mountNavigation(menu, title) {
   }) : null;
   observer?.observe(menu);
   compact.addEventListener("change",()=>{if(menu.open)place();},options);
+  const unbindLocale=onLocaleChange(()=>{caption.textContent=t(title+".caption");opened();if(menu.open)place();});
   opened();
   if (menu.open) { place();watch(); } // The native menu may already have opened.
   menu.addEventListener("toggle",() => {
@@ -71,7 +73,7 @@ export function mountNavigation(menu, title) {
     if (menu.open&&!menu.contains(e.target)) dismiss();
   }, options);
   menu.addEventListener("click", e => {
-    if (menu.open&&e.target.closest("a[href]")) dismiss();
+    if (menu.open&&e.target.closest("a[href]")) {const language=e.target.closest("[data-locale-choice]");dismiss();if(language)trigger.focus({preventScroll:true});}
   }, options);
   window.addEventListener("resize",() => {
     if (!menu.open) return;
@@ -80,5 +82,5 @@ export function mountNavigation(menu, title) {
   }, options);
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&menu.open)dismiss();},options);
   window.addEventListener("pagehide", dismiss, options);
-  return () => { events.abort();observer?.disconnect();dismiss();cancelAnimationFrame(frame); };
+  return () => { events.abort();unbindLocale();observer?.disconnect();dismiss();cancelAnimationFrame(frame); };
 }

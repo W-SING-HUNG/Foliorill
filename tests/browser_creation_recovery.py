@@ -5,6 +5,7 @@ import asyncio
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
@@ -18,6 +19,11 @@ async def held_response(scope, receive, send):
     path=scope.get("path","")
     if scope.get("type")=="http" and scope.get("method")=="POST" and (path=="/api/items" or path.endswith("/events")):
         gate = Path(os.environ["FOLIORILL_TEST_CREATION_GATE"])
+        before_create=gate.with_name("before-create")
+        if path=="/api/items" and before_create.exists():
+            before_create.unlink()
+            # A slow arrival must not be mistaken for the existing same-name card.
+            await asyncio.sleep(1)
         if gate.exists():
             gate.unlink()
             async def slow(message):
@@ -58,6 +64,11 @@ def run(browser, origin, gate):
             page.locator("#modal-form [type=submit]").click()
         def items():
             return ctx.request.get(origin+"/api/items").json()["items"]
+        def detail_id(tab,name):
+            expect(tab.locator(".detail-hero").get_by_role("heading",name=name,exact=True,level=1)).to_be_visible()
+            fragment=urlsplit(tab.url).fragment
+            assert fragment.startswith("item/")
+            return unquote(fragment.removeprefix("item/"))
         def hold_next_write():
             gate.touch()
             page.evaluate("window.shortNextWriteTimeout=true")
@@ -74,7 +85,7 @@ def run(browser, origin, gate):
         first=items();assert [i["name"] for i in first]==[title]
         assert ctx.request.patch(origin+"/api/items/"+first[0]["id"],data={"model":"别处已校对"}).ok
         write()
-        expect(page.get_by_role("heading",name=title,exact=True)).to_be_visible()
+        assert detail_id(page,title)==first[0]["id"]
         assert len(items())==1 and items()[0]["model"]=="别处已校对"
         page.locator("a.back").click()
         lost("窗前音箱")
@@ -85,7 +96,8 @@ def run(browser, origin, gate):
         page.get_by_role("button",name="取消",exact=True).click()
         page.locator("[data-act=discard]").click()
         expect(page.locator("#results .group-heading")).to_contain_text("2 件")
-        assert len(items())==2
+        previous=items();assert len(previous)==2
+        previous_ids={i["id"] for i in previous}
         # A new form has a new intent, even when an identically named item already exists.
         open_form(title)
         page.locator("#modal-form [name=purchased_on]").fill("2026-12-12")
@@ -93,18 +105,25 @@ def run(browser, origin, gate):
         write()
         expect(page.locator("#form-error")).to_be_visible()
         expect(page.locator("#modal-form [name=warranty_until]")).to_be_enabled()
-        page.locator("#modal-form [name=warranty_until]").fill("2028-01-01");write()
-        expect(page.get_by_role("heading",name=title,exact=True)).to_be_visible()
+        page.locator("#modal-form [name=warranty_until]").fill("2028-01-01")
+        before_create=gate.with_name("before-create")
+        before_create.touch();write()
+        created_id=detail_id(page,title)
+        assert not before_create.exists()
         current=items();assert len(current)==3 and sum(i["name"]==title for i in current)==2
+        current_ids={i["id"] for i in current}
+        assert created_id not in previous_ids and current_ids==previous_ids|{created_id}
+        created=next(i for i in current if i["id"]==created_id)
+        assert created["purchased_on"]=="2026-12-12" and created["warranty_until"]=="2028-01-01"
         # Failure before the request reaches the server is safe to retry too.
         page.locator("a.back").click()
         open_form("未送达的相机")
         page.route("**/api/items",lambda route:route.abort(),times=1)
         write();expect(page.get_by_role("button",name="确认保存结果")).to_be_enabled();assert len(items())==3
-        write();expect(page.get_by_role("heading",name="未送达的相机",exact=True)).to_be_visible()
-        assert len(items())==4
+        write();service_item=detail_id(page,"未送达的相机")
+        current=items();assert len(current)==4
+        assert service_item==next(i["id"] for i in current if i["name"]=="未送达的相机")
         # Record two intentional identical services; only transport retries are deduplicated.
-        service_item=next(i["id"] for i in items() if i["name"]=="未送达的相机")
         service_url=origin+"/api/items/"+service_item
         def events():
             return ctx.request.get(service_url).json()["item"]["events"]
@@ -140,13 +159,16 @@ def run(browser, origin, gate):
         page.locator("a.back").click()
         another=ctx.new_page();another.goto(origin+"/app")
         other_title="双人工作室相机"
+        previous_ids={i["id"] for i in items()}
         open_form(other_title)
         another.locator("[data-act=add]").first.click()
         another.locator("#modal-form [name=name]").fill(other_title)
         write();another.locator("#modal-form [type=submit]").click()
-        for tab in (page,another):
-            expect(tab.get_by_role("heading",name=other_title,exact=True)).to_be_visible()
-        assert len(items())==6 and sum(i["name"]==other_title for i in items())==2
+        created_ids={detail_id(tab,other_title) for tab in (page,another)}
+        current=items()
+        assert len(current)==6 and sum(i["name"]==other_title for i in current)==2
+        assert len(created_ids)==2 and not created_ids&previous_ids
+        assert {i["id"] for i in current}==previous_ids|created_ids
         another.close()
         # Expired receipt in a still-open form must not be treated as a new intent.
         page.locator("a.back").click();lost("久置的表单")

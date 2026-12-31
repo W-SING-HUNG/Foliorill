@@ -19,12 +19,13 @@ from typing import Any
 from urllib.parse import quote
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from .auth import require_user
+from .i18n import Problem,api_language,translate,export_language
 from .db import connection
 
 
@@ -52,8 +53,8 @@ _TEXT_LIMITS = {"name":160,"category":48,"brand":120,"model":160,"merchant":200,
 _CURRENCIES = frozenset(json.loads((Path(__file__).resolve().parents[1] / "web" / "currencies.json").read_text("utf-8")))
 
 
-def _error(code: int, message: str):
-    raise HTTPException(status_code=code, detail=message)
+def _error(code: int, key: str, **values):
+    raise Problem(code, key, **values)
 
 
 def _now() -> str:
@@ -64,38 +65,38 @@ def _new_id() -> str:
     return uuid4().hex
 
 
-def _require_id(value: str):
+def _require_id(value: str, missing: str):
     if not _ID.fullmatch(value):
-        _error(404,"没有找到这条记录。")
+        _error(404,missing)
 
 
 def _date(value: Any) -> str | None:
     if value in ("",None):
         return None
     if not isinstance(value,str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}",value):
-        _error(422,"日期请按年-月-日填写。")
+        _error(422,"DATE_FORMAT_INVALID")
     try:
         result=date.fromisoformat(value)
     except ValueError:
-        _error(422,"日期不存在，请检查月份和天数。")
+        _error(422,"DATE_INVALID")
     if result.year < 1900 or result.year > 9998:
-        _error(422,"日期超出可用范围。")
+        _error(422,"DATE_OUT_OF_RANGE")
     return result.isoformat()
 
 
-def _clean_text(value: Any, label: str, limit: int, required: bool=False) -> str:
+def _clean_text(value: Any, field: str, limit: int, required: bool=False, multiline: bool=False) -> str:
     if value is None:
         value=""
     if not isinstance(value,str):
-        _error(422,f"{label}请填写文字。")
+        _error(422,"TEXT_TYPE_INVALID",field=field)
     # Normalize line endings and canonical forms, but preserve meaningful punctuation.
     value=unicodedata.normalize("NFC",value.replace("\r\n","\n").replace("\r","\n")).strip()
     if required and not value:
-        _error(422,f"请填写{label}。")
+        _error(422,"TEXT_REQUIRED",field=field)
     if len(value)>limit or _CONTROL.search(value):
-        _error(422,f"{label}过长或包含不可用字符。")
-    if label not in ("备注","记录说明") and any(ch in value for ch in "\t\n"):
-        _error(422,f"{label}请填写为一行。")
+        _error(422,"TEXT_TOO_LONG_OR_INVALID",field=field)
+    if not multiline and any(ch in value for ch in "\t\n"):
+        _error(422,"TEXT_ONE_LINE",field=field)
     return value
 
 
@@ -103,7 +104,7 @@ def _price(value: Any) -> str | None:
     if value is None or value=="":
         return None
     if isinstance(value,bool) or len(str(value))>22:
-        _error(422,"金额格式不正确。")
+        _error(422,"PRICE_INVALID")
     try:
         raw=str(value).strip()
         # No exponent format in prices: avoids accidental magnitude changes.
@@ -114,7 +115,7 @@ def _price(value: Any) -> str | None:
             raise ValueError
         return format(d, "f")
     except (InvalidOperation,ValueError):
-        _error(422,"金额须为非负数，最多十二位整数、四位小数。")
+        _error(422,"PRICE_RANGE_INVALID")
 
 
 class ItemFields(BaseModel):
@@ -136,10 +137,8 @@ class ItemFields(BaseModel):
     @field_validator(*_TEXT_LIMITS,mode="before")
     @classmethod
     def validate_text(cls,v,info):
-        labels={"name":"物品名称","category":"分类","brand":"品牌","model":"型号",
-                "merchant":"商家","notes":"备注","serial":"序列号"}
         key=info.field_name
-        return _clean_text(v,labels[key],_TEXT_LIMITS[key],key=="name")
+        return _clean_text(v,key,_TEXT_LIMITS[key],key=="name",key=="notes")
 
     @field_validator(*_DATE_FIELDS,mode="before")
     @classmethod
@@ -151,7 +150,7 @@ class ItemFields(BaseModel):
     def validate_currency(cls,v):
         val=(v or "CNY").strip().upper() if isinstance(v,str) or v is None else ""
         if val not in _CURRENCIES:
-            _error(422,"请选择有效的货币代码。")
+            _error(422,"CURRENCY_INVALID")
         return val
 
     @field_validator("archived_at",mode="before")
@@ -160,13 +159,13 @@ class ItemFields(BaseModel):
         if v is None or v=="":
             return None
         if not isinstance(v,str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z",v):
-            _error(422,"归档时间格式无效。")
+            _error(422,"ARCHIVE_TIMESTAMP_INVALID")
         try:
             parsed=datetime.fromisoformat(v.replace("Z","+00:00"))
             if not 1900<=parsed.year<=9998:
                 raise ValueError
         except ValueError:
-            _error(422,"归档时间格式无效。")
+            _error(422,"ARCHIVE_TIMESTAMP_INVALID")
         return v
 
     @field_validator("price",mode="before")
@@ -186,15 +185,15 @@ class EventFields(BaseModel):
     @classmethod
     def validate_text(cls,v,info):
         key=info.field_name
-        return _clean_text(v, {"kind":"记录类型","title":"记录标题","notes":"记录说明"}[key],
-                           {"kind":40,"title":160,"notes":4000}[key], key=="title")
+        return _clean_text(v, "event_notes" if key=="notes" else key,
+                           {"kind":40,"title":160,"notes":4000}[key], key=="title",key=="notes")
 
     @field_validator("date",mode="before")
     @classmethod
     def validate_date(cls,v):
         result=_date(v)
         if result is None:
-            _error(422,"请填写记录日期。")
+            _error(422,"EVENT_DATE_REQUIRED")
         return result
 
 class EventChanges(EventFields):
@@ -374,10 +373,10 @@ def reconcile_files():
 
 
 def _select_item(db, owner_id, item_id):
-    _require_id(item_id)
+    _require_id(item_id,"ITEM_NOT_FOUND_RECORD")
     row=db.execute("SELECT * FROM items WHERE owner_id=? AND id=?",(owner_id,item_id)).fetchone()
     if row is None:
-        _error(404,"没有找到这件物品。")
+        _error(404,"ITEM_NOT_FOUND")
     return row
 
 
@@ -402,27 +401,27 @@ def detail_for_owner(owner_id: str, item_id: str) -> dict:
 
 
 def attachment_path(owner_id: str,item_id: str,attachment_id: str):
-    _require_id(item_id); _require_id(attachment_id)
+    _require_id(item_id,"ATTACHMENT_NOT_FOUND_RECORD"); _require_id(attachment_id,"ATTACHMENT_NOT_FOUND_RECORD")
     with closing(connection()) as db:
         row=db.execute("""SELECT a.id,a.name,a.mime,a.size,a.content_sha256 FROM item_attachments a
             JOIN items i ON a.item_id=i.id WHERE i.owner_id=? AND i.id=? AND a.id=?""",
             (owner_id,item_id,attachment_id)).fetchone()
         if row is None:
-            _error(404,"没有找到这份凭证。")
+            _error(404,"ATTACHMENT_NOT_FOUND")
         p=_storage_root(db)/(row["id"]+".bin")
         if not p.is_file():
-            _error(410,"凭证文件不可用，请重新上传原件。")
+            _error(410,"ORIGINAL_MISSING")
         return p,dict(row)
 
 
-_ORIGINAL_UNAVAILABLE = "凭证原件不完整，请从备份恢复或重新上传。"
+_ORIGINAL_UNAVAILABLE = "ORIGINAL_INTEGRITY_FAILED"
 
 
 def open_original(path, size):
     try:
         fh=path.open("rb")
     except FileNotFoundError:
-        _error(410,"凭证文件不可用，请重新上传原件。")
+        _error(410,"ORIGINAL_MISSING")
     try:
         if os.fstat(fh.fileno()).st_size!=size: _error(410,_ORIGINAL_UNAVAILABLE)
         return fh
@@ -447,7 +446,7 @@ def copy_original(source, target, size, digest):
 def _check_dates(data: dict):
     purchased=data.get("purchased_on")
     if purchased and any(data.get(k) and data[k]<purchased for k in ("return_until","warranty_until")):
-        _error(422,"退货或保修截止日不能早于购买日。")
+        _error(422,"DATE_ORDER_INVALID")
 
 
 def _next_stamp(previous):
@@ -487,9 +486,9 @@ def _serial_key(value):
 
 @router.post("/lookup-serial")
 def lookup_serial(body:SerialLookup,user=Depends(require_user)):
-    key=_serial_key(_clean_text(body.query,"序列号",180,True))
+    key=_serial_key(_clean_text(body.query,"serial",180,True))
     if not key:
-        _error(422,"请输入序列号或末四位。")
+        _error(422,"SERIAL_SEARCH_REQUIRED")
     with closing(connection()) as db:
         # A personal library is capped at MAX_ITEMS; no index of private serials
         # is delivered to the browser, and the lookup never enters the URL.
@@ -508,25 +507,25 @@ def create_item(body:ItemFields,user=Depends(require_user),
                 creation_key:str|None=Header(default=None,alias="Idempotency-Key")):
     data=body.model_dump(exclude_unset=True)
     if not data.get("name"):
-        _error(422,"请填写物品名称。")
+        _error(422,"ITEM_NAME_REQUIRED")
     _check_dates(data)
     if creation_key is not None:
         if not _ID.fullmatch(creation_key):
-            _error(422,"建档请求标记无效，请重新打开表单。")
+            _error(422,"ITEM_KEY_INVALID")
         uid=user["id"]
         # Separate manual creation from imported sheets even when their keys coincide.
         saved=_save_rows([data],uid,"create:"+creation_key,manual=True)
         with closing(connection()) as db,db:
             db.execute("BEGIN")
             if not db.execute("SELECT 1 FROM items WHERE id=? AND owner_id=?",(saved["ids"][0],uid)).fetchone():
-                _error(410,"这份档案已被删除，没有重新创建。")
+                _error(410,"ITEM_REMOVED")
             return {"item":_detail(db,uid,saved["ids"][0]),"replayed":saved["replayed"]}
     now=_now(); item_id=_new_id(); uid=user["id"]
     data.update(id=item_id,owner_id=uid,created_at=now,updated_at=now)
     with closing(connection()) as db,db:
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT count(*) FROM items WHERE owner_id=?",(uid,)).fetchone()[0]>=MAX_ITEMS:
-            _error(409,f"每个账户最多可保存 {MAX_ITEMS} 件物品。")
+            _error(409,"ITEM_CAPACITY",limit=MAX_ITEMS)
         db.execute(f"INSERT INTO items({','.join(data)}) VALUES ({','.join('?' for _ in data)})",tuple(data.values()))
         return {"item":_detail(db,uid,item_id)}
 
@@ -541,18 +540,18 @@ class ImportPayload(BaseModel):
 @router.post("/import")
 def import_items(body:ImportPayload,user=Depends(require_user)):
     if not _ID.fullmatch(body.import_id) or not 1<=len(body.rows)<=100:
-        _error(422,"每批可导入 1 至 100 件物品，请重新预览。")
+        _error(422,"IMPORT_BATCH_SIZE")
     uid=user["id"]; normalized=[]
     for idx,raw in enumerate(body.rows,1):
         try:
             row=ItemFields.model_validate(raw).model_dump(exclude_unset=True)
             if not row.get("name"):
-                _error(422,"请填写物品名称。")
+                _error(422,"ITEM_NAME_REQUIRED")
             _check_dates(row)
-        except HTTPException as exc:
-            _error(422,f"第 {idx} 条：{exc.detail}")
+        except Problem as exc:
+            raise exc.for_row(idx) from None
         except ValueError:
-            _error(422,f"第 {idx} 条：有一项信息格式不正确。")
+            _error(422,"IMPORT_ROW_VALIDATION",row=idx)
         normalized.append(row)
     return _save_rows(normalized,uid,body.import_id,require_empty=body.require_empty)
 
@@ -571,15 +570,15 @@ def _save_rows(normalized,uid,batch_id,*,require_empty=False,manual=False):
             conn.execute("DELETE FROM item_import_batches WHERE owner_id=? AND batch_id>='create:' AND batch_id<'create;' AND created_at<?",(uid,cutoff))
         previous=conn.execute("SELECT digest,result_json FROM item_import_batches WHERE owner_id=? AND batch_id=?",(uid,batch_id)).fetchone()
         if previous:
-            if manual and not previous["digest"]:_error(410,"这份档案已被删除，没有重新创建。")
+            if manual and not previous["digest"]:_error(410,"ITEM_REMOVED")
             if previous["digest"]!=digest:
-                _error(409,"此建档请求已保存其他内容，请回到物品库核对。" if manual else "本次导入内容已更改，请重新预览。")
+                _error(409,"ITEM_INTENT_CONFLICT" if manual else "IMPORT_INTENT_CONFLICT")
             return {**json.loads(previous["result_json"]),"replayed":True}
         total=conn.execute("SELECT count(*) FROM items WHERE owner_id=?",(uid,)).fetchone()[0]
         if require_empty and total:
-            _error(409,"目标账户已有资料，未执行首次恢复。")
+            _error(409,"RESTORE_NOT_EMPTY")
         if total+len(normalized)>MAX_ITEMS:
-            _error(409,f"每个账户最多可保存 {MAX_ITEMS} 件物品。" if manual else f"本批导入后会超出 {MAX_ITEMS} 件上限，未写入任何物品。")
+            _error(409,"ITEM_CAPACITY" if manual else "IMPORT_CAPACITY",limit=MAX_ITEMS)
         ids=[]
         for row in normalized:
             iid=_new_id(); t=_now(); data={**row,"id":iid,"owner_id":uid,"created_at":t,"updated_at":t}
@@ -605,8 +604,8 @@ def _sheet_cell(value):
     return s
 
 @router.get("/export.csv")
-def inventory_sheet(user=Depends(require_user)):
-    uid=user["id"]
+def inventory_sheet(request:Request,user=Depends(require_user)):
+    uid=user["id"];lang=export_language(request)
     # Materialize one SQLite snapshot before streaming. Pending client reads do not retain a
     # database transaction or move a thread-bound connection between request worker threads.
     output=tempfile.SpooledTemporaryFile(max_size=1024*1024,mode="w+b")
@@ -616,7 +615,7 @@ def inventory_sheet(user=Depends(require_user)):
         def line(row):
             buf.seek(0);buf.truncate(0);writer.writerow(row);output.write(buf.getvalue().encode("utf-8"))
         output.write(b"\xef\xbb\xbf")
-        line([label for _,label in SHEET_COLUMNS]+["清单格式"])
+        line([translate("documents.sheet."+key,lang) for key,_ in SHEET_COLUMNS]+[translate("documents.sheet.format",lang)])
         with closing(connection()) as conn,conn:
             conn.execute("BEGIN")
             columns=",".join(key for key,_ in SHEET_COLUMNS)
@@ -633,7 +632,7 @@ def inventory_sheet(user=Depends(require_user)):
         finally:
             output.close()
     return StreamingResponse(stream(),media_type="text/csv; charset=utf-8",background=BackgroundTask(output.close),headers={
-       "Content-Length":str(size),
+       "Content-Length":str(size),"Content-Language":lang,
        "Content-Disposition":'attachment; filename="foliorill-inventory.csv"',
        "Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"})
 
@@ -646,12 +645,12 @@ def get_item(item_id:str,user=Depends(require_user)):
 def update_item(item_id:str,body:ItemFields,user=Depends(require_user),if_match:str | None=Header(None)):
     data=body.model_dump(exclude_unset=True)
     if "archived_at" in data:
-        _error(422,"请使用归档或恢复操作改变物品状态。")
+        _error(422,"ARCHIVE_OPERATION_REQUIRED")
     with closing(connection()) as db,db:
         db.execute("BEGIN IMMEDIATE")
         row=_select_item(db,user["id"],item_id)
         if if_match is not None and if_match != '"'+row["updated_at"]+'"':
-            _error(412,"此物品已在其他页面更新，请核对最新内容后再保存。")
+            _error(412,"ITEM_REVISION_CONFLICT")
         _check_dates({**dict(row),**data})
         if data:
             data["updated_at"]=_next_stamp(row["updated_at"])
@@ -679,7 +678,7 @@ def archive_state(item_id:str,body:ArchiveState,user=Depends(require_user)):
         db.execute("BEGIN IMMEDIATE")
         row=_select_item(db,uid,item_id)
         if body.expected_updated_at!=row["updated_at"]:
-            _error(409,"档案已更新，请核对最新内容后重试。")
+            _error(409,"ARCHIVE_REVISION_CONFLICT")
         if body.archived!=(row["archived_at"] is not None):
             stamp=datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00","Z") if body.archived else None
             db.execute("UPDATE items SET archived_at=?,updated_at=? WHERE id=? AND owner_id=?",
@@ -694,7 +693,7 @@ def delete_item(item_id:str,user=Depends(require_user),if_match:str | None=Heade
             db.execute("BEGIN IMMEDIATE")
             row=_select_item(db,user["id"],item_id)
             if if_match is not None and if_match != '"'+row["updated_at"]+'"':
-                _error(412,"此物品资料已更新，请核对最新内容再决定是否删除。")
+                _error(412,"ITEM_DELETE_REVISION_CONFLICT")
             original_ids=[r[0] for r in db.execute("SELECT id FROM item_attachments WHERE item_id=?",(item_id,))]
             db.execute("DELETE FROM items WHERE id=?",(item_id,))
             db.execute("""UPDATE item_import_batches SET digest='',result_json='{}'
@@ -713,7 +712,7 @@ def add_event(item_id:str,body:EventFields,user=Depends(require_user),
               creation_key:str|None=Header(default=None,alias="Idempotency-Key")):
     uid=user["id"]
     if creation_key is not None and not _ID.fullmatch(creation_key):
-        _error(422,"保存标记无效，请重新打开表单。")
+        _error(422,"EVENT_KEY_INVALID")
     kind=body.kind or "记录"; receipt="event:"+creation_key if creation_key else None
     with closing(connection()) as db, db:
         db.execute("BEGIN IMMEDIATE"); _select_item(db,uid,item_id)
@@ -724,13 +723,13 @@ def add_event(item_id:str,body:EventFields,user=Depends(require_user),
             db.execute("DELETE FROM item_import_batches WHERE owner_id=? AND batch_id>='event:' AND batch_id<'event;' AND created_at<?",(uid,cutoff))
             prior=db.execute("SELECT digest FROM item_import_batches WHERE owner_id=? AND batch_id=?",(uid,receipt)).fetchone()
             if prior:
-                if not prior["digest"]:_error(410,"这条售后记录已被删除，没有重新添加。")
-                if prior["digest"]!=digest:_error(409,"这次保存对应其他内容，请核对物品档案。")
+                if not prior["digest"]:_error(410,"EVENT_REMOVED_INTENT")
+                if prior["digest"]!=digest:_error(409,"EVENT_INTENT_CONFLICT")
                 return {"item":_detail(db,uid,item_id),"replayed":True}
         if db.execute("SELECT count(*) FROM item_events WHERE item_id=?",(item_id,)).fetchone()[0]>=MAX_EVENTS:
-            _error(409,f"每件物品最多可保存 {MAX_EVENTS} 条记录。")
+            _error(409,"ITEM_EVENT_CAPACITY",limit=MAX_EVENTS)
         if db.execute("SELECT count(*) FROM item_events e JOIN items i ON e.item_id=i.id WHERE i.owner_id=?",(uid,)).fetchone()[0]>=MAX_ACCOUNT_EVENTS:
-            _error(409,f"每个账户最多可保存 {MAX_ACCOUNT_EVENTS} 条售后记录。")
+            _error(409,"ACCOUNT_EVENT_CAPACITY",limit=MAX_ACCOUNT_EVENTS)
         eid=_new_id(); stamp=_now()
         db.execute("INSERT INTO item_events(id,item_id,kind,title,date,notes,created_at) VALUES(?,?,?,?,?,?,?)",
                (eid,item_id,kind,body.title,body.date,body.notes,stamp))
@@ -744,7 +743,7 @@ def add_event(item_id:str,body:EventFields,user=Depends(require_user),
 @router.patch("/{item_id}/events/{event_id}")
 def update_event(item_id:str,event_id:str,body:EventChanges,user=Depends(require_user),
                  if_match:str|None=Header(None)):
-    _require_id(event_id)
+    _require_id(event_id,"EVENT_NOT_FOUND_RECORD")
     uid=user["id"]
     with closing(connection()) as db,db:
         db.execute("BEGIN IMMEDIATE")
@@ -752,11 +751,11 @@ def update_event(item_id:str,event_id:str,body:EventChanges,user=Depends(require
         saved=db.execute("SELECT kind,title,date,notes FROM item_events WHERE id=? AND item_id=?",
                          (event_id,item_id)).fetchone()
         if saved is None:
-            _error(404,"这条使用记录已移除。")
+            _error(404,"EVENT_REMOVED")
         if if_match is None:
-            _error(428,"请先读取最新物品档案。")
+            _error(428,"EVENT_REVISION_REQUIRED")
         if if_match!='"'+parent["updated_at"]+'"':
-            _error(412,"这份档案已更新，请核对最新内容后再保存。")
+            _error(412,"EVENT_REVISION_CONFLICT")
         changes=body.model_dump(exclude_unset=True)
         if "kind" in changes:
             changes["kind"]=changes["kind"] or "记录"
@@ -771,15 +770,15 @@ def update_event(item_id:str,event_id:str,body:EventChanges,user=Depends(require
 @router.delete("/{item_id}/events/{event_id}")
 def remove_event(item_id:str,event_id:str,user=Depends(require_user),
                  if_match:str|None=Header(None)):
-    _require_id(event_id)
+    _require_id(event_id,"EVENT_NOT_FOUND_RECORD")
     with closing(connection()) as db,db:
         db.execute("BEGIN IMMEDIATE"); parent=_select_item(db,user["id"],item_id)
         if not db.execute("SELECT 1 FROM item_events WHERE item_id=? AND id=?",(item_id,event_id)).fetchone():
-            _error(404,"没有找到这条售后记录。")
+            _error(404,"EVENT_NOT_FOUND")
         if if_match is not None and if_match!='"'+parent["updated_at"]+'"':
-            _error(412,"这份档案已更新，请核对最新内容后再删除记录。")
+            _error(412,"EVENT_DELETE_REVISION_CONFLICT")
         if db.execute("DELETE FROM item_events WHERE item_id=? AND id=?",(item_id,event_id)).rowcount!=1:
-            _error(404,"没有找到这条售后记录。")
+            _error(404,"EVENT_NOT_FOUND")
         db.execute("""UPDATE item_import_batches SET digest='',result_json='{}' WHERE owner_id=?
                    AND batch_id>='event:' AND batch_id<'event;' AND json_extract(result_json,'$.event')=?""",(user["id"],event_id))
         _touch(db,item_id)
@@ -793,7 +792,7 @@ def _document_name(original: str | None) -> tuple[str,str]:
     name=re.sub(r'[<>:"|?*]',"_",name)
     suffix=Path(name).suffix.lower()
     if suffix not in _EXTENSIONS or not name[:-len(suffix)].strip(" ."):
-        _error(415,"请选择 PDF、JPG、PNG 或 WebP 格式的凭证。")
+        _error(415,"ATTACHMENT_FORMAT_INVALID")
     base=name[:-len(suffix)].encode("utf-8")[:200-len(suffix.encode("utf-8"))].decode("utf-8","ignore")
     if re.fullmatch(r"(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])",base):
         base="_"+base
@@ -807,23 +806,23 @@ def _verify_document(path: Path,mime: str):
             head=f.read(24)
             f.seek(max(0,path.stat().st_size-2048)); tail=f.read()
         if not re.match(rb"^%PDF-[12]\.\d\b",head) or b"%%EOF" not in tail:
-            _error(415,"文件内容与 PDF 格式不符。")
+            _error(415,"PDF_CONTENT_INVALID")
         return
     expected={"image/jpeg":"JPEG","image/png":"PNG","image/webp":"WEBP"}[mime]
     try:
         with Image.open(path, formats=[expected]) as im:
             if im.format!=expected or im.width*im.height>MAX_PIXELS:
-                _error(415,"图片格式不符，或尺寸超过 3200 万像素。")
+                _error(415,"IMAGE_CONTENT_INVALID")
             im.verify()
     except (UnidentifiedImageError,ValueError,OSError,SyntaxError,Image.DecompressionBombError):
-        _error(415,"无法读取图片，请上传完好的 JPG、PNG 或 WebP 原件。")
+        _error(415,"IMAGE_READ_FAILED")
 
 
 @router.post("/{item_id}/attachments",status_code=201)
 def add_attachment(item_id:str,file:UploadFile=File(...),user=Depends(require_user),
                    upload_key:str|None=Header(default=None,alias="Idempotency-Key")):
     if upload_key is not None and not _ID.fullmatch(upload_key):
-        _error(422,"本次上传标识无效，请重新选择文件。")
+        _error(422,"UPLOAD_KEY_INVALID")
     digest=hashlib.sha256()
     name,mime=_document_name(file.filename)
     uid=user["id"]
@@ -842,13 +841,13 @@ def add_attachment(item_id:str,file:UploadFile=File(...),user=Depends(require_us
                         break
                     size+=len(chunk)
                     if size>MAX_FILE_BYTES:
-                        _error(413,"单份凭证不能超过 12 MiB。")
+                        _error(413,"ATTACHMENT_SIZE_LIMIT")
                     digest.update(chunk)
                     tmp.write(chunk)
                 tmp.flush()
                 os.fsync(tmp.fileno())
             if not size:
-                _error(422,"文件为空，请选择凭证原件。")
+                _error(422,"EMPTY_ATTACHMENT")
             _verify_document(stage,mime)
             with db:
                 db.execute("BEGIN IMMEDIATE"); _select_item(db,uid,item_id)
@@ -859,16 +858,16 @@ def add_attachment(item_id:str,file:UploadFile=File(...),user=Depends(require_us
                         WHERE u.item_id=? AND u.upload_key=?""",(item_id,upload_key)).fetchone()
                     if saved:
                         if saved["attachment_id"] is None:
-                            _error(410,"这份凭证已被移除。如需重新添加，请重新选择文件。")
+                            _error(410,"ATTACHMENT_REMOVED")
                         if tuple(saved)[1:]!=(name,mime,size,digest.hexdigest()):
-                            _error(409,"这次上传的文件与原件不同，请重新选择文件。")
+                            _error(409,"UPLOAD_INTENT_CONFLICT")
                         return {"item":_detail(db,uid,item_id),"replayed":True}
                 if db.execute("SELECT count(*) FROM item_attachments WHERE item_id=?",(item_id,)).fetchone()[0]>=MAX_DOCUMENTS:
-                    _error(409,"每件物品最多保存 12 份凭证。")
+                    _error(409,"ITEM_ATTACHMENT_CAPACITY")
                 current=db.execute("""SELECT COALESCE(sum(a.size),0) FROM item_attachments a
                      JOIN items i ON a.item_id=i.id WHERE i.owner_id=?""",(uid,)).fetchone()[0]
                 if current+size>MAX_ACCOUNT_BYTES:
-                    _error(409,"凭证空间已满（128 MiB），请先移除不再需要的文件。")
+                    _error(409,"ATTACHMENT_STORAGE_LIMIT")
                 aid=_new_id(); final=root/(aid+".bin")
                 os.replace(stage,final); stage=None
                 db.execute("""INSERT INTO item_attachments(id,item_id,name,mime,size,created_at,content_sha256)
@@ -919,12 +918,12 @@ def download_attachment(item_id:str,attachment_id:str,user=Depends(require_user)
 
 @router.delete("/{item_id}/attachments/{attachment_id}")
 def remove_attachment(item_id:str,attachment_id:str,user=Depends(require_user)):
-    _require_id(attachment_id)
+    _require_id(attachment_id,"ATTACHMENT_NOT_FOUND_RECORD")
     with closing(connection()) as db:
         with db:
             db.execute("BEGIN IMMEDIATE"); _select_item(db,user["id"],item_id)
             if db.execute("DELETE FROM item_attachments WHERE id=? AND item_id=?",(attachment_id,item_id)).rowcount!=1:
-                _error(404,"没有找到这份凭证。")
+                _error(404,"ATTACHMENT_NOT_FOUND")
             _touch(db,item_id)
             item=_detail(db,user["id"],item_id)
     try_drain_deleted_attachments([attachment_id])

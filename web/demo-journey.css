@@ -156,3 +156,28 @@
   .demo-body .demo-heading #reset{grid-column:2;grid-row:2}
   .demo-body .demo-heading p:not(.kicker){grid-column:1/-1;grid-row:3;margin:4px 0 0}
 }
+
+/* A translated label retains the same interaction surface. */
+.demo-body .workspace-tabs button [data-l10n-part],.demo-body .event-form label [data-l10n-part],.demo-body .item-chip [data-l10n-part]{font:inherit;color:inherit;width:auto;height:auto;background:none;display:inline}
+.demo-body:lang(en) .workspace-tabs button{line-height:1.3;min-width:0;white-space:normal;overflow-wrap:normal}
+.demo-body:lang(en) .sidebar-facts dd{text-align:right;min-width:0;overflow-wrap:anywhere}
+.demo-body:lang(en) .ticket-foot{gap:8px;flex-wrap:wrap;font-size:10px;letter-spacing:0}
+.demo-body:lang(en) .sample-kit-actions{flex-wrap:wrap}
+.demo-body:lang(en) .receipt-button b{overflow-wrap:anywhere}
+.demo-body:lang(en) .preview-title{gap:10px}
+.demo-body:lang(en) .preview-title h3{overflow-wrap:anywhere}
+.demo-body:lang(en) .preview-fields-heading{gap:8px;flex-wrap:wrap}
+.demo-body:lang(en) .sample-sheet-foot{gap:8px;flex-wrap:wrap}
+.demo-body:lang(en) .sample-kit-grid fieldset{min-width:0}
+.demo-body:lang(en) .sample-kit-grid label{overflow-wrap:anywhere}
+@media(max-width:760px){
+ .demo-body:lang(en) .full-export [data-l10n-part]{text-align:left;min-width:0}
+ .demo-body:lang(en) .sample-kit-actions button{white-space:normal}
+}
+
+/* The translated default issue spans more lines. Keep it readable at the
+   initial height while retaining native resizing for longer user notes. */
+.demo-body:lang(en) #sample-kit-note {min-height:112px}
+@media(min-width:761px) and (max-width:960px){
+ .demo-body:lang(en) #sample-kit-note {min-height:134px}
+}

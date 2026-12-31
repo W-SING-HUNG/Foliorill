@@ -1,0 +1,1594 @@
+{
+  "app.item": {
+    "zh-CN": "物品",
+    "en": "Item"
+  },
+  "app.category": {
+    "zh-CN": "分类",
+    "en": "Category"
+  },
+  "app.brand": {
+    "zh-CN": "品牌",
+    "en": "Brand"
+  },
+  "app.model": {
+    "zh-CN": "型号",
+    "en": "Model"
+  },
+  "app.purchase-date": {
+    "zh-CN": "购买日期",
+    "en": "Purchase date"
+  },
+  "app.warranty-deadline": {
+    "zh-CN": "保修截止日",
+    "en": "Warranty deadline"
+  },
+  "app.electronics": {
+    "zh-CN": "数码电子",
+    "en": "Electronics"
+  },
+  "app.appliances": {
+    "zh-CN": "家用电器",
+    "en": "Appliances"
+  },
+  "app.home-living": {
+    "zh-CN": "家居生活",
+    "en": "Home & living"
+  },
+  "app.sports-outdoors": {
+    "zh-CN": "运动户外",
+    "en": "Sports & outdoors"
+  },
+  "app.tools-equipment": {
+    "zh-CN": "工具设备",
+    "en": "Tools & equipment"
+  },
+  "app.clothing-accessories": {
+    "zh-CN": "服饰配件",
+    "en": "Clothing & accessories"
+  },
+  "app.other": {
+    "zh-CN": "其他",
+    "en": "Other"
+  },
+  "app.purchase": {
+    "zh-CN": "购入",
+    "en": "Purchase"
+  },
+  "app.maintenance": {
+    "zh-CN": "保养",
+    "en": "Maintenance"
+  },
+  "app.repair": {
+    "zh-CN": "维修",
+    "en": "Repair"
+  },
+  "app.service": {
+    "zh-CN": "售后",
+    "en": "Service"
+  },
+  "app.handoff": {
+    "zh-CN": "转手",
+    "en": "Handoff"
+  },
+  "app.not-provided": {
+    "zh-CN": "未填写",
+    "en": "Not provided"
+  },
+  "app.not-set": {
+    "zh-CN": "未设置",
+    "en": "Not set"
+  },
+  "app.due-today": {
+    "zh-CN": "今天截止",
+    "en": "Due today"
+  },
+  "app.archived": {
+    "zh-CN": "已归档",
+    "en": "Archived"
+  },
+  "app.no-deadline": {
+    "zh-CN": "未设截止日",
+    "en": "No deadline"
+  },
+  "app.foliorill-is-temporarily-unreachable-check-your-connection-and-try-a": {
+    "zh-CN": "暂时连不上物续笺。请检查网络后重试。",
+    "en": "Foliorill is temporarily unreachable. Check your connection and try again."
+  },
+  "app.could-not-complete-the-action-try-again": {
+    "zh-CN": "操作未完成，请重试。",
+    "en": "Could not complete the action. Try again."
+  },
+  "app.the-signed-in-account-has-changed-reopen-this-page": {
+    "zh-CN": "当前登录账户已更换，请重新打开此页面。",
+    "en": "The signed-in account has changed. Reopen this page."
+  },
+  "app.my-items": {
+    "zh-CN": "我的物品",
+    "en": "My items"
+  },
+  "app.my-items-foliorill": {
+    "zh-CN": "我的物品 · 物续笺 Foliorill",
+    "en": "My items · Foliorill"
+  },
+  "app.reopen-your-collection": {
+    "zh-CN": "请重新打开物品库",
+    "en": "Reopen your collection"
+  },
+  "app.open-current-collection": {
+    "zh-CN": "打开当前物品库",
+    "en": "Open current collection"
+  },
+  "app.reopen-your-collection-2": {
+    "zh-CN": "请重新打开物品库。",
+    "en": "Reopen your collection."
+  },
+  "app.the-connection-timed-out-try-again": {
+    "zh-CN": "连接超时，请重试。",
+    "en": "The connection timed out. Try again."
+  },
+  "app.we-have-not-received-confirmation-refresh-to-check-before-trying-aga": {
+    "zh-CN": "暂未收到保存结果。请刷新核对后再试。",
+    "en": "We have not received confirmation. Refresh to check before trying again."
+  },
+  "app.the-connection-timed-out-reload-the-page": {
+    "zh-CN": "连接超时，请重新加载。",
+    "en": "The connection timed out. Reload the page."
+  },
+  "app.your-session-has-expired-reopen-this-page": {
+    "zh-CN": "当前登录已失效，请重新打开此页面。",
+    "en": "Your session has expired. Reopen this page."
+  },
+  "app.sign-in-again": {
+    "zh-CN": "请重新登录。",
+    "en": "Sign in again."
+  },
+  "app.the-calendar-file-is-temporarily-unavailable-try-again": {
+    "zh-CN": "日历文件暂不可用，请重试。",
+    "en": "The calendar file is temporarily unavailable. Try again."
+  },
+  "app.the-file-is-temporarily-unavailable-try-again": {
+    "zh-CN": "文件暂不可用，请重试。",
+    "en": "The file is temporarily unavailable. Try again."
+  },
+  "app.the-file-was-incomplete-try-again": {
+    "zh-CN": "未收到完整文件，请重试。",
+    "en": "The file was incomplete. Try again."
+  },
+  "app.the-response-was-incomplete-check-again": {
+    "zh-CN": "未收到完整结果，请重新核对。",
+    "en": "The response was incomplete. Check again."
+  },
+  "app.the-signed-in-account-has-changed": {
+    "zh-CN": "当前登录账户已更换。",
+    "en": "The signed-in account has changed."
+  },
+  "app.this-record-could-not-be-found-it-may-have-been-deleted": {
+    "zh-CN": "找不到这份记录，可能已被删除。",
+    "en": "This record could not be found. It may have been deleted."
+  },
+  "app.the-file-is-too-large-choose-a-smaller-one": {
+    "zh-CN": "文件太大，请选择较小的文件。",
+    "en": "The file is too large. Choose a smaller one."
+  },
+  "app.one-field-is-invalid-check-it-and-try-again": {
+    "zh-CN": "有一项内容格式不正确，请检查后再试。",
+    "en": "One field is invalid. Check it and try again."
+  },
+  "app.too-many-requests-try-again-later": {
+    "zh-CN": "操作较频繁，请稍后重试。",
+    "en": "Too many requests. Try again later."
+  },
+  "app.could-not-complete-the-action-try-again-later": {
+    "zh-CN": "操作未完成，请稍后再试。",
+    "en": "Could not complete the action. Try again later."
+  },
+  "app.your-first-item-record": {
+    "zh-CN": "第一份物品档案",
+    "en": "Your first item record"
+  },
+  "app.start-with-something-you-own": {
+    "zh-CN": "从手边的一件物品开始。",
+    "en": "Start with something you own."
+  },
+  "app.for-example-your-everyday-headphones-start-with-the-name-add-origina": {
+    "zh-CN": "比如常用的耳机。先记下名称，购买凭证、保修日期和维修记录都可以稍后补上。",
+    "en": "For example, your everyday headphones. Start with the name; add original documents, warranty dates and service history whenever you like."
+  },
+  "app.add-your-first-item": {
+    "zh-CN": "添加第一件物品",
+    "en": "Add your first item"
+  },
+  "app.import-a-spreadsheet": {
+    "zh-CN": "从表格导入",
+    "en": "Import a spreadsheet"
+  },
+  "app.try-the-demo": {
+    "zh-CN": "体验示例",
+    "en": "Try the demo"
+  },
+  "app.item-record": {
+    "zh-CN": "物品档案",
+    "en": "Item record"
+  },
+  "app.uncategorized": {
+    "zh-CN": "未分类",
+    "en": "Uncategorized"
+  },
+  "app.archived-on": {
+    "zh-CN": "归档日期",
+    "en": "Archived on"
+  },
+  "app.deadline": {
+    "zh-CN": "截止日期",
+    "en": "Deadline"
+  },
+  "app.documents": {
+    "zh-CN": "凭证",
+    "en": "Documents"
+  },
+  "app.item-views": {
+    "zh-CN": "物品视图",
+    "en": "Item views"
+  },
+  "app.cards": {
+    "zh-CN": "卡片",
+    "en": "Cards"
+  },
+  "app.list": {
+    "zh-CN": "清单",
+    "en": "List"
+  },
+  "app.dates": {
+    "zh-CN": "日期",
+    "en": "Dates"
+  },
+  "app.no-matching-dates": {
+    "zh-CN": "没有符合条件的日期",
+    "en": "No matching dates"
+  },
+  "app.add-a-return-or-warranty-deadline-to-an-item-record-to-see-it-here": {
+    "zh-CN": "在物品档案中填写退货或保修截止日，这里便会显示。",
+    "en": "Add a return or warranty deadline to an item record to see it here."
+  },
+  "app.no-matching-items": {
+    "zh-CN": "这里没有匹配的物品",
+    "en": "No matching items"
+  },
+  "app.if-you-entered-a-device-number-use-serial-lookup-above": {
+    "zh-CN": "如果输入的是设备编号，可使用上方“查序列号”。",
+    "en": "If you entered a device number, use Serial lookup above."
+  },
+  "app.all-items-in-this-collection-have-original-documents": {
+    "zh-CN": "当前清单的物品已配有凭证。",
+    "en": "All items in this collection have original documents."
+  },
+  "app.try-another-search-or-clear-the-filters": {
+    "zh-CN": "试试其他查询词，或清除筛选。",
+    "en": "Try another search or clear the filters."
+  },
+  "app.clear-filters": {
+    "zh-CN": "清除筛选",
+    "en": "Clear filters"
+  },
+  "app.date-list": {
+    "zh-CN": "日期清单",
+    "en": "Date list"
+  },
+  "app.active-items": {
+    "zh-CN": "在用物品",
+    "en": "Active items"
+  },
+  "app.today": {
+    "zh-CN": "今天",
+    "en": "Today"
+  },
+  "app.due": {
+    "zh-CN": "截止",
+    "en": "Due"
+  },
+  "app.due-in": {
+    "zh-CN": "年到期",
+    "en": "Due in"
+  },
+  "app.next-deadline": {
+    "zh-CN": "下一项到期",
+    "en": "Next deadline"
+  },
+  "app.manage-original-documents-service-history-and-important-dates": {
+    "zh-CN": "管理购买凭证、使用记录与售后日期",
+    "en": "Manage original documents, service history and important dates"
+  },
+  "app.import": {
+    "zh-CN": "导入",
+    "en": "Import"
+  },
+  "app.calendar": {
+    "zh-CN": "日历",
+    "en": "Calendar"
+  },
+  "app.add-item": {
+    "zh-CN": "添加物品",
+    "en": "Add item"
+  },
+  "app.collection-overview": {
+    "zh-CN": "物品库概览",
+    "en": "Collection overview"
+  },
+  "app.due-in-30-days": {
+    "zh-CN": "30 天内到期",
+    "en": "Due in 30 days"
+  },
+  "app.documents-for-active-items": {
+    "zh-CN": "在用物品凭证",
+    "en": "Documents for active items"
+  },
+  "app.find-items": {
+    "zh-CN": "查找物品",
+    "en": "Find items"
+  },
+  "app.record-status": {
+    "zh-CN": "档案状态",
+    "en": "Record status"
+  },
+  "app.active": {
+    "zh-CN": "在用",
+    "en": "Active"
+  },
+  "app.records-original-documents-and-handoff-cards-are-preserved-deadline-": {
+    "zh-CN": "历史档案、原件和交接卡保留；到期提醒已暂停。",
+    "en": "Records, original documents and handoff cards are preserved. Deadline reminders are paused."
+  },
+  "app.filter-items": {
+    "zh-CN": "筛选物品",
+    "en": "Filter items"
+  },
+  "app.all": {
+    "zh-CN": "全部",
+    "en": "All"
+  },
+  "app.due-soon": {
+    "zh-CN": "即将到期",
+    "en": "Due soon"
+  },
+  "app.with-files": {
+    "zh-CN": "有凭证",
+    "en": "With files"
+  },
+  "app.no-files": {
+    "zh-CN": "无凭证",
+    "en": "No files"
+  },
+  "app.no-date": {
+    "zh-CN": "无截止日",
+    "en": "No date"
+  },
+  "app.search-name-brand-model-seller-or-category": {
+    "zh-CN": "查找名称、品牌、型号、商家或分类",
+    "en": "Search name, brand, model, seller or category"
+  },
+  "app.find-items-2": {
+    "zh-CN": "查找物品…",
+    "en": "Find items…"
+  },
+  "app.serial-lookup": {
+    "zh-CN": "查序列号",
+    "en": "Serial lookup"
+  },
+  "app.filter-sort": {
+    "zh-CN": "筛选与排序",
+    "en": "Filter & sort"
+  },
+  "app.filters": {
+    "zh-CN": "筛选",
+    "en": "Filters"
+  },
+  "app.item-category": {
+    "zh-CN": "物品分类",
+    "en": "Item category"
+  },
+  "app.all-categories": {
+    "zh-CN": "所有分类",
+    "en": "All categories"
+  },
+  "app.sort-order": {
+    "zh-CN": "排列方式",
+    "en": "Sort order"
+  },
+  "app.recently-updated": {
+    "zh-CN": "最近更新",
+    "en": "Recently updated"
+  },
+  "app.by-name": {
+    "zh-CN": "按名称",
+    "en": "By name"
+  },
+  "app.by-deadline": {
+    "zh-CN": "按截止日",
+    "en": "By deadline"
+  },
+  "app.no-archived-items-yet": {
+    "zh-CN": "还没有归档记录",
+    "en": "No archived items yet"
+  },
+  "app.archive-returned-handed-off-or-unused-items-while-keeping-their-orig": {
+    "zh-CN": "退货、转手或不再使用的物品可归档；原始凭证和历史依然能找到。",
+    "en": "Archive returned, handed-off or unused items while keeping their original documents and history."
+  },
+  "app.back-to-active-items": {
+    "zh-CN": "返回在用物品",
+    "en": "Back to active items"
+  },
+  "app.no-active-items": {
+    "zh-CN": "当前没有在用物品",
+    "en": "No active items"
+  },
+  "app.add-a-new-item-or-restore-one-from-the-archive": {
+    "zh-CN": "可以添加新物品，也可以恢复已归档的物品。",
+    "en": "Add a new item or restore one from the archive."
+  },
+  "app.view-archive": {
+    "zh-CN": "查看已归档",
+    "en": "View archive"
+  },
+  "app.the-collection-response-was-incomplete-try-again": {
+    "zh-CN": "未收到完整物品清单，请重试。",
+    "en": "The collection response was incomplete. Try again."
+  },
+  "app.collection-updated": {
+    "zh-CN": "物品清单已更新",
+    "en": "Collection updated"
+  },
+  "app.not-synced-yet-showing-the-last-loaded-collection": {
+    "zh-CN": "暂未同步，当前显示上次读取的清单。",
+    "en": "Not synced yet. Showing the last loaded collection."
+  },
+  "app.foliorill": {
+    "zh-CN": "· 物续笺 Foliorill",
+    "en": "· Foliorill"
+  },
+  "app.the-record-response-was-incomplete-try-again": {
+    "zh-CN": "未收到完整档案，请重试。",
+    "en": "The record response was incomplete. Try again."
+  },
+  "app.item-record-updated": {
+    "zh-CN": "物品档案已更新",
+    "en": "Item record updated"
+  },
+  "app.this-item-no-longer-exists-in-your-records-returned-to-the-collectio": {
+    "zh-CN": "这件物品已不在当前档案中，已返回物品库。",
+    "en": "This item no longer exists in your records. Returned to the collection."
+  },
+  "app.not-synced-yet-showing-the-last-loaded-record": {
+    "zh-CN": "暂未同步，当前显示上次读取的档案。",
+    "en": "Not synced yet. Showing the last loaded record."
+  },
+  "app.the-item-link-is-invalid": {
+    "zh-CN": "物品链接格式不正确。",
+    "en": "The item link is invalid."
+  },
+  "app.loading-item": {
+    "zh-CN": "正在读取物品…",
+    "en": "Loading item…"
+  },
+  "app.create-service-packet-foliorill": {
+    "zh-CN": "制作售后资料单 · 物续笺 Foliorill",
+    "en": "Create service packet · Foliorill"
+  },
+  "app.service-packet": {
+    "zh-CN": "售后资料单",
+    "en": "Service packet"
+  },
+  "app.unable-to-open-right-now": {
+    "zh-CN": "暂时无法打开",
+    "en": "Unable to open right now"
+  },
+  "app.try-again": {
+    "zh-CN": "重试",
+    "en": "Try again"
+  },
+  "app.back-to-collection": {
+    "zh-CN": "返回物品库",
+    "en": "Back to collection"
+  },
+  "app.serial-number": {
+    "zh-CN": "序列号",
+    "en": "Serial number"
+  },
+  "app.seller": {
+    "zh-CN": "商家",
+    "en": "Seller"
+  },
+  "app.amount-paid": {
+    "zh-CN": "购买价格",
+    "en": "Amount paid"
+  },
+  "app.edit-the-item-to-add-a-model-purchase-date-and-seller": {
+    "zh-CN": "可在编辑中补充型号、购买日期和商家。",
+    "en": "Edit the item to add a model, purchase date and seller."
+  },
+  "app.read-full-notes": {
+    "zh-CN": "展开完整说明",
+    "en": "Read full notes"
+  },
+  "app.collapse-notes": {
+    "zh-CN": "收起说明",
+    "en": "Collapse notes"
+  },
+  "app.collapse-full-notes": {
+    "zh-CN": "收起完整说明",
+    "en": "Collapse full notes"
+  },
+  "app.record": {
+    "zh-CN": "记录",
+    "en": "Record"
+  },
+  "app.edit-record": {
+    "zh-CN": "编辑记录：",
+    "en": "Edit record:"
+  },
+  "app.delete-record": {
+    "zh-CN": "删除记录：",
+    "en": "Delete record:"
+  },
+  "app.keep-a-dated-record-of-replacement-parts-repairs-and-maintenance": {
+    "zh-CN": "把更换零件、维修进度或保养日期按时间记下来。",
+    "en": "Keep a dated record of replacement parts, repairs and maintenance."
+  },
+  "app.private-file": {
+    "zh-CN": "· 私人文件",
+    "en": "· Private file"
+  },
+  "app.view-document": {
+    "zh-CN": "查看凭证：",
+    "en": "View document:"
+  },
+  "app.view": {
+    "zh-CN": "查看",
+    "en": "View"
+  },
+  "app.remove-attachment": {
+    "zh-CN": "移除附件：",
+    "en": "Remove attachment:"
+  },
+  "app.keep-invoices-receipts-and-warranty-documents-here": {
+    "zh-CN": "在这里保存发票、收据和保修单。",
+    "en": "Keep invoices, receipts and warranty documents here."
+  },
+  "app.expired-handoff-card": {
+    "zh-CN": "已到期的交接卡",
+    "en": "Expired handoff card"
+  },
+  "app.handoff-card": {
+    "zh-CN": "交接卡",
+    "en": "Handoff card"
+  },
+  "app.expires": {
+    "zh-CN": "有效至",
+    "en": "Expires"
+  },
+  "app.name": {
+    "zh-CN": "名称",
+    "en": "Name"
+  },
+  "app.view-card": {
+    "zh-CN": "查看交接卡 ↗",
+    "en": "View card ↗"
+  },
+  "app.copy-handoff-link": {
+    "zh-CN": "复制交接链接",
+    "en": "Copy handoff link"
+  },
+  "app.revoke-handoff-card": {
+    "zh-CN": "撤销交接卡",
+    "en": "Revoke handoff card"
+  },
+  "app.no-handoff-cards-yet-choose-which-fields-to-share": {
+    "zh-CN": "尚未创建交接卡。你可以按需要选择展示的字段。",
+    "en": "No handoff cards yet. Choose which fields to share."
+  },
+  "app.manage-record-status": {
+    "zh-CN": "管理档案状态：",
+    "en": "Manage record status:"
+  },
+  "app.active-record": {
+    "zh-CN": "在用档案",
+    "en": "Active record"
+  },
+  "app.manage": {
+    "zh-CN": "管理",
+    "en": "Manage"
+  },
+  "app.item-record-2": {
+    "zh-CN": "ITEM RECORD / 物品档案",
+    "en": "ITEM RECORD"
+  },
+  "app.private-item": {
+    "zh-CN": "私人物品",
+    "en": "Private item"
+  },
+  "app.save-original-documents": {
+    "zh-CN": "保存购买凭证",
+    "en": "Save original documents"
+  },
+  "app.edit-item": {
+    "zh-CN": "编辑物品",
+    "en": "Edit item"
+  },
+  "app.create-service-packet": {
+    "zh-CN": "制作售后资料单",
+    "en": "Create service packet"
+  },
+  "app.record-navigation": {
+    "zh-CN": "档案目录",
+    "en": "Record navigation"
+  },
+  "app.dates-2": {
+    "zh-CN": "重要日期",
+    "en": "Dates"
+  },
+  "app.documents-files": {
+    "zh-CN": "凭证与文件",
+    "en": "Documents & files"
+  },
+  "app.history": {
+    "zh-CN": "使用记录",
+    "en": "History"
+  },
+  "app.item-details": {
+    "zh-CN": "基本资料",
+    "en": "Item details"
+  },
+  "app.info": {
+    "zh-CN": "资料",
+    "en": "Info"
+  },
+  "app.share": {
+    "zh-CN": "交接",
+    "en": "Share"
+  },
+  "app.export-record": {
+    "zh-CN": "导出档案",
+    "en": "Export record"
+  },
+  "app.export": {
+    "zh-CN": "导出",
+    "en": "Export"
+  },
+  "app.return-deadline": {
+    "zh-CN": "退货截止",
+    "en": "Return deadline"
+  },
+  "app.warranty-deadline-2": {
+    "zh-CN": "保修截止",
+    "en": "Warranty deadline"
+  },
+  "app.add-files": {
+    "zh-CN": "添加文件",
+    "en": "Add files"
+  },
+  "app.add-record": {
+    "zh-CN": "记一笔",
+    "en": "Add record"
+  },
+  "app.create-handoff-card": {
+    "zh-CN": "制作交接卡",
+    "en": "Create handoff card"
+  },
+  "app.give-the-next-owner-a-snapshot-of-selected-details-your-original-rec": {
+    "zh-CN": "向下一位使用者提供选定资料的独立快照；原始档案和附件仍保存在你的账户中。",
+    "en": "Give the next owner a snapshot of selected details. Your original record and attachments stay in your account."
+  },
+  "app.save-the-complete-item-record-history-and-original-documents-to-your": {
+    "zh-CN": "将完整的物品资料、使用记录与原始凭证保存到本机。",
+    "en": "Save the complete item record, history and original documents to your device."
+  },
+  "app.download-full-record": {
+    "zh-CN": "下载完整档案",
+    "en": "Download full record"
+  },
+  "app.archived-excluded-from-active-items-and-reminders": {
+    "zh-CN": "归档 · 不计入在用清单与到期提醒",
+    "en": "Archived · excluded from active items and reminders"
+  },
+  "app.archive-an-item-after-returning-it-handing-it-off-or-retiring-it": {
+    "zh-CN": "退货、转手或不再使用后，可归档留存",
+    "en": "Archive an item after returning it, handing it off or retiring it"
+  },
+  "app.restore-to-active": {
+    "zh-CN": "恢复为在用",
+    "en": "Restore to active"
+  },
+  "app.archive-item": {
+    "zh-CN": "归档物品",
+    "en": "Archive item"
+  },
+  "app.permanently-delete-this-item": {
+    "zh-CN": "永久删除这件物品",
+    "en": "Permanently delete this item"
+  },
+  "app.close": {
+    "zh-CN": "关闭",
+    "en": "Close"
+  },
+  "app.cancel": {
+    "zh-CN": "取消",
+    "en": "Cancel"
+  },
+  "app.back-to-review": {
+    "zh-CN": "返回核对",
+    "en": "Back to review"
+  },
+  "app.close-form": {
+    "zh-CN": "关闭表单",
+    "en": "Close form"
+  },
+  "app.you-have-unsaved-changes-leave-this-page": {
+    "zh-CN": "有内容尚未保存，要离开当前页面吗？",
+    "en": "You have unsaved changes. Leave this page?"
+  },
+  "app.discard-unsaved-changes": {
+    "zh-CN": "放弃未保存的修改？",
+    "en": "Discard unsaved changes?"
+  },
+  "app.keep-editing": {
+    "zh-CN": "继续填写",
+    "en": "Keep editing"
+  },
+  "app.discard-and-leave": {
+    "zh-CN": "放弃并离开",
+    "en": "Discard and leave"
+  },
+  "app.discard-changes": {
+    "zh-CN": "放弃修改",
+    "en": "Discard changes"
+  },
+  "app.original-document": {
+    "zh-CN": "原始凭证",
+    "en": "Original document"
+  },
+  "app.download-original": {
+    "zh-CN": "下载原件",
+    "en": "Download original"
+  },
+  "app.item-name": {
+    "zh-CN": "物品名称",
+    "en": "Item name"
+  },
+  "app.return-deadline-2": {
+    "zh-CN": "退货截止日",
+    "en": "Return deadline"
+  },
+  "app.currency": {
+    "zh-CN": "币种",
+    "en": "Currency"
+  },
+  "app.notes": {
+    "zh-CN": "备注",
+    "en": "Notes"
+  },
+  "app.this-item-record-was-removed": {
+    "zh-CN": "这份档案已移除。",
+    "en": "This item record was removed."
+  },
+  "app.this-record-has-changed-elsewhere": {
+    "zh-CN": "另一处已修改这份档案",
+    "en": "This record has changed elsewhere"
+  },
+  "app.other-fields-will-be-merged-automatically-choose-the-value-to-keep-f": {
+    "zh-CN": "其他字段会自动合并。请为下列字段选择要保留的值，再点“保存修改”。",
+    "en": "Other fields will be merged automatically. Choose the value to keep for each field below, then select Save changes."
+  },
+  "app.saved-value": {
+    "zh-CN": "已保存的值",
+    "en": "Saved value"
+  },
+  "app.empty": {
+    "zh-CN": "（空白）",
+    "en": "(Empty)"
+  },
+  "app.your-value": {
+    "zh-CN": "你填写的值",
+    "en": "Your value"
+  },
+  "app.which-value-should-be-kept": {
+    "zh-CN": "：保留哪个值？",
+    "en": ": Which value should be kept?"
+  },
+  "app.choose-an-option": {
+    "zh-CN": "请选择",
+    "en": "Choose an option"
+  },
+  "app.keep-saved-value": {
+    "zh-CN": "保留已保存的值",
+    "en": "Keep saved value"
+  },
+  "app.keep-my-value": {
+    "zh-CN": "保留我填写的值",
+    "en": "Keep my value"
+  },
+  "app.not-submitted-yet-your-entries-are-preserved-review-the-changed-fiel": {
+    "zh-CN": "尚未提交。你的填写内容已保留，请核对有变化的字段。",
+    "en": "Not submitted yet. Your entries are preserved. Review the changed fields."
+  },
+  "app.this-record-has-changed-again-your-entries-are-preserved-select-save": {
+    "zh-CN": "这份档案刚刚再次更新。你的填写内容已保留，请再点“保存修改”核对。",
+    "en": "This record has changed again. Your entries are preserved. Select Save changes to review again."
+  },
+  "app.this-action-has-expired-close-the-form-and-refresh": {
+    "zh-CN": "这次操作已超过核对期限，请关闭表单并刷新",
+    "en": "This action has expired. Close the form and refresh"
+  },
+  "app.your-entries": {
+    "zh-CN": "已填写内容",
+    "en": "Your entries"
+  },
+  "app.confirm-save-result": {
+    "zh-CN": "确认保存结果",
+    "en": "Confirm save result"
+  },
+  "app.we-have-not-received-confirmation-select-confirm-save-result-to-cont": {
+    "zh-CN": "暂未收到保存结果。请点“确认保存结果”，继续这一次",
+    "en": "We have not received confirmation. Select Confirm save result to continue this"
+  },
+  "app.create-record": {
+    "zh-CN": "创建档案",
+    "en": "Create record"
+  },
+  "app.new-record": {
+    "zh-CN": "建档",
+    "en": "New record"
+  },
+  "app.collection": {
+    "zh-CN": "物品库",
+    "en": "Collection"
+  },
+  "app.item-record-only-a-name-is-required": {
+    "zh-CN": "物品档案 · 仅名称必填",
+    "en": "Item record · Only a name is required"
+  },
+  "app.save-changes": {
+    "zh-CN": "保存修改",
+    "en": "Save changes"
+  },
+  "app.the-save-response-was-incomplete": {
+    "zh-CN": "暂未收到完整保存结果。",
+    "en": "The save response was incomplete."
+  },
+  "app.item-details-updated": {
+    "zh-CN": "物品资料已更新",
+    "en": "Item details updated"
+  },
+  "app.item-record-created": {
+    "zh-CN": "物品档案已创建",
+    "en": "Item record created"
+  },
+  "app.save-record": {
+    "zh-CN": "保存记录",
+    "en": "Save record"
+  },
+  "app.this-item-record": {
+    "zh-CN": "这份物品档案",
+    "en": "this item record"
+  },
+  "app.record-title": {
+    "zh-CN": "记录名称",
+    "en": "Record title"
+  },
+  "app.type": {
+    "zh-CN": "类型",
+    "en": "Type"
+  },
+  "app.details": {
+    "zh-CN": "详细说明",
+    "en": "Details"
+  },
+  "app.this-entry-was-removed-and-cannot-be-edited-your-entries-are-still-h": {
+    "zh-CN": "这条记录已移除，无法提交更正。你的填写内容仍保留在此处。",
+    "en": "This entry was removed and cannot be edited. Your entries are still here."
+  },
+  "app.we-have-not-received-confirmation-select-save-changes-again-to-check": {
+    "zh-CN": "暂未收到保存结果。再次点“保存修改”时，将核对已保存内容。",
+    "en": "We have not received confirmation. Select Save changes again to check the saved values."
+  },
+  "app.for-example-replaced-the-first-filter": {
+    "zh-CN": "例如：完成第一次滤芯更换",
+    "en": "For example: Replaced the first filter"
+  },
+  "app.details-optional": {
+    "zh-CN": "详细说明（选填）",
+    "en": "Details (optional)"
+  },
+  "app.service-provider-outcome-or-next-steps": {
+    "zh-CN": "服务商、处理结果或后续安排",
+    "en": "Service provider, outcome or next steps"
+  },
+  "app.edit-history-entry": {
+    "zh-CN": "编辑使用记录",
+    "en": "Edit history entry"
+  },
+  "app.add-history-entry": {
+    "zh-CN": "添加使用记录",
+    "en": "Add history entry"
+  },
+  "app.enter-a-record-title": {
+    "zh-CN": "请填写记录名称。",
+    "en": "Enter a record title."
+  },
+  "app.record-updated": {
+    "zh-CN": "记录已更新",
+    "en": "Record updated"
+  },
+  "app.record-saved": {
+    "zh-CN": "记录已保存",
+    "en": "Record saved"
+  },
+  "app.add-documents-or-files": {
+    "zh-CN": "添加凭证或文件",
+    "en": "Add documents or files"
+  },
+  "app.save-files": {
+    "zh-CN": "保存文件",
+    "en": "Save files"
+  },
+  "app.file-saved": {
+    "zh-CN": "文件已保存",
+    "en": "File saved"
+  },
+  "app.you-have-left-this-record": {
+    "zh-CN": "已离开这份档案。",
+    "en": "You have left this record."
+  },
+  "app.only-the-item-name-is-available-to-share": {
+    "zh-CN": "这件物品暂时只有名称可供分享。",
+    "en": "Only the item name is available to share."
+  },
+  "app.create-handoff-card-2": {
+    "zh-CN": "生成交接卡",
+    "en": "Create handoff card"
+  },
+  "app.the-handoff-card-for-this-item": {
+    "zh-CN": "这份物品档案的交接卡",
+    "en": "the handoff card for this item"
+  },
+  "app.the-name-is-always-shown-choose-any-other-details-to-share-the-recip": {
+    "zh-CN": "物品名称始终显示，其他资料由你选择。接收人可以把卡片存入自己的物续笺。",
+    "en": "The name is always shown. Choose any other details to share. The recipient can save the card in their own Foliorill."
+  },
+  "app.name-always-shown": {
+    "zh-CN": "始终显示的名称",
+    "en": "Name always shown"
+  },
+  "app.link-expires-in": {
+    "zh-CN": "链接有效期",
+    "en": "Link expires in"
+  },
+  "app.7-days": {
+    "zh-CN": "7 天",
+    "en": "7 days"
+  },
+  "app.1-day": {
+    "zh-CN": "1 天",
+    "en": "1 day"
+  },
+  "app.30-days": {
+    "zh-CN": "30 天",
+    "en": "30 days"
+  },
+  "app.90-days": {
+    "zh-CN": "90 天",
+    "en": "90 days"
+  },
+  "app.price-serial-number-seller-private-notes-and-files-remain-private-re": {
+    "zh-CN": "价格、序列号、商家、私人备注和文件保持私有。撤销链接不会收回接收人已保存的副本。",
+    "en": "Price, serial number, seller, private notes and files remain private. Revoking the link does not remove copies a recipient has saved."
+  },
+  "app.the-handoff-link-response-was-incomplete": {
+    "zh-CN": "暂未收到完整交接卡链接。",
+    "en": "The handoff link response was incomplete."
+  },
+  "app.the-item-has-changed-review-the-new-name-and-fields-below-before-cre": {
+    "zh-CN": "档案已更新。请重新核对下方将公开的名称和资料，再生成交接卡。",
+    "en": "The item has changed. Review the new name and fields below before creating the handoff card."
+  },
+  "app.removed-unavailable-fields": {
+    "zh-CN": "已移除不再存在的资料：",
+    "en": "Removed unavailable fields:"
+  },
+  "app.handoff-card-created": {
+    "zh-CN": "交接卡已生成",
+    "en": "Handoff card created"
+  },
+  "app.link-created": {
+    "zh-CN": "链接已生成",
+    "en": "Link created"
+  },
+  "app.send-the-link-to-the-recipient-you-can-revoke-it-at-any-time-copies-": {
+    "zh-CN": "将链接发给接收人即可查看。可随时撤销链接；接收人此前保存的副本会保留。",
+    "en": "Send the link to the recipient. You can revoke it at any time; copies already saved by the recipient will remain."
+  },
+  "app.handoff-link": {
+    "zh-CN": "交接链接",
+    "en": "Handoff link"
+  },
+  "app.view-handoff-card": {
+    "zh-CN": "查看交接卡",
+    "en": "View handoff card"
+  },
+  "app.copy-link": {
+    "zh-CN": "复制链接",
+    "en": "Copy link"
+  },
+  "app.link-copied": {
+    "zh-CN": "链接已复制。",
+    "en": "Link copied."
+  },
+  "app.link-copied-2": {
+    "zh-CN": "链接已复制",
+    "en": "Link copied"
+  },
+  "app.the-link-is-selected-use-your-device-s-copy-action": {
+    "zh-CN": "链接已选中，请使用系统复制操作。",
+    "en": "The link is selected. Use your device's copy action."
+  },
+  "app.fixed-utc": {
+    "zh-CN": "固定 UTC",
+    "en": "Fixed UTC"
+  },
+  "app.calendar-subscription": {
+    "zh-CN": "订阅日历",
+    "en": "Calendar subscription"
+  },
+  "app.enabled": {
+    "zh-CN": "已开启",
+    "en": "Enabled"
+  },
+  "app.paused": {
+    "zh-CN": "已暂停",
+    "en": "Paused"
+  },
+  "app.not-enabled": {
+    "zh-CN": "未开启",
+    "en": "Not enabled"
+  },
+  "app.add-your-private-link-to-a-calendar-app-to-receive-updated-return-an": {
+    "zh-CN": "将专属链接添加到日历应用后，物品的退货和保修日期会随之更新。刷新时间由日历应用决定。",
+    "en": "Add your private link to a calendar app to receive updated return and warranty dates. The calendar app determines when updates appear."
+  },
+  "app.anyone-with-this-link-can-read-upcoming-item-names-and-deadlines-but": {
+    "zh-CN": "持有链接的人可读取所有未到期的物品名称和截止日，不含价格、备注或凭证。",
+    "en": "Anyone with this link can read upcoming item names and deadlines, but not prices, notes or original documents."
+  },
+  "app.subscription-time-zone": {
+    "zh-CN": "订阅时区：",
+    "en": "Subscription time zone:"
+  },
+  "app.last-created": {
+    "zh-CN": "上次生成：",
+    "en": "Last created:"
+  },
+  "app.the-link-is-only-shown-when-generated": {
+    "zh-CN": "。链接仅在生成时显示。",
+    "en": ". The link is only shown when generated."
+  },
+  "app.use-this-device-s-time-zone": {
+    "zh-CN": "使用本设备时区",
+    "en": "Use this device's time zone"
+  },
+  "app.external-calendar-subscriptions-are-not-enabled-on-this-site-downloa": {
+    "zh-CN": "本站尚未开放外部日历订阅。你可以下载日历文件，导入自己的日历应用。",
+    "en": "External calendar subscriptions are not enabled on this site. Download a calendar file to import into your own calendar app."
+  },
+  "app.replace-link": {
+    "zh-CN": "更换链接",
+    "en": "Replace link"
+  },
+  "app.create-subscription-link": {
+    "zh-CN": "生成订阅链接",
+    "en": "Create subscription link"
+  },
+  "app.revoke-subscription": {
+    "zh-CN": "撤销订阅",
+    "en": "Revoke subscription"
+  },
+  "app.no-upcoming-deadlines-save-a-calendar-file-or-add-deadlines-to-your-": {
+    "zh-CN": "目前没有待到期的日期。保存日历文件，或先回到物品档案填写截止日。",
+    "en": "No upcoming deadlines. Save a calendar file or add deadlines to your item records first."
+  },
+  "app.returns-warranties": {
+    "zh-CN": "退货与保修",
+    "en": "Returns & warranties"
+  },
+  "app.deadline-calendar": {
+    "zh-CN": "到期日历",
+    "en": "Deadline calendar"
+  },
+  "app.download-current-calendar": {
+    "zh-CN": "下载当前日历",
+    "en": "Download current calendar"
+  },
+  "app.download-ics-file": {
+    "zh-CN": "下载 .ics 文件",
+    "en": "Download .ics file"
+  },
+  "app.loading-subscription-status": {
+    "zh-CN": "正在读取订阅状态…",
+    "en": "Loading subscription status…"
+  },
+  "app.reload-subscription-status": {
+    "zh-CN": "重新读取订阅状态",
+    "en": "Reload subscription status"
+  },
+  "app.calendar-download-requested": {
+    "zh-CN": "已请求下载日历文件。",
+    "en": "Calendar download requested."
+  },
+  "app.calendar-subscription-2": {
+    "zh-CN": "日历订阅",
+    "en": "Calendar subscription"
+  },
+  "app.save-subscription-link": {
+    "zh-CN": "保存订阅链接",
+    "en": "Save subscription link"
+  },
+  "app.in-your-calendar-app-choose-subscribe-by-url-and-paste-the-address-b": {
+    "zh-CN": "在日历应用中选择“通过网址订阅”，粘贴下方地址。关闭这个窗口后，不再显示这条链接。",
+    "en": "In your calendar app, choose Subscribe by URL and paste the address below. The link will no longer appear after closing this window."
+  },
+  "app.subscription-link": {
+    "zh-CN": "订阅链接",
+    "en": "Subscription link"
+  },
+  "app.done": {
+    "zh-CN": "完成",
+    "en": "Done"
+  },
+  "app.enable-calendar-subscription": {
+    "zh-CN": "开启日历订阅？",
+    "en": "Enable calendar subscription?"
+  },
+  "app.create-a-private-calendar-link-that-includes-item-names-and-upcoming": {
+    "zh-CN": "生成一条可读取物品名称和未到期日期的专属链接，用于日历应用。",
+    "en": "Create a private calendar link that includes item names and upcoming deadlines."
+  },
+  "app.use-this-device-s-time-zone-2": {
+    "zh-CN": "使用本设备时区？",
+    "en": "Use this device's time zone?"
+  },
+  "app.update-time-zone": {
+    "zh-CN": "更新时区",
+    "en": "Update time zone"
+  },
+  "app.replace-subscription-link": {
+    "zh-CN": "更换订阅链接？",
+    "en": "Replace subscription link?"
+  },
+  "app.the-old-link-will-stop-working-immediately-update-your-calendar-app-": {
+    "zh-CN": "旧链接将立即失效。请在日历应用中改用新链接，才能继续接收更新。",
+    "en": "The old link will stop working immediately. Update your calendar app to keep receiving updates."
+  },
+  "app.revoke-calendar-subscription": {
+    "zh-CN": "撤销日历订阅？",
+    "en": "Revoke calendar subscription?"
+  },
+  "app.the-link-will-stop-working-immediately-and-calendar-apps-will-no-lon": {
+    "zh-CN": "链接将立即失效，日历应用不再收到更新。已经下载或缓存的日期不会从设备上自动清除。",
+    "en": "The link will stop working immediately, and calendar apps will no longer receive updates. Previously downloaded or cached dates are not automatically removed."
+  },
+  "app.calendar-subscription-revoked": {
+    "zh-CN": "日历订阅已撤销",
+    "en": "Calendar subscription revoked"
+  },
+  "app.subscription-time-zone-updated-the-original-link-remains-valid": {
+    "zh-CN": "订阅时区已更新，原链接继续有效。",
+    "en": "Subscription time zone updated. The original link remains valid."
+  },
+  "app.the-link-was-created-but-could-not-be-displayed-replace-the-link-in-": {
+    "zh-CN": "链接已生成，但无法显示该地址。可在日历中更换链接。",
+    "en": "The link was created but could not be displayed. Replace the link in Calendar."
+  },
+  "app.confirm-action": {
+    "zh-CN": "确认操作",
+    "en": "Confirm action"
+  },
+  "app.archive-this-item": {
+    "zh-CN": "归档这件物品？",
+    "en": "Archive this item?"
+  },
+  "app.restore-this-item": {
+    "zh-CN": "恢复这件物品？",
+    "en": "Restore this item?"
+  },
+  "app.the-item-will-be-removed-from-active-items-and-deadline-reminders-do": {
+    "zh-CN": "物品将移出在用清单，停止出现在到期提醒。已保存凭证、使用记录和交接卡都保留，可以随时恢复。",
+    "en": "The item will be removed from active items and deadline reminders. Documents, history and handoff cards are preserved and the item can be restored at any time."
+  },
+  "app.this-item-will-return-to-active-items-upcoming-deadlines-will-appear": {
+    "zh-CN": "此物品将重新出现在在用清单中；尚未到期的日期会重新出现在提醒中。",
+    "en": "This item will return to active items. Upcoming deadlines will appear in reminders again."
+  },
+  "app.item-archived": {
+    "zh-CN": "物品已归档",
+    "en": "Item archived"
+  },
+  "app.item-restored-to-active": {
+    "zh-CN": "物品已恢复为在用",
+    "en": "Item restored to active"
+  },
+  "app.the-record-has-changed-review-its-latest-details-before-continuing": {
+    "zh-CN": "档案已更新，请核对后再操作。",
+    "en": "The record has changed. Review its latest details before continuing."
+  },
+  "app.permanently-delete-this-item-2": {
+    "zh-CN": "永久删除这件物品？",
+    "en": "Permanently delete this item?"
+  },
+  "app.delete-permanently": {
+    "zh-CN": "永久删除",
+    "en": "Delete permanently"
+  },
+  "app.the-record-has-changed-review-the-latest-content-before-deleting": {
+    "zh-CN": "档案已更新，确认最新内容后再删除。",
+    "en": "The record has changed. Review the latest content before deleting."
+  },
+  "app.item-deleted": {
+    "zh-CN": "物品已删除",
+    "en": "Item deleted"
+  },
+  "app.revoke-this-handoff-card": {
+    "zh-CN": "撤销这张交接卡？",
+    "en": "Revoke this handoff card?"
+  },
+  "app.the-link-will-stop-working-immediately-copies-the-recipient-has-alre": {
+    "zh-CN": "链接将立即失效。接收人此前保存的副本会保留。",
+    "en": "The link will stop working immediately. Copies the recipient has already saved will remain."
+  },
+  "app.handoff-card-revoked": {
+    "zh-CN": "交接卡已撤销",
+    "en": "Handoff card revoked"
+  },
+  "app.delete-this-file": {
+    "zh-CN": "删除这份文件？",
+    "en": "Delete this file?"
+  },
+  "app.delete-this-entry": {
+    "zh-CN": "删除这条记录？",
+    "en": "Delete this entry?"
+  },
+  "app.will-be-removed-from-this-item-record": {
+    "zh-CN": "将从这份物品档案移除。",
+    "en": "will be removed from this item record."
+  },
+  "app.delete-file": {
+    "zh-CN": "删除文件",
+    "en": "Delete file"
+  },
+  "app.delete-entry": {
+    "zh-CN": "删除记录",
+    "en": "Delete entry"
+  },
+  "app.this-entry-was-removed": {
+    "zh-CN": "这条记录已移除。",
+    "en": "This entry was removed."
+  },
+  "app.the-record-has-changed-review-it-before-deleting": {
+    "zh-CN": "档案已更新，请核对后再删除",
+    "en": "The record has changed. Review it before deleting"
+  },
+  "app.current-entry": {
+    "zh-CN": "当前记录",
+    "en": "Current entry"
+  },
+  "app.current-notes": {
+    "zh-CN": "当前说明",
+    "en": "Current notes"
+  },
+  "app.the-current-entry-below-will-be-removed-from-the-record": {
+    "zh-CN": "将从档案中移除下方当前记录。",
+    "en": "The current entry below will be removed from the record."
+  },
+  "app.confirm-deletion-of-updated-entry": {
+    "zh-CN": "确认删除更新后的记录",
+    "en": "Confirm deletion of updated entry"
+  },
+  "app.file-deleted": {
+    "zh-CN": "文件已删除",
+    "en": "File deleted"
+  },
+  "app.entry-deleted": {
+    "zh-CN": "记录已删除",
+    "en": "Entry deleted"
+  },
+  "app.unable-to-load-the-collection": {
+    "zh-CN": "暂时无法加载物品库",
+    "en": "Unable to load the collection"
+  },
+  "app.reload": {
+    "zh-CN": "重新加载",
+    "en": "Reload"
+  },
+  "app.your-session-has-ended-or-changed-reopen-this-page": {
+    "zh-CN": "当前登录已结束或已更换，请重新打开此页面。",
+    "en": "Your session has ended or changed. Reopen this page."
+  },
+  "app.over.one": {
+    "zh-CN": "已过 {count} 天",
+    "en": "{count} day overdue"
+  },
+  "app.over.other": {
+    "zh-CN": "已过 {count} 天",
+    "en": "{count} days overdue"
+  },
+  "app.dueIn.one": {
+    "zh-CN": "{count} 天后到期",
+    "en": "Due in {count} day"
+  },
+  "app.dueIn.other": {
+    "zh-CN": "{count} 天后到期",
+    "en": "Due in {count} days"
+  },
+  "app.return": {
+    "zh-CN": "退货",
+    "en": "Return"
+  },
+  "app.warranty": {
+    "zh-CN": "保修",
+    "en": "Warranty"
+  },
+  "app.termToday": {
+    "zh-CN": "{term}今天截止",
+    "en": "{term}: due today"
+  },
+  "app.termPast": {
+    "zh-CN": "{term}期已过",
+    "en": "{term}: overdue"
+  },
+  "app.termRemaining.one": {
+    "zh-CN": "{term}余 {count} 天",
+    "en": "{term}: {count} day left"
+  },
+  "app.termRemaining.other": {
+    "zh-CN": "{term}余 {count} 天",
+    "en": "{term}: {count} days left"
+  },
+  "app.termCurrent": {
+    "zh-CN": "{term}期内",
+    "en": "{term}: valid"
+  },
+  "app.termDeadline": {
+    "zh-CN": "{term}期截止",
+    "en": "{term} deadline"
+  },
+  "app.attachmentCount.one": {
+    "zh-CN": "{count} 份附件",
+    "en": "{count} attachment"
+  },
+  "app.attachmentCount.other": {
+    "zh-CN": "{count} 份附件",
+    "en": "{count} attachments"
+  },
+  "app.cardAttachmentCount.one": {
+    "zh-CN": "{count}份附件",
+    "en": "{count} attachment"
+  },
+  "app.cardAttachmentCount.other": {
+    "zh-CN": "{count}份附件",
+    "en": "{count} attachments"
+  },
+  "app.fileCount.one": {
+    "zh-CN": "{count} 份",
+    "en": "{count} file"
+  },
+  "app.fileCount.other": {
+    "zh-CN": "{count} 份",
+    "en": "{count} files"
+  },
+  "app.month": {
+    "zh-CN": "{count} 月",
+    "en": "{count}"
+  },
+  "app.dateCount.one": {
+    "zh-CN": "{count} 条",
+    "en": "{count} date"
+  },
+  "app.dateCount.other": {
+    "zh-CN": "{count} 条",
+    "en": "{count} dates"
+  },
+  "app.itemCount.one": {
+    "zh-CN": "{count} 件",
+    "en": "{count} item"
+  },
+  "app.itemCount.other": {
+    "zh-CN": "{count} 件",
+    "en": "{count} items"
+  },
+  "app.showMore": {
+    "zh-CN": "显示更多{kind}（已显示 {shown} / {total}）",
+    "en": "Show more {kind} ({shown} of {total})"
+  },
+  "app.priorityDue": {
+    "zh-CN": "{term}截止 · ",
+    "en": "{term} deadline · "
+  },
+  "app.daysUnit": {
+    "zh-CN": "天后到期",
+    "en": "days left"
+  },
+  "app.unconfirmedClose": {
+    "zh-CN": "保存结果尚未确认。关闭后请先到{destination}查看。",
+    "en": "The save result is not confirmed. After closing, check {destination}."
+  },
+  "app.expiredReview": {
+    "zh-CN": "这次操作已超过核对期限，请关闭表单并刷新{destination}查看。",
+    "en": "This action has expired. Close the form and reload {destination} to review."
+  },
+  "app.unconfirmedSave": {
+    "zh-CN": "暂未收到保存结果。请点“确认保存结果”，继续这一次{noun}。",
+    "en": "We have not received confirmation. Select Confirm save result to continue: {noun}."
+  },
+  "app.filesSaved.one": {
+    "zh-CN": "{count} 份文件已保存",
+    "en": "{count} file saved"
+  },
+  "app.filesSaved.other": {
+    "zh-CN": "{count} 份文件已保存",
+    "en": "{count} files saved"
+  },
+  "app.calendarCount.one": {
+    "zh-CN": "包含今天起的 {count} 个截止日。文件不会自动更新，修改日期后请重新下载。",
+    "en": "Includes {count} upcoming deadline. Download again after date changes; this file does not update automatically."
+  },
+  "app.calendarCount.other": {
+    "zh-CN": "包含今天起的 {count} 个截止日。文件不会自动更新，修改日期后请重新下载。",
+    "en": "Includes {count} upcoming deadlines. Download again after date changes; this file does not update automatically."
+  },
+  "app.zoneConfirm": {
+    "zh-CN": "按{zone}判断截止日，原订阅链接保持不变。",
+    "en": "Use {zone} for deadlines. The original subscription link remains valid."
+  },
+  "app.deleteItem": {
+    "zh-CN": "将删除「{name}」及其 {events} 条使用记录、{files} 份原件，交接链接也将失效。删除后无法恢复；只是不再使用可以选择归档。",
+    "en": "Permanently delete “{name}”, including {events} history entries and {files} original documents. Handoff links will stop working. This cannot be undone; archive it instead if you simply no longer use it."
+  },
+  "app.calendarLanguage": {
+    "zh-CN": "日历语言",
+    "en": "Calendar language"
+  },
+  "app.calendarLanguageChanged": {
+    "zh-CN": "订阅语言已更新，原链接继续有效。",
+    "en": "Subscription language updated. The original link remains valid."
+  },
+  "app.calendarSetLanguage": {
+    "zh-CN": "更改订阅语言",
+    "en": "Change subscription language"
+  },
+  "app.workspace": {
+    "zh-CN": "工作台",
+    "en": "Workspace"
+  },
+  "app.openRecords": {
+    "zh-CN": "正在打开物品档案…",
+    "en": "Opening item records…"
+  },
+  "app.jsRequired": {
+    "zh-CN": "物品库需要启用 JavaScript 才能编辑档案。",
+    "en": "Enable JavaScript to edit your collection."
+  },
+  "app.guide": {
+    "zh-CN": "使用指南",
+    "en": "Guide"
+  },
+  "app.productHome": {
+    "zh-CN": "产品首页",
+    "en": "Product home"
+  },
+  "app.account": {
+    "zh-CN": "账户",
+    "en": "Account"
+  },
+  "app.accountSettings": {
+    "zh-CN": "账户设置",
+    "en": "Account settings"
+  },
+  "app.officialSite": {
+    "zh-CN": "物续笺 Foliorill 官网",
+    "en": "Foliorill product site"
+  },
+  "app.mainNavigation": {
+    "zh-CN": "主导航",
+    "en": "Main navigation"
+  },
+  "app.skip": {
+    "zh-CN": "跳到主要内容",
+    "en": "Skip to main content"
+  },
+  "app.navShort.dates": {
+    "zh-CN": "日期",
+    "en": "Dates"
+  },
+  "app.navShort.files": {
+    "zh-CN": "凭证",
+    "en": "Files"
+  },
+  "app.navShort.history": {
+    "zh-CN": "记录",
+    "en": "Log"
+  },
+  "app.navShort.details": {
+    "zh-CN": "资料",
+    "en": "Info"
+  },
+  "app.navShort.handoff": {
+    "zh-CN": "交接",
+    "en": "Share"
+  },
+  "app.navShort.export": {
+    "zh-CN": "导出",
+    "en": "Export"
+  },
+  "app.showMoreDates": {
+    "zh-CN": "显示更多日期（已显示 {shown} / {total}）",
+    "en": "Show more dates ({shown} of {total})"
+  },
+  "app.showMoreItems": {
+    "zh-CN": "显示更多物品（已显示 {shown} / {total}）",
+    "en": "Show more items ({shown} of {total})"
+  },
+  "app.editRecordTitle": {
+    "zh-CN": "编辑记录：{title}",
+    "en": "Edit record: {title}"
+  },
+  "app.deleteRecordTitle": {
+    "zh-CN": "删除记录：{title}",
+    "en": "Delete record: {title}"
+  },
+  "app.viewDocumentTitle": {
+    "zh-CN": "查看凭证：{title}",
+    "en": "View document: {title}"
+  },
+  "app.removeAttachmentTitle": {
+    "zh-CN": "移除附件：{title}",
+    "en": "Remove attachment: {title}"
+  },
+  "app.deadlineYear": {
+    "zh-CN": "年到期",
+    "en": "Deadline year"
+  },
+  "app.metricAccessible": {
+    "zh-CN": "{label}，{count}",
+    "en": "{label}: {count}"
+  },
+  "app.metricShort.active": {
+    "zh-CN": "在用物品",
+    "en": "Active items"
+  },
+  "app.metricShort.due": {
+    "zh-CN": "30 天内到期",
+    "en": "Due in 30d"
+  },
+  "app.metricShort.files": {
+    "zh-CN": "在用物品凭证",
+    "en": "Files"
+  },
+  "app.filterShort.all": {
+    "zh-CN": "全部",
+    "en": "All"
+  },
+  "app.filterShort.soon": {
+    "zh-CN": "即将到期",
+    "en": "Due"
+  },
+  "app.filterShort.files": {
+    "zh-CN": "有凭证",
+    "en": "Files"
+  },
+  "app.filterShort.missingFiles": {
+    "zh-CN": "无凭证",
+    "en": "No files"
+  },
+  "app.filterShort.none": {
+    "zh-CN": "无截止日",
+    "en": "No date"
+  }
+}

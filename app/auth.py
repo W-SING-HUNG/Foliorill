@@ -17,6 +17,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import account_mail, db, public_origin
+from .i18n import Problem,api_language
 
 router = APIRouter(prefix="/api/auth", tags=["Accounts"])
 ABSOLUTE_AGE = 30 * 86400
@@ -81,14 +82,14 @@ def _public(row):
     return {**{k: row[k] for k in ("id","name","email")}, "email_verified":bool(row["email_verified"]) if "email_verified" in row.keys() else False}
 
 def _fail(code, msg):
-    raise HTTPException(code, msg)
+    raise Problem(code, msg)
 
 
-class AccountChanged(HTTPException):
+class AccountChanged(Problem):
     """The browser session no longer belongs to the account displayed on a page."""
     code = "ACCOUNT_CHANGED"
     def __init__(self):
-        super().__init__(409, "当前登录账户已更换，请重新打开此页面。")
+        super().__init__(409, "ACCOUNT_CHANGED")
 
 
 def _check_expected_account(request, owner):
@@ -162,28 +163,28 @@ def _email_input(value):
             and ".." not in local and len(labels) >= 2 and all(_DOMAIN_LABEL.fullmatch(x) for x in labels)
             and len(local) + len(domain) < 254):
             return local.lower() + "@" + domain
-    _fail(422, "请输入完整的邮箱地址。")
+    _fail(422, "EMAIL_INVALID")
 
 
 def _clean_name(name):
     name = unicodedata.normalize("NFC", name).strip()
     if not 1 <= len(name) <= 64 or any(unicodedata.category(c) in {"Cc","Cf"} for c in name):
-        _fail(422, "称呼需为 1 到 64 个可见字符。")
+        _fail(422, "DISPLAY_NAME_INVALID")
     return name
 
 
 def _password_policy(value):
     value = unicodedata.normalize("NFC", value)
     if not 15 <= len(value) <= 128 or not value.strip():
-        _fail(422, "请使用 15 到 128 个字符的密码，支持空格和中文。")
+        _fail(422, "PASSWORD_LENGTH_INVALID")
     if value.casefold() in _BLOCKED or len(set(value)) == 1:
-        _fail(422, "这个密码太容易猜到，请换一组词或使用密码管理器。")
+        _fail(422, "PASSWORD_WEAK")
     return value
 
 
 def _derive(password, salt):
     if not _WORKERS.acquire(timeout=2):
-        raise HTTPException(503, "请求较多，请稍后重试。", headers={"Retry-After":"3"})
+        raise Problem(503, "SERVER_BUSY", headers={"Retry-After":"3"})
     try:
         return hashlib.scrypt(unicodedata.normalize("NFC",password).encode(), salt=salt, **_SCRYPT)
     finally:
@@ -234,7 +235,7 @@ def _rate_limits(request, action, account, account_max, host_max, window=900):
             if row["hits"] > limit: denied = max(denied,row["expires_at"]-now)
             if denied: break
     if denied:
-        raise HTTPException(429, "尝试次数较多，请稍后再试。", headers={"Retry-After":str(denied)})
+        raise Problem(429, "RATE_LIMITED", headers={"Retry-After":str(denied)})
 
 
 def _device(request):
@@ -246,7 +247,7 @@ def _device(request):
 
 def _active_session(request):
     raw = request.cookies.get(_cookie_name(),"")
-    if not 30 <= len(raw) <= 100: _fail(401, "请登录物续笺账户。")
+    if not 30 <= len(raw) <= 100: _fail(401, "SIGN_IN_REQUIRED")
     key = _digest(raw); now = _now()
     with _transaction() as conn:
         row = conn.execute("""SELECT u.id,u.email,u.name,EXISTS(SELECT 1 FROM auth_verified_emails v WHERE v.user_id=u.id) AS email_verified,s.id AS session_id,s.last_seen
@@ -256,7 +257,7 @@ def _active_session(request):
             _check_expected_account(request,row["id"])
             if row["last_seen"] < now-300:
                 conn.execute("UPDATE auth_sessions SET last_seen=? WHERE id=?", (now,row["session_id"]))
-    if not row: _fail(401, "登录已结束，请重新登录。")
+    if not row: _fail(401, "SESSION_EXPIRED")
     return dict(row)
 
 
@@ -298,7 +299,7 @@ def register(body: Register, request: Request, response: Response):
                 conn.execute("INSERT INTO auth_verified_emails VALUES(?,?)",(uid,_now()))
             _new_session(conn,request,response,uid)
     except sqlite3.IntegrityError:
-        _fail(409,"此邮箱无法注册。已有账户可以直接登录或使用恢复密钥。")
+        _fail(409,"EMAIL_REGISTER_FAILED")
     return {"user":{"id":uid,"email":email,"name":name,"email_verified":verified},"recovery_code":key}
 
 
@@ -310,12 +311,12 @@ def login(body: Login, request: Request, response: Response):
     with _transaction() as conn:
         row = conn.execute("SELECT * FROM users WHERE email=?",(email,)).fetchone()
     if not _matches(body.password, row["password_hash"] if row else None) or not row:
-        _fail(401,"邮箱或密码不正确。")
+        _fail(401,"LOGIN_INVALID")
     with _transaction() as conn:
         conn.execute("BEGIN IMMEDIATE")
         current = conn.execute("SELECT u.*,EXISTS(SELECT 1 FROM auth_verified_emails v WHERE v.user_id=u.id) AS email_verified FROM users u WHERE u.id=? AND u.password_hash=?",
                                (row["id"],row["password_hash"])).fetchone()
-        if not current: _fail(401,"账户信息已更新，请重新登录。")
+        if not current: _fail(401,"ACCOUNT_REVISION_EXPIRED")
         _new_session(conn,request,response,row["id"])
     return {"user":_public(current)}
 
@@ -351,7 +352,7 @@ def delete_session(sid: str, request: Request, response: Response):
     user = _active_session(request)
     with _transaction() as conn:
         removed = conn.execute("DELETE FROM auth_sessions WHERE user_id=? AND id=?",(user["id"],sid)).rowcount
-    if not removed: _fail(404, "该会话已结束。")
+    if not removed: _fail(404, "SESSION_NOT_FOUND")
     if sid == user["session_id"]:
         response.delete_cookie(_cookie_name(),**_cookie_settings())
     return {"ok":True}
@@ -369,7 +370,7 @@ def _reauth(request, password):
     _rate_limits(request,"reauth",user["id"],12,90)
     with _transaction() as conn:
         row = conn.execute("SELECT password_hash FROM users WHERE id=?",(user["id"],)).fetchone()
-    if not row or not _matches(password,row["password_hash"]): _fail(401,"当前密码不正确。")
+    if not row or not _matches(password,row["password_hash"]): _fail(401,"CURRENT_PASSWORD_INVALID")
     return user, row["password_hash"]
 
 
@@ -377,11 +378,11 @@ def _reauth(request, password):
 def change_password(body: ChangePassword, request: Request, response: Response):
     value = _password_policy(body.new_password)
     user, old = _reauth(request,body.current_password)
-    if unicodedata.normalize("NFC",body.current_password) == value: _fail(422, "新密码不能与当前密码相同。")
+    if unicodedata.normalize("NFC",body.current_password) == value: _fail(422, "PASSWORD_UNCHANGED")
     digest = _hash_password(value)
     with _transaction() as conn:
         changed = conn.execute("UPDATE users SET password_hash=? WHERE id=? AND password_hash=?",(digest,user["id"],old)).rowcount
-        if changed != 1: _fail(409,"账户信息已变化，请重新登录。")
+        if changed != 1: _fail(409,"ACCOUNT_REVISION_CONFLICT")
         conn.execute("DELETE FROM auth_sessions WHERE user_id=?",(user["id"],))
         conn.execute("DELETE FROM auth_email_recovery WHERE user_id=?",(user["id"],))
         _new_session(conn,request,response,user["id"])
@@ -394,7 +395,7 @@ def replace_recovery(body: PasswordOnly, request: Request):
     with _transaction() as conn:
         changed = conn.execute("UPDATE users SET recovery_hash=? WHERE id=? AND password_hash=?",
                                (_recovery_digest(key),user["id"],old)).rowcount
-        if changed != 1: _fail(409,"账户信息已变化，请重新登录。")
+        if changed != 1: _fail(409,"ACCOUNT_REVISION_CONFLICT")
         conn.execute("DELETE FROM auth_email_recovery WHERE user_id=?",(user["id"],))
     return {"recovery_code":key}
 
@@ -414,12 +415,12 @@ def recover(body: Recover, request: Request):
     old_key = _recovery_digest(body.recovery_code)
     with _transaction() as conn:
         row = conn.execute("SELECT id FROM users WHERE email=? AND recovery_hash=?",(email,old_key)).fetchone()
-    if not row: _fail(400, "邮箱与恢复密钥不匹配。")
+    if not row: _fail(400, "RECOVERY_KEY_INVALID")
     digest, key = _hash_password(value), _new_recovery()
     with _transaction() as conn:
         changed = conn.execute("UPDATE users SET password_hash=?,recovery_hash=? WHERE id=? AND recovery_hash=?",
              (digest,_recovery_digest(key),row["id"],old_key)).rowcount
-        if changed != 1: _fail(400, "恢复密钥已使用，请使用最新密钥。")
+        if changed != 1: _fail(400, "RECOVERY_KEY_USED")
         conn.execute("DELETE FROM auth_sessions WHERE user_id=?",(row["id"],))
         conn.execute("DELETE FROM auth_email_recovery WHERE user_id=?",(row["id"],))
     # Every prior session is revoked in storage. Do not set an empty cookie in
@@ -435,14 +436,14 @@ class CloseAccount(PasswordOnly):
 @router.delete("/account")
 def close_account(body: CloseAccount, request: Request, response: Response):
     if body.confirm is not True:
-        _fail(422, "请确认删除账户及关联档案。")
+        _fail(422, "ACCOUNT_DELETE_CONFIRM_REQUIRED")
     user, old = _reauth(request, body.password)
     with _transaction() as conn:
         original_ids=[r[0] for r in conn.execute("""SELECT a.id FROM item_attachments a
             JOIN items i ON i.id=a.item_id WHERE i.owner_id=?""",(user["id"],))]
         changed = conn.execute("DELETE FROM users WHERE id=? AND password_hash=?", (user["id"], old)).rowcount
         if changed != 1:
-            _fail(409, "账户信息已变化，请重新登录。")
+            _fail(409, "ACCOUNT_REVISION_CONFLICT")
     # Revocation and original cleanup entries committed together.
     from .items import try_drain_deleted_attachments
     try_drain_deleted_attachments(original_ids)
@@ -459,17 +460,17 @@ def public_config():
 def email_code(body: StartEmailCheck, request: Request):
     _bound_request(request)
     if not account_mail.enabled():
-        _fail(404, "本部署使用恢复密钥。")
+        _fail(404, "RECOVERY_KEY_ONLY")
     address=_email_input(body.email)
     _rate_limits(request,"send-email",address,4,20,3600)
     # Installation-wide cap bounds outbound mail even when source addresses vary.
     _rate_limits(request,"send-email-daily","installation",500,120,86400)
-    return account_mail.issue(address,_transaction)
+    return account_mail.issue(address,_transaction,api_language(request.headers)[0])
 
 
 @router.post("/verify-email")
 def verify_existing_email(body: FinishEmailCheck, request: Request):
-    if not account_mail.enabled(): _fail(404, "本部署使用恢复密钥。")
+    if not account_mail.enabled(): _fail(404, "RECOVERY_KEY_ONLY")
     user=require_user(request)
     _rate_limits(request,"verify-email",user["id"],10,40,3600)
     account_mail.consume(user["email"],body.challenge_id,body.email_code,_transaction)
@@ -479,17 +480,17 @@ def verify_existing_email(body: FinishEmailCheck, request: Request):
 
 @router.post("/recover-email/start")
 def email_recovery_start(body: StartEmailCheck, request: Request, background_tasks: BackgroundTasks):
-    if not account_mail.enabled(): _fail(404,"本部署使用恢复密钥。")
+    if not account_mail.enabled(): _fail(404,"RECOVERY_KEY_ONLY")
     _bound_request(request)
     address=_email_input(body.email)
     _rate_limits(request,"recover-email-send",address,4,20,3600)
     _rate_limits(request,"send-email-daily","installation",500,120,86400)
-    return account_mail.issue_recovery(address,_transaction,background_tasks)
+    return account_mail.issue_recovery(address,_transaction,background_tasks,api_language(request.headers)[0])
 
 
 @router.post("/recover-email/complete")
 def email_recovery_complete(body: RecoverEmail, request: Request, background_tasks: BackgroundTasks):
-    if not account_mail.enabled(): _fail(404,"本部署使用恢复密钥。")
+    if not account_mail.enabled(): _fail(404,"RECOVERY_KEY_ONLY")
     _bound_request(request)
     address,value=_email_input(body.email),_password_policy(body.new_password)
     if request.cookies.get(_cookie_name()):
@@ -504,6 +505,6 @@ def email_recovery_complete(body: RecoverEmail, request: Request, background_tas
     with _transaction() as conn:
         conn.execute("BEGIN IMMEDIATE")
         account_mail.finish_recovery(conn,proof,address,digest,_recovery_digest(key))
-    background_tasks.add_task(account_mail.notify_password_reset,address)
+    background_tasks.add_task(account_mail.notify_password_reset,address,api_language(request.headers)[0])
     # Server-side revocation is complete; avoid clearing a later sign-in cookie.
     return {"ok":True,"recovery_code":key}

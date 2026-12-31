@@ -1,5 +1,7 @@
 # 部署与数据管理
 
+[English](deployment.en.md)
+
 | 使用方式 | 推荐入口 |
 | --- | --- |
 | 自己体验或使用 | [本机启动](../README.md#本机运行)，一条命令启动私人档案。 |
@@ -21,6 +23,14 @@
 本机启动器会在项目中创建自己的 Python 环境。终端中的 `PIP_TARGET`、`PIP_PREFIX`、`PIP_ROOT`、`PIP_USER` 和 `PIP_PYTHON` 不会改变该环境的安装位置。自定义镜像、代理及离线包源仍可使用。
 
 如果启动器提示 pip 配置文件指定了安装位置，请为本次启动禁用文件配置：macOS / Linux 可用 `PIP_CONFIG_FILE=/dev/null python3.12 scripts/start.py`；Windows 可在新开的 PowerShell 中先执行 `$env:PIP_CONFIG_FILE='nul'`，再执行 `py -3.12 scripts/start.py`，结束后关闭该窗口。若平时通过文件指定镜像，启动前可在同一终端通过 `PIP_INDEX_URL` 指定自己的软件包源。无需改动系统配置或删除档案。
+
+## 语言、地区与本地资源
+
+同一安装提供简体中文与 English。无需额外语言服务、网络翻译或其他运行时依赖；源码内的 `locales/`、`web/localized/` 和 `web/record-kinds.json` 是双语页面、邮件及输出所需资源，部署时随程序一并保留。Docker 镜像包含这些资源；Worker 构建将页面及词表编入模块。页面选择可由公开页的 `?lang=en`、本网站的语言偏好或浏览器语言确定，未匹配时采用简体中文，私人页面使用已保存的站点语言偏好。可在账户设置独立选择中国、美国、英国地区格式。语言和地区仅改变显示；已存物品和凭证不自动翻译、换算。
+
+使用完整源码发布包时可直接启动。若修改语言资源，在项目根目录运行 `python scripts/build-locales.py` 重建英文页面及浏览器词表，然后执行 `python scripts/build-locales.py --check` 核对生成内容；Worker 需重新执行 `npm run build:worker`。
+
+公开运营前，请在两个语言下实际核对账号流程、工作台、凭证上传和下载、售后输出、交接卡、数据恢复及手机/平板/电脑界面。自托管启用邮件时分别用中、英文页面发起注册验证和找回，核对收件语言；边缘版本不发送 SMTP 邮件。
 
 ## 配置自检
 
@@ -160,9 +170,9 @@ docker compose -p foliorill-restore -f compose.yaml -f deploy/compose.restore.ex
    python -m uvicorn app.main:app --host 127.0.0.1 --port 18000 --no-access-log
    ```
 
-   Docker 部署可改用上一节的独立 Compose 恢复副本。使用已有账户在恢复副本上登录，资料单可从原有档案直接制作。首次启动会自动补齐数据库结构。1.6.0 新建与原始附件分开的上传标记表，让同一次上传可安全重试；不改写旧版附件或原件。早期版本还会补齐归档状态与邮箱找回记录；无需重新建立账户或上传原件。1.3.0 已有的归档状态保持不变；更早版物品默认为活跃。验证真实的旧账号登录、物品和凭证，以及曾创建的交接链接。测试动作为授权的维护演练，不对正式账号新增或删除记录。
+   Docker 部署可改用上一节的独立 Compose 恢复副本。使用已有账户在恢复副本上登录，资料单可从原有档案直接制作。首次启动会自动补齐数据库结构。2.0.0 新增 `calendar_locales`，记录私人日历订阅的语言及更新时间；旧订阅默认为中文，原有链接、事件标识、日期及已设置的地区时区不变。整站数据库备份会包含这项偏好；个人物品归档不携带账号或日历配置。1.6.0 新建与原始附件分开的上传标记表，让同一次上传可安全重试；不改写旧版附件或原件。早期版本还会补齐归档状态与邮箱找回记录；无需重新建立账户或上传原件。1.3.0 已有的归档状态保持不变；更早版物品默认为活跃。验证真实的旧账号登录、物品和凭证，以及曾创建的交接链接。测试动作为授权的维护演练，不对正式账号新增或删除记录。
 3. 核对通过后执行正式切换。原服务若曾恢复写入，应再次停稳并制作最终备份。让新应用指向原来的持久目录；Compose 使用原项目名称及卷名、原 HTTPS/代理配置和端口，再执行 `docker compose up -d --build --wait`。检查健康接口、原件下载和关键用户路径，确认后恢复访问。
-4. 若未开放新写入，回退时停止新版、以旧版本搭配升级前的验证备份恢复。若升级后已有新增或修改资料，先备份当前状态并制定迁移方案；直接回到旧备份会丢失这部分更改。不要把旧数据文件覆盖最新副本。旧应用仍可读取新增列之后的数据库；回退至 1.2.0 或更早版本时，旧应用不会区分归档状态，可能把已归档物品重新显示到期限清单；恢复旧服务后应重新核对提醒。回退至 1.3.0 时不能使用 1.4.0 邮箱找回入口，但离线恢复密钥仍可继续使用。
+4. 若未开放新写入，回退时停止新版、以旧版本搭配升级前的验证备份恢复。若升级后已有新增或修改资料，先备份当前状态并制定迁移方案；直接回到旧备份会丢失这部分更改。不要把旧数据文件覆盖最新副本。回退到 1.9.0 时，新建的 `calendar_locales` 表可保留，旧版日历显示中文，但原订阅 URL、物品和附件继续可用；重新升级后恢复所存语言。不要删除新增表，也不要为回退而覆盖新版已写入的资料。旧应用仍可读取新增列之后的数据库；回退至 1.2.0 或更早版本时，旧应用不会区分归档状态，可能把已归档物品重新显示到期限清单；恢复旧服务后应重新核对提醒。回退至 1.3.0 时不能使用 1.4.0 邮箱找回入口，但离线恢复密钥仍可继续使用。
 
 
 ## 边缘运行
@@ -170,7 +180,7 @@ docker compose -p foliorill-restore -f compose.yaml -f deploy/compose.restore.ex
 同一份网页也可部署到 Cloudflare Workers：D1 绑定名为 `DB`，私有 R2 桶绑定名为 `BUCKET`。先创建独立的空库和非公开桶，备份旧资源，使用自己的账号和额度。源码不包含任何资源 ID 或部署令牌。
 
 1. 安装 Node.js 24 和本项目开发依赖：`npm ci`。复制 `deploy/wrangler.example.jsonc` 到项目根目录，命名为 `wrangler.jsonc`，替换库名、实际数据库 ID、桶名和 Worker 名。
-2. 执行 `npm run check:motion`、`npm run build:worker` 和 `npm run test:runtime`。依次核对随项目分发的本地浏览器动效模块、将同一套网页资源编入 Worker、在本机临时的原生 Workers 运行时中创建独立的 D1/R2 并走完整业务流程。
+2. 执行 `python scripts/build-locales.py --check`、`npm run check:motion`、`npm run build:worker` 和 `npm run test:runtime`。依次核对随项目分发的本地浏览器动效模块、将同一套网页资源编入 Worker、在本机临时的原生 Workers 运行时中创建独立的 D1/R2 并走完整业务流程。
 3. Wrangler 是单独的可选部署工具。以下命令固定使用官方 [4.176.1](https://github.com/cloudflare/workers-sdk/releases/tag/wrangler@4.176.1)，从 npm 官方软件包取得，不修改本站依赖锁文件：
 
    ```bash
@@ -193,7 +203,7 @@ docker compose -p foliorill-restore -f compose.yaml -f deploy/compose.restore.ex
 ### 边缘部署升级
 
 1. 记录原 Worker 版本、数据绑定和迁移状态，安排维护窗口暂停写入。使用 [D1 的时间旅行及导出机制](https://developers.cloudflare.com/d1/reference/time-travel/) 保留一致的数据库恢复点，并以私有方式保存相应 R2 对象副本。数据库恢复点不会同步恢复 R2；只有两边对应时才能恢复凭证。
-2. 先在独立测试环境确认新版本可用，保留既有 D1 与私有 R2 绑定。按编号应用所有尚未执行的迁移，再切换 Worker。[0008](../edge/migrations/0008_receipt_uploads.sql) 支持凭证上传重试；1.7.0 新增 [0009 原件校验](../edge/migrations/0009_attachment_integrity.sql) 和 [0010 日历时区](../edge/migrations/0010_calendar_timezone.sql)。旧凭证沿用已有上传回执，不从存储副本反推原始校验值，也无需重新上传。
-3. 正式更新前再次核对备份、目标账号和绑定，部署新 Worker 后核验原账户登录、原件下载、已有交接卡/订阅以及新页面。升级失败时先保留当前数据，再考虑旧 Worker 版本回退；不要直接还原生产 D1 的历史状态或覆盖 R2 对象，也不要在接受新写入后用旧备份覆盖新资料。回退 Worker 不会还原数据库新增列；1.2.0 或更早版本可读取既有资料，但不会理解归档状态，活跃清单及日历可能重新包含这些物品。重新部署支持归档的版本后会继续识别保留的归档状态。
+2. 先在独立测试环境确认新版本可用，保留既有 D1 与私有 R2 绑定。按编号应用所有尚未执行的迁移，再切换 Worker。[0008](../edge/migrations/0008_receipt_uploads.sql) 支持凭证上传重试；1.7.0 新增 [0009 原件校验](../edge/migrations/0009_attachment_integrity.sql) 和 [0010 日历时区](../edge/migrations/0010_calendar_timezone.sql)。2.0.0 新增 [0011 日历语言](../edge/migrations/0011_calendar_locale.sql)。保留既有 D1/R2，先顺序应用迁移（包括 0011）再部署 Worker；健康检查会核验所需表。旧凭证沿用已有上传回执，不从存储副本反推原始校验值，也无需重新上传。已有日历订阅仍使用原链接与事件标识，未设置语言时默认中文。
+3. 正式更新前再次核对备份、目标账号和绑定，部署新 Worker 后核验原账户登录、原件下载、已有交接卡/订阅以及新页面。升级失败时先保留当前数据，再考虑旧 Worker 版本回退；不要直接还原生产 D1 的历史状态或覆盖 R2 对象，也不要在接受新写入后用旧备份覆盖新资料。回退 Worker 不会撤销已执行的迁移。回退至 1.9.0 可保留 0011 新增表，旧运行时的日历文本采用中文，重新升级后仍能使用保留的语言偏好。不要主动删除新增表；1.2.0 或更早版本可读取既有资料，但不会理解归档状态，活跃清单及日历可能重新包含这些物品。重新部署支持归档的版本后会继续识别保留的归档状态。
 
 官方参考：[Worker 配置](https://developers.cloudflare.com/workers/wrangler/configuration/) · [D1 迁移](https://developers.cloudflare.com/d1/reference/migrations/) · [R2 绑定](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)

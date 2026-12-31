@@ -1,0 +1,42 @@
+{
+  "backupZip.the-archive-zip-is-damaged-or-is-not-a-supported-foliorill-format": {
+    "zh-CN": "归档 ZIP 已损坏或不属于受支持的物续笺格式。",
+    "en": "The archive ZIP is damaged or is not a supported Foliorill format."
+  },
+  "backupZip.this-browser-requires-https-or-a-local-environment-to-verify-archive": {
+    "zh-CN": "这个浏览器需要 HTTPS 或本机环境才能校验归档。",
+    "en": "This browser requires HTTPS or a local environment to verify archives."
+  },
+  "backupZip.the-archive-data-exceeds-the-available-capacity": {
+    "zh-CN": "归档数据超出可用容量。",
+    "en": "The archive data exceeds the available capacity."
+  },
+  "backupZip.the-archive-file-size-is-outside-the-supported-range": {
+    "zh-CN": "归档文件大小不符合支持范围。",
+    "en": "The archive file size is outside the supported range."
+  },
+  "backupZip.the-archive-zip-uses-an-unsupported-encryption-or-compression-format": {
+    "zh-CN": "归档 ZIP 使用了不支持的加密或压缩格式。",
+    "en": "The archive ZIP uses an unsupported encryption or compression format."
+  },
+  "backupZip.the-extracted-archive-size-exceeds-account-limits": {
+    "zh-CN": "归档解压后的大小超出账户支持范围。",
+    "en": "The extracted archive size exceeds account limits."
+  },
+  "backupZip.this-browser-cannot-open-compressed-archives-use-a-current-browser-t": {
+    "zh-CN": "当前浏览器无法打开压缩归档。请使用支持 ZIP 解压的最新版浏览器，或使用个人归档命令行工具。",
+    "en": "This browser cannot open compressed archives. Use a current browser that supports ZIP decompression, or use the personal archive command-line tool."
+  },
+  "backupZip.this-browser-does-not-support-the-archive-compression-format-update-": {
+    "zh-CN": "当前浏览器不支持此归档压缩格式。请更新浏览器后再试。",
+    "en": "This browser does not support the archive compression format. Update your browser and try again."
+  },
+  "backupZip.the-extracted-archive-size-does-not-match-its-manifest": {
+    "zh-CN": "归档解压大小与清单不符。",
+    "en": "The extracted archive size does not match its manifest."
+  },
+  "backupZip.archive-file-verification-failed": {
+    "zh-CN": "归档文件校验失败。",
+    "en": "Archive file verification failed."
+  }
+}

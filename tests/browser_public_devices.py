@@ -295,6 +295,12 @@ if __name__ == "__main__":
         b=getattr(pw,engine).launch(**({"executable_path":chrome} if chrome else {}),headless=True)
         try:
             check(b,origin,dest)
+            from browser_public_locale import check as check_public_locale
+            with isolated_server() as locale_origin:
+                check_public_locale(b,locale_origin)
+            from browser_collection_locale_layout import check as check_collection_locale
+            with isolated_server() as locale_origin:
+                check_collection_locale(b,locale_origin)
             with isolated_server() as inventory_origin:
                 check_navigation_continuity(b,inventory_origin)
             with isolated_server() as inventory_origin:

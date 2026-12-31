@@ -5,9 +5,14 @@
 !THIRD_PARTY.md
 !app
 !app/*.py
+!app/api_error_codes.json
+!app/item_report_layout.json
 !app/service_kit_layout.json
 !web
 !web/**
+!locales
+locales/**
+!locales/*.json
 !scripts
 !scripts/backup.py
 **/__pycache__/

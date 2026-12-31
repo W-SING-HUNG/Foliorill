@@ -2,18 +2,18 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#113d36">
-<title>物品交接卡 · 物续笺 Foliorill</title><link rel="icon" href="/assets/mark.svg"><link rel="stylesheet" href="/assets/design.css"><link rel="stylesheet" href="/assets/pass.css"><script type="module" src="/assets/pass.js"></script>
+<title data-l10n="pass.titlePage">物品交接卡 · 物续笺 Foliorill</title><link rel="icon" href="/assets/mark.svg"><link rel="stylesheet" href="/assets/design.css"><link rel="stylesheet" href="/assets/pass.css"><script type="module" src="/assets/pass.js"></script>
 <link rel="stylesheet" href="/assets/public-header.css">
 </head>
 <body>
-<a href="#main" class="skip-link">跳到物品交接卡</a>
-<header class="pass-nav"><a href="/" class="brand"><img alt="" src="/assets/mark.svg" width="34" height="34"><strong>物续笺</strong><span>Foliorill</span></a><div class="pass-account-actions"><a id="nav-login" href="/login" class="btn btn-quiet">登录</a><a id="nav-account" href="/register" class="btn">创建账户</a></div></header>
+<a href="#main" class="skip-link" data-l10n="pass.skip">跳到物品交接卡</a>
+<header class="pass-nav"><a href="/" class="brand" aria-label="物续笺 Foliorill 首页" data-l10n-attr="aria-label:public.brandHome"><img alt="" src="/assets/mark.svg" width="34" height="34"><strong data-l10n="public.brand">物续笺</strong><span lang="en">Foliorill</span></a><div class="pass-account-actions"><a id="nav-login" href="/login" class="btn btn-quiet" data-l10n="pass.login">登录</a><a id="nav-account" href="/register" class="btn" data-l10n="pass.register">创建账户</a></div></header>
 <main id="main" class="pass-main">
-<div class="pass-kicker"><span class="kicker-dot"></span> 物品资料分享 <span aria-hidden="true">/</span> 交接卡</div>
+<div class="pass-context"><div class="pass-kicker"><span class="kicker-dot"></span> <span data-l10n="pass.sharing">物品资料分享</span> <span aria-hidden="true">/</span> <span data-l10n="pass.card">交接卡</span></div><label class="locale-chooser pass-locale"><span class="sr-only" data-l10n="common.language">语言</span><select data-locale-select data-l10n-attr="aria-label:common.language" aria-label="语言"><option value="zh-CN" lang="zh-CN">简体中文</option><option value="en" lang="en">English</option></select></label></div>
 <article class="sheet" id="pass-card" data-state="loading">
   <header class="passport-hero">
-    <div class="ticket-top"><span>FOLIORILL <span class="ticket-divider" aria-hidden="true">/</span> ITEM PASSPORT</span><span class="status-badge" id="badge"><i aria-hidden="true"></i><span id="badge-text">读取中</span></span></div>
-    <div class="ticket-title"><p class="title-label">物品交接卡</p><h1 id="name">物品交接卡</h1><p id="status" role="status" aria-live="polite">正在读取物品资料…</p></div>
+    <div class="ticket-top"><span>FOLIORILL <span class="ticket-divider" aria-hidden="true">/</span> ITEM PASSPORT</span><span class="status-badge" id="badge"><i aria-hidden="true"></i><span id="badge-text" data-l10n="pass.loading">读取中</span></span></div>
+    <div class="ticket-title"><p class="title-label" data-l10n="pass.title">物品交接卡</p><h1 id="name" data-l10n="pass.title">物品交接卡</h1><p id="status" role="status" aria-live="polite" data-l10n="pass.reading">正在读取物品资料…</p></div>
     <div class="passport-art" aria-hidden="true">
       <svg viewBox="0 0 210 182">
         <circle class="orbital orbital-wide" cx="105" cy="91" r="73"/><circle class="orbital orbital-small" cx="105" cy="91" r="63"/>
@@ -22,33 +22,33 @@
         <path class="record-mark" d="M73 71h32m-32 7h22M73 96h46m-46 12h46m-46 12h31"/>
         <rect x="108" y="122" width="18" height="18" rx="9" class="record-check"/><path class="record-checkline" d="M112 131l4 4 7-8"/><path class="record-dash" d="M113 131h8"/></g>
       </svg>
-      <small>物品资料 <span>→</span> 继续使用</small>
+      <small><span data-l10n="pass.art.details">物品资料</span> <span aria-hidden="true">→</span> <span data-l10n="pass.art.continue">继续使用</span></small>
     </div>
   </header>
   <div class="sheet-body">
     <div id="loading-art" class="loading-art" aria-hidden="true"><span></span><span></span><span></span></div>
-    <div id="error-actions" class="error-actions" hidden><button id="retry" type="button" class="btn btn-primary">重新读取</button><a href="/" class="btn">返回官网</a></div>
+    <div id="error-actions" class="error-actions" hidden><button id="retry" type="button" class="btn btn-primary" data-l10n="pass.reload">重新读取</button><a href="/" class="btn" data-l10n="pass.home">返回官网</a></div>
     <div id="details-block" hidden>
-      <div class="section-heading"><div><span class="label-index">01</span><h2>物品资料</h2></div><span class="section-note" id="field-count">本次分享</span></div>
+      <div class="section-heading"><div><span class="label-index">01</span><h2 data-l10n="pass.fields">物品资料</h2></div><span class="section-note" id="field-count" data-l10n="pass.currentShare">本次分享</span></div>
       <div id="fields" class="field-groups" hidden>
-        <section class="field-specs" id="specs-block" aria-label="物品规格" hidden><dl id="specs"></dl></section>
-        <section class="field-calendar" id="calendar-block" aria-labelledby="calendar-label" hidden><h3 id="calendar-label">物品日期</h3><dl id="item-dates"></dl></section>
-      </div><p id="name-only" class="name-only" hidden>此次交接仅包含物品名称。</p>
+        <section class="field-specs" id="specs-block" aria-label="物品规格" data-l10n-attr="aria-label:pass.specs" hidden><dl id="specs"></dl></section>
+        <section class="field-calendar" id="calendar-block" aria-labelledby="calendar-label" hidden><h3 id="calendar-label" data-l10n="pass.itemDates">物品日期</h3><dl id="item-dates"></dl></section>
+      </div><p id="name-only" class="name-only" hidden data-l10n="pass.nameOnlyNote">此次交接仅包含物品名称。</p>
     </div>
     <div id="bottom" hidden>
       <section class="receive" id="receive" data-save="idle">
-        <div class="receive-copy"><span class="eyebrow">接收资料</span><h2 id="receive-title">存入自己的物品档案</h2><p id="receive-note">保存一份独立副本，之后可补充凭证和售后记录。</p></div>
-        <div class="receive-controls"><div class="action-row"><button type="button" class="btn btn-primary" id="save">存入我的物续笺</button><a id="my-item" class="btn btn-primary" hidden href="/app">查看我的档案 <span aria-hidden="true">→</span></a><button type="button" class="btn" id="print">打印或保存为 PDF</button></div><p id="saved" role="status" aria-live="polite"></p></div>
+        <div class="receive-copy"><span class="eyebrow" data-l10n="pass.receive">接收资料</span><h2 id="receive-title" data-l10n="pass.saveHeading">存入自己的物品档案</h2><p id="receive-note" data-l10n="pass.receiveNote">保存一份独立副本，之后可补充凭证和售后记录。</p></div>
+        <div class="receive-controls"><div class="action-row"><button type="button" class="btn btn-primary" id="save" data-l10n="pass.save">存入我的物续笺</button><a id="my-item" class="btn btn-primary" hidden href="/app"><span data-l10n="pass.myItem">查看我的档案</span> <span aria-hidden="true">→</span></a><button type="button" class="btn" id="print" data-l10n="pass.print">打印或保存为 PDF</button></div><p id="saved" role="status" aria-live="polite"></p></div>
       </section>
-      <section class="ticket-meta" aria-label="交接卡有效期">
-        <div class="section-heading"><div><span class="label-index">02</span><h2>交接信息</h2></div></div>
-        <dl id="dates" class="date-grid"><div><dt>签发于</dt><dd><time id="issued-at">—</time></dd></div><div><dt>链接有效至</dt><dd><time id="expires-at">—</time></dd></div></dl>
-        <p class="fine">交接时间按当前设备所在时区显示。</p>
+      <section class="ticket-meta" aria-label="交接卡有效期" data-l10n-attr="aria-label:pass.validity">
+        <div class="section-heading"><div><span class="label-index">02</span><h2 data-l10n="pass.handoffInfo">交接信息</h2></div></div>
+        <dl id="dates" class="date-grid"><div><dt data-l10n="pass.issued">签发于</dt><dd><time id="issued-at">—</time></dd></div><div><dt data-l10n="pass.expires">链接有效至</dt><dd><time id="expires-at">—</time></dd></div></dl>
+        <p class="fine" data-l10n="pass.deviceZone">交接时间按当前设备所在时区显示。</p>
       </section>
     </div>
   </div>
 </article>
-<footer class="pass-footer"><span>让每件物品的资料有序延续。</span><a href="/">认识物续笺 Foliorill <span aria-hidden="true">↗</span></a></footer>
+<footer class="pass-footer"><span data-l10n="pass.footer">让每件物品的资料有序延续。</span><a href="/"><span data-l10n="pass.learn">认识物续笺 Foliorill</span> <span aria-hidden="true">↗</span></a></footer>
 </main>
 </body>
 </html>

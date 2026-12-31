@@ -195,7 +195,7 @@ def exercise(browser, origin, width, height, touch):
     context.close()
 
 def fallback(browser,origin):
-    context=browser.new_context(reduced_motion="no-preference")
+    context=browser.new_context(locale="zh-CN",reduced_motion="no-preference")
     page=context.new_page()
     page.route("**/vendor/motion-15.0.3.js",lambda route: route.abort())
     page.goto(origin+"/guide")

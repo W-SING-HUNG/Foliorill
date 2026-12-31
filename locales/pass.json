@@ -1,0 +1,278 @@
+{
+  "pass.field.category": {
+    "zh-CN": "类别",
+    "en": "Category"
+  },
+  "pass.field.brand": {
+    "zh-CN": "品牌",
+    "en": "Brand"
+  },
+  "pass.field.model": {
+    "zh-CN": "型号",
+    "en": "Model"
+  },
+  "pass.field.purchased_on": {
+    "zh-CN": "购入日期",
+    "en": "Purchase date"
+  },
+  "pass.field.warranty_until": {
+    "zh-CN": "保修截止日",
+    "en": "Warranty deadline"
+  },
+  "pass.title": {
+    "zh-CN": "物品交接卡",
+    "en": "Handoff card"
+  },
+  "pass.titlePage": {
+    "zh-CN": "物品交接卡 · 物续笺 Foliorill",
+    "en": "Handoff card · Foliorill"
+  },
+  "pass.itemTitle": {
+    "zh-CN": "{item} · 物品交接卡",
+    "en": "{item} · Handoff card"
+  },
+  "pass.reopen": {
+    "zh-CN": "重新打开交接卡",
+    "en": "Reopen card"
+  },
+  "pass.register": {
+    "zh-CN": "创建账户",
+    "en": "Create account"
+  },
+  "pass.pleaseReopen": {
+    "zh-CN": "请重新打开交接卡",
+    "en": "Reopen the handoff card"
+  },
+  "pass.accountChangedConfirm": {
+    "zh-CN": "当前登录账户已更换，请重新打开本页后确认接收。",
+    "en": "The signed-in account changed. Reopen this page to confirm receipt."
+  },
+  "pass.accountChanged": {
+    "zh-CN": "当前登录账户已更换，请重新打开此页面。",
+    "en": "The signed-in account changed. Reopen this page."
+  },
+  "pass.sessionChanged": {
+    "zh-CN": "登录状态已更换，请重新打开交接卡。",
+    "en": "Your sign-in session changed. Reopen the handoff card."
+  },
+  "pass.accountUnavailable": {
+    "zh-CN": "暂时无法确认账户，请稍后重试。",
+    "en": "Could not confirm the account. Try again."
+  },
+  "pass.workspace": {
+    "zh-CN": "我的工作台",
+    "en": "My workspace"
+  },
+  "pass.save": {
+    "zh-CN": "存入我的物续笺",
+    "en": "Save to my library"
+  },
+  "pass.signinSave": {
+    "zh-CN": "登录后存入我的档案",
+    "en": "Sign in to save"
+  },
+  "pass.dateMissing": {
+    "zh-CN": "日期未提供",
+    "en": "Date not provided"
+  },
+  "pass.fieldCount": {
+    "zh-CN": "另含 {count} 项资料",
+    "en": "{count} additional details"
+  },
+  "pass.nameOnly": {
+    "zh-CN": "仅含名称",
+    "en": "Name only"
+  },
+  "pass.expired": {
+    "zh-CN": "链接已失效",
+    "en": "Link expired"
+  },
+  "pass.unavailable": {
+    "zh-CN": "暂时不可用",
+    "en": "Temporarily unavailable"
+  },
+  "pass.expiredHeading": {
+    "zh-CN": "交接卡链接已失效",
+    "en": "Handoff link expired"
+  },
+  "pass.openFailed": {
+    "zh-CN": "暂时无法打开",
+    "en": "Could not open card"
+  },
+  "pass.loading": {
+    "zh-CN": "读取中",
+    "en": "Loading"
+  },
+  "pass.reading": {
+    "zh-CN": "正在读取物品资料…",
+    "en": "Loading item details…"
+  },
+  "pass.newLink": {
+    "zh-CN": "请联系分享人获取新的链接。",
+    "en": "Ask the sender for a new link."
+  },
+  "pass.retryNetwork": {
+    "zh-CN": "请检查网络，稍后重新读取。",
+    "en": "Check your connection and try again."
+  },
+  "pass.invalid": {
+    "zh-CN": "无效物品资料",
+    "en": "Invalid item details"
+  },
+  "pass.validUntil": {
+    "zh-CN": "链接有效至 ",
+    "en": "Link valid until "
+  },
+  "pass.sharedSnapshot": {
+    "zh-CN": "分享时保存的物品资料",
+    "en": "Details saved when the card was created"
+  },
+  "pass.valid": {
+    "zh-CN": "有效链接",
+    "en": "Active link"
+  },
+  "pass.networkError": {
+    "zh-CN": "未能连接，请检查网络后重新读取。",
+    "en": "Could not connect. Check your network and try again."
+  },
+  "pass.saving": {
+    "zh-CN": "正在保存…",
+    "en": "Saving…"
+  },
+  "pass.linkExpired": {
+    "zh-CN": "这个链接已失效。请联系分享人获取新的链接。",
+    "en": "This link expired. Ask the sender for a new link."
+  },
+  "pass.saveFailed": {
+    "zh-CN": "未能保存，请重试。",
+    "en": "Could not save. Try again."
+  },
+  "pass.missingAcknowledgment": {
+    "zh-CN": "未收到完整确认，请重试。",
+    "en": "Could not confirm the save. Try again."
+  },
+  "pass.saved": {
+    "zh-CN": "已存入你的物续笺",
+    "en": "Saved to your library"
+  },
+  "pass.savedNew": {
+    "zh-CN": "你现在可以在自己的档案中继续补充资料。",
+    "en": "You can now add documents and service records to your own copy."
+  },
+  "pass.savedExisting": {
+    "zh-CN": "你的物续笺已有这件物品。",
+    "en": "This item is already in your library."
+  },
+  "pass.saveNetworkError": {
+    "zh-CN": "未能保存，请检查网络后重试。",
+    "en": "Could not save. Check your connection and try again."
+  },
+  "pass.skip": {
+    "zh-CN": "跳到物品交接卡",
+    "en": "Skip to handoff card"
+  },
+  "pass.login": {
+    "zh-CN": "登录",
+    "en": "Sign in"
+  },
+  "pass.sharing": {
+    "zh-CN": "物品资料分享",
+    "en": "Item handoff"
+  },
+  "pass.card": {
+    "zh-CN": "交接卡",
+    "en": "Card"
+  },
+  "pass.art.details": {
+    "zh-CN": "物品资料",
+    "en": "Item details"
+  },
+  "pass.art.continue": {
+    "zh-CN": "继续使用",
+    "en": "Continue using"
+  },
+  "pass.reload": {
+    "zh-CN": "重新读取",
+    "en": "Reload"
+  },
+  "pass.home": {
+    "zh-CN": "返回官网",
+    "en": "Back to website"
+  },
+  "pass.fields": {
+    "zh-CN": "物品资料",
+    "en": "Item details"
+  },
+  "pass.currentShare": {
+    "zh-CN": "本次分享",
+    "en": "This handoff"
+  },
+  "pass.specs": {
+    "zh-CN": "物品规格",
+    "en": "Item specifications"
+  },
+  "pass.itemDates": {
+    "zh-CN": "物品日期",
+    "en": "Item dates"
+  },
+  "pass.nameOnlyNote": {
+    "zh-CN": "此次交接仅包含物品名称。",
+    "en": "This handoff contains only the item name."
+  },
+  "pass.receive": {
+    "zh-CN": "接收资料",
+    "en": "Receive item"
+  },
+  "pass.saveHeading": {
+    "zh-CN": "存入自己的物品档案",
+    "en": "Save to your item library"
+  },
+  "pass.receiveNote": {
+    "zh-CN": "保存一份独立副本，之后可补充凭证和售后记录。",
+    "en": "Save an independent copy. Add documents and service records later."
+  },
+  "pass.myItem": {
+    "zh-CN": "查看我的档案",
+    "en": "View my item"
+  },
+  "pass.print": {
+    "zh-CN": "打印或保存为 PDF",
+    "en": "Print or save as PDF"
+  },
+  "pass.validity": {
+    "zh-CN": "交接卡有效期",
+    "en": "Handoff validity"
+  },
+  "pass.handoffInfo": {
+    "zh-CN": "交接信息",
+    "en": "Handoff details"
+  },
+  "pass.issued": {
+    "zh-CN": "签发于",
+    "en": "Issued on"
+  },
+  "pass.expires": {
+    "zh-CN": "链接有效至",
+    "en": "Link valid until"
+  },
+  "pass.deviceZone": {
+    "zh-CN": "交接时间按当前设备所在时区显示。",
+    "en": "Handoff times are shown in your device's time zone."
+  },
+  "pass.footer": {
+    "zh-CN": "让每件物品的资料有序延续。",
+    "en": "Keep every item's history with it."
+  },
+  "pass.learn": {
+    "zh-CN": "认识物续笺 Foliorill",
+    "en": "About Foliorill"
+  },
+  "pass.fieldCount.one": {
+    "zh-CN": "另含 {count} 项资料",
+    "en": "{count} additional detail"
+  },
+  "pass.language.blocked": {
+    "zh-CN": "请等待交接资料保存结果，再切换界面语言。",
+    "en": "Wait for the save to finish before changing the interface language."
+  }
+}

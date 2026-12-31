@@ -1,0 +1,226 @@
+{
+  "backupCore.the-personal-archive-format-is-invalid": {
+    "zh-CN": "个人归档资料格式不正确。",
+    "en": "The personal archive format is invalid."
+  },
+  "backupCore.the-archive-json-contains-duplicate-fields": {
+    "zh-CN": "归档 JSON 含有重复字段。",
+    "en": "The archive JSON contains duplicate fields."
+  },
+  "backupCore.the-archive-json-format-is-invalid": {
+    "zh-CN": "归档 JSON 格式不正确。",
+    "en": "The archive JSON format is invalid."
+  },
+  "backupCore.item-fields-do-not-match-the-archive-version": {
+    "zh-CN": "物品字段与归档版本不符。",
+    "en": "Item fields do not match the archive version."
+  },
+  "backupCore.the-archive-timestamp-is-invalid": {
+    "zh-CN": "归档时间无效。",
+    "en": "The archive timestamp is invalid."
+  },
+  "backupCore.item-text-has-an-invalid-length-or-format": {
+    "zh-CN": "物品文字长度或格式无效。",
+    "en": "Item text has an invalid length or format."
+  },
+  "backupCore.item-dates-are-invalid": {
+    "zh-CN": "物品日期无效。",
+    "en": "Item dates are invalid."
+  },
+  "backupCore.the-item-currency-is-invalid": {
+    "zh-CN": "物品币种无效。",
+    "en": "The item currency is invalid."
+  },
+  "backupCore.the-item-amount-is-invalid": {
+    "zh-CN": "物品金额无效。",
+    "en": "The item amount is invalid."
+  },
+  "backupCore.a-history-entry-has-an-invalid-format": {
+    "zh-CN": "相关记录格式无效。",
+    "en": "A history entry has an invalid format."
+  },
+  "backupCore.the-document-list-format-is-invalid": {
+    "zh-CN": "凭证清单格式无效。",
+    "en": "The document list format is invalid."
+  },
+  "backupCore.a-document-filename-is-invalid": {
+    "zh-CN": "凭证名称无效。",
+    "en": "A document filename is invalid."
+  },
+  "backupCore.a-document-format-is-invalid": {
+    "zh-CN": "凭证格式无效。",
+    "en": "A document format is invalid."
+  },
+  "backupCore.a-document-size-or-checksum-is-invalid": {
+    "zh-CN": "凭证大小或校验信息无效。",
+    "en": "A document size or checksum is invalid."
+  },
+  "backupCore.an-original-document-does-not-match-its-file-format": {
+    "zh-CN": "归档中的原件内容与文件格式不符。",
+    "en": "An original document does not match its file format."
+  },
+  "backupCore.the-item-record-format-is-invalid": {
+    "zh-CN": "物品记录格式无效。",
+    "en": "The item record format is invalid."
+  },
+  "backupCore.the-number-of-entries-or-documents-is-out-of-range": {
+    "zh-CN": "记录或凭证数量超出范围。",
+    "en": "The number of entries or documents is out of range."
+  },
+  "backupCore.could-not-read-the-complete-item-collection": {
+    "zh-CN": "物品清单无法完整读取。",
+    "en": "Could not read the complete item collection."
+  },
+  "backupCore.the-total-data-exceeds-the-account-limit": {
+    "zh-CN": "资料总量超出账户容量。",
+    "en": "The total data exceeds the account limit."
+  },
+  "backupCore.could-not-read-the-complete-item-record": {
+    "zh-CN": "无法完整读取物品档案。",
+    "en": "Could not read the complete item record."
+  },
+  "backupCore.the-original-document-size-differs-from-its-record-no-archive-was-cr": {
+    "zh-CN": "原件长度与记录不符，未生成归档。",
+    "en": "The original document size differs from its record. No archive was created."
+  },
+  "backupCore.a-record-changed-during-export-pause-editing-and-try-again": {
+    "zh-CN": "导出时档案发生变化，请暂停编辑后重试。",
+    "en": "A record changed during export. Pause editing and try again."
+  },
+  "backupCore.reading-original-documents": {
+    "zh-CN": "读取凭证原件",
+    "en": "Reading original documents"
+  },
+  "backupCore.an-individual-item-record-is-too-large": {
+    "zh-CN": "单件物品记录过大。",
+    "en": "An individual item record is too large."
+  },
+  "backupCore.preparing-item-records": {
+    "zh-CN": "整理物品档案",
+    "en": "Preparing item records"
+  },
+  "backupCore.the-collection-changed-during-export-pause-editing-and-try-again": {
+    "zh-CN": "导出时物品清单发生变化，请暂停编辑后重试。",
+    "en": "The collection changed during export. Pause editing and try again."
+  },
+  "backupCore.choose-a-foliorill-personal-archive-zip-not-an-individual-item-packe": {
+    "zh-CN": "请选择物续笺个人归档 ZIP（不是单件资料包）。",
+    "en": "Choose a Foliorill personal archive ZIP, not an individual item packet."
+  },
+  "backupCore.a-record-index-in-the-archive-is-invalid": {
+    "zh-CN": "清单中的资料索引无效。",
+    "en": "A record index in the archive is invalid."
+  },
+  "backupCore.item-record-verification-failed": {
+    "zh-CN": "物品记录校验失败。",
+    "en": "Item record verification failed."
+  },
+  "backupCore.original-document-verification-failed": {
+    "zh-CN": "原件内容校验失败。",
+    "en": "Original document verification failed."
+  },
+  "backupCore.verifying-records-and-original-documents": {
+    "zh-CN": "校验记录和原件",
+    "en": "Verifying records and original documents"
+  },
+  "backupCore.the-archive-contains-unlisted-files": {
+    "zh-CN": "归档含有未列出的文件。",
+    "en": "The archive contains unlisted files."
+  },
+  "backupCore.archive-counts-do-not-match-its-actual-contents": {
+    "zh-CN": "归档统计与实际内容不匹配。",
+    "en": "Archive counts do not match its actual contents."
+  },
+  "backupCore.this-account-already-has-another-restore-task-select-the-same-archiv": {
+    "zh-CN": "此账户已有其他恢复任务。请选择上次的同一份归档继续。",
+    "en": "This account already has another restore task. Select the same archive as before to continue."
+  },
+  "backupCore.the-restore-progress-record-is-incomplete": {
+    "zh-CN": "恢复进度记录不完整。",
+    "en": "The restore progress record is incomplete."
+  },
+  "backupCore.restore-progress-contains-duplicate-items": {
+    "zh-CN": "恢复进度出现重复物品。",
+    "en": "Restore progress contains duplicate items."
+  },
+  "backupCore.the-destination-contains-modified-or-additional-records-stopped-with": {
+    "zh-CN": "目标含有修改过或额外的资料，已停止，不会覆盖已有档案。",
+    "en": "The destination contains modified or additional records. Stopped without overwriting existing records."
+  },
+  "backupCore.some-data-remains-to-be-restored-select-the-same-archive-again-to-co": {
+    "zh-CN": "此次恢复还有资料未完成，请重新选择同一份归档继续。",
+    "en": "Some data remains to be restored. Select the same archive again to continue."
+  },
+  "backupCore.could-not-read-restore-progress-do-not-clear-restored-data-you-can-i": {
+    "zh-CN": "恢复进度无法读取。请勿清理已恢复的资料，使用其他空账户可重新导入。",
+    "en": "Could not read restore progress. Do not clear restored data. You can import again into another empty account."
+  },
+  "backupCore.this-archive-contains-no-items-to-restore": {
+    "zh-CN": "这份归档没有需要恢复的物品。",
+    "en": "This archive contains no items to restore."
+  },
+  "backupCore.the-destination-version-cannot-preserve-archived-status-upgrade-it-f": {
+    "zh-CN": "目标站点的版本无法保留归档状态，请先升级。",
+    "en": "The destination version cannot preserve archived status. Upgrade it first."
+  },
+  "backupCore.update-the-destination-to-a-version-that-supports-full-browser-resto": {
+    "zh-CN": "目标站点需先更新到支持完整浏览器恢复的版本。",
+    "en": "Update the destination to a version that supports full browser restore."
+  },
+  "backupCore.sign-in-to-an-account-with-no-items-for-a-complete-restore": {
+    "zh-CN": "请登录一个没有物品的账户进行完整恢复。",
+    "en": "Sign in to an account with no items for a complete restore."
+  },
+  "backupCore.previously-restored-items-are-missing-cannot-continue-by-overwriting": {
+    "zh-CN": "已恢复物品有缺失，不能继续覆盖。",
+    "en": "Previously restored items are missing. Cannot continue by overwriting records."
+  },
+  "backupCore.the-destination-contains-items-outside-this-restore-stopped": {
+    "zh-CN": "目标含本次恢复之外的物品，已停止。",
+    "en": "The destination contains items outside this restore. Stopped."
+  },
+  "backupCore.the-unconfirmed-restore-batch-contains-additional-content": {
+    "zh-CN": "未确认的恢复批次含附加内容。",
+    "en": "The unconfirmed restore batch contains additional content."
+  },
+  "backupCore.the-unconfirmed-batch-does-not-match-the-archive": {
+    "zh-CN": "未确认批次与归档不一致。",
+    "en": "The unconfirmed batch does not match the archive."
+  },
+  "backupCore.confirmation-for-this-batch-is-incomplete-use-the-same-archive-to-co": {
+    "zh-CN": "这批物品未收到完整确认，请使用同一归档继续。",
+    "en": "Confirmation for this batch is incomplete. Use the same archive to continue."
+  },
+  "backupCore.items-outside-this-restore-appeared-at-the-destination-stopped": {
+    "zh-CN": "目标出现本次恢复之外的物品，操作已停止。",
+    "en": "Items outside this restore appeared at the destination. Stopped."
+  },
+  "backupCore.creating-item-records": {
+    "zh-CN": "建立物品档案",
+    "en": "Creating item records"
+  },
+  "backupCore.restoring-history-entries": {
+    "zh-CN": "恢复相关记录",
+    "en": "Restoring history entries"
+  },
+  "backupCore.document-verification-failed-restore-stopped": {
+    "zh-CN": "凭证校验失败，已停止恢复。",
+    "en": "Document verification failed. Restore stopped."
+  },
+  "backupCore.restoring-original-documents": {
+    "zh-CN": "恢复凭证原件",
+    "en": "Restoring original documents"
+  },
+  "backupCore.verifying-restored-items": {
+    "zh-CN": "逐项核对恢复结果",
+    "en": "Verifying restored items"
+  },
+  "backupCore.the-destination-collection-has-changed-review-restored-data": {
+    "zh-CN": "目标清单已变化，请检查已恢复的资料。",
+    "en": "The destination collection has changed. Review restored data."
+  },
+  "backupCore.records-changed-during-verification-review-the-latest-data-before-co": {
+    "zh-CN": "核对期间有档案被修改。请核对最新内容，再继续恢复。",
+    "en": "Records changed during verification. Review the latest data before continuing."
+  }
+}

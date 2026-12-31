@@ -8,6 +8,7 @@ RUN pip install --no-cache-dir --disable-pip-version-check -r requirements.txt &
 COPY --chown=foliorill:foliorill LICENSE THIRD_PARTY.md ./
 COPY --chown=foliorill:foliorill app ./app
 COPY --chown=foliorill:foliorill web ./web
+COPY --chown=foliorill:foliorill locales ./locales
 COPY --chown=foliorill:foliorill scripts/backup.py ./scripts/backup.py
 USER 10001:10001
 EXPOSE 8000

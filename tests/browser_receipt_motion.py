@@ -184,7 +184,7 @@ def run(browser,origin,engine,folder=None):
 def transition_fallback(browser,origin):
     # Exercise the documented fallback when a native engine delays its
     # update callback: the real data must render, but not render twice.
-    ctx=browser.new_context(viewport={"width":1440,"height":940},has_touch=False,reduced_motion="no-preference")
+    ctx=browser.new_context(locale="zh-CN",viewport={"width":1440,"height":940},has_touch=False,reduced_motion="no-preference")
     def post(path,**kwargs):
         r=ctx.request.post(origin+path,**kwargs);assert r.ok
     post("/api/auth/register",data={"name":"林禾","email":"owner-"+uuid4().hex+"@example.test","password":"Paper and stone 3287"})

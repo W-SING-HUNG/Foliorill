@@ -8,8 +8,8 @@ PASSWORD="Reviewed private archive 729!"
 
 def run(browser,origin,width):
     touch=width!=1440
-    context=browser.new_context(viewport={"width":width,"height":{390:844,820:1180,1440:900}[width]},has_touch=touch,is_mobile=touch,reduced_motion="reduce")
-    peer=browser.new_context();visitor=browser.new_context()
+    context=browser.new_context(locale="zh-CN",viewport={"width":width,"height":{390:844,820:1180,1440:900}[width]},has_touch=touch,is_mobile=touch,reduced_motion="reduce")
+    peer=browser.new_context(locale="zh-CN");visitor=browser.new_context(locale="zh-CN")
     page=context.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
     def footer_targets(form):
         minimum=48 if touch else 44

@@ -64,6 +64,21 @@ const entries=await Promise.all([a('POST',path+'/events',eventData,201,false,eve
 assert.deepEqual(entries.map(x=>x.replayed).sort(),[false,true]);
 assert.equal(entries[0].item.events.length,1);
 await a('POST',path+'/events',{...eventData,notes:'不同内容'},409,true,eventHeader);
+const savedRecord=(await a("GET",path)).item,eventID=savedRecord.events[0].id,eventPath=path+"/events/"+eventID;
+const eventVersion={"If-Match":'"'+savedRecord.updated_at+'"'};
+await b("PATCH",eventPath,{title:"非本账户内容"},404,true,eventVersion);
+await a("PATCH",eventPath,{notes:"缺少版本"},428,true);
+const race=await Promise.all([
+  a("PATCH",eventPath,{notes:"维修工单已核对"},[200,412],true,eventVersion),
+  a("PATCH",eventPath,{date:"2026-12-17"},[200,412],true,eventVersion),
+]);
+assert.deepEqual(race.map(r=>r.status).sort(),[200,412]);
+const edited=(await a("GET",path)).item;
+assert.notEqual(edited.updated_at,savedRecord.updated_at);
+assert.deepEqual(edited.events.map(e=>e.id),[eventID]);
+const late=await a("POST",path+"/events",eventData,201,false,eventHeader);
+assert.deepEqual(late,{item:edited,replayed:true});
+
 const pdf=new TextEncoder().encode('%PDF-1.4\n1 0 obj\n<< >>\nendobj\n%%EOF\n');const f=new FormData();f.append('file',new Blob([pdf],{type:'application/pdf'}),'receipt.pdf');
 const uploadHeaders={'Idempotency-Key':'f'.repeat(32)};
 const sent=await a('POST',path+'/attachments',f,201,false,uploadHeaders);

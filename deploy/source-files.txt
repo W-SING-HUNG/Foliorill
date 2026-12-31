@@ -25,6 +25,7 @@ app/item_report_layout.json
 app/items.py
 app/main.py
 app/passport.py
+app/public_origin.py
 app/service_kit.py
 app/service_kit_layout.json
 app/static_assets.py
@@ -45,9 +46,11 @@ docs/media/backup.jpg
 docs/media/demo-devices.jpg
 docs/media/devices.png
 docs/media/handoff.jpg
+docs/media/history-search-mobile.png
 docs/media/home-devices.jpg
 docs/media/home.jpg
 docs/media/import.jpg
+docs/media/item-editor-mobile.jpg
 docs/media/item.jpg
 docs/media/login.jpg
 docs/media/ownership-stages.jpg
@@ -85,6 +88,7 @@ docs/releases/v1.6.3.md
 docs/releases/v1.7.0.md
 docs/releases/v1.7.1.md
 docs/releases/v1.7.2.md
+docs/releases/v1.8.0.md
 edge/archive.mjs
 edge/auth.mjs
 edge/index.mjs
@@ -128,10 +132,14 @@ tests/browser_device_journey.py
 tests/browser_device_utilities.py
 tests/browser_download_progress.py
 tests/browser_email_recovery.py
+tests/browser_event_edit.py
+tests/browser_event_search.py
 tests/browser_folio_stages.py
 tests/browser_import_lifecycle.py
 tests/browser_import_receipts.py
 tests/browser_inventory_lifecycle.py
+tests/browser_inventory_updates.py
+tests/browser_item_editor.py
 tests/browser_motion_journey.py
 tests/browser_motion_runtime.py
 tests/browser_navigation_continuity.py
@@ -155,11 +163,13 @@ tests/browser_tablet.py
 tests/browser_transfer_polish.py
 tests/browser_workbench.py
 tests/browser_workspace.py
+tests/collection-model.test.mjs
 tests/container_smoke.py
 tests/edge-asset-cache.test.mjs
 tests/edge-auth.test.mjs
 tests/edge-integration.test.mjs
 tests/edge-items.test.mjs
+tests/event-search.test.mjs
 tests/https_proxy_smoke.py
 tests/import-sheet.test.mjs
 tests/install_smoke.py
@@ -193,6 +203,7 @@ web/backup.html
 web/backup.js
 web/case-sheet.css
 web/case-sheet.js
+web/collection-model.js
 web/currencies.json
 web/demo-journey.css
 web/demo.css
@@ -200,6 +211,8 @@ web/demo.html
 web/demo.js
 web/design.css
 web/disclosure-nav.js
+web/event-search-core.js
+web/event-search.js
 web/folio-stages.css
 web/folio-stages.js
 web/guide.css
@@ -211,6 +224,8 @@ web/import.css
 web/import.html
 web/import.js
 web/index.html
+web/item-editor.css
+web/item-editor.js
 web/landing.css
 web/landing.js
 web/mark.svg

@@ -5,6 +5,8 @@ import io
 import os
 import tempfile
 import unittest
+import time
+import threading
 from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
@@ -58,6 +60,45 @@ class InventoryTests(unittest.TestCase):
     def upload(self,iid,filename="原始凭证.png",data=None,client=None):
         return (client or self.client).post(f"/api/items/{iid}/attachments",
             files={"file":(filename,picture() if data is None else data,"application/octet-stream")})
+
+    def test_edit_event_keeps_identity_and_gates_all_writes(self):
+        item=self.new()
+        base=f"/api/items/{item['id']}"
+        draft={"kind":"检查","title":"服务单","date":"2026-12-03","notes":"原记录说明"}
+        request_key={"Idempotency-Key":"d"*32}
+        created=self.client.post(base+"/events",json=draft,headers=request_key).json()["item"]
+        original=created["events"][0]
+        event=base+"/events/"+original["id"]
+        token={"If-Match":'"'+created["updated_at"]+'"'}
+        self.assertEqual(self.client.patch(event,json={"title":"未授权更新"}).status_code,428)
+        self.assertEqual(self.other.patch(event,json={"title":"他人更新"},headers=token).status_code,404)
+        other_item=self.new(name="另一台设备")
+        wrong=f"/api/items/{other_item['id']}/events/{original['id']}"
+        self.assertEqual(self.client.patch(wrong,json={"title":"错误设备"},headers={"If-Match":'"'+other_item["updated_at"]+'"'}).status_code,404)
+        for body in ({"title":""},{"date":None},{"date":"2026-02-30"},{"id":"x"},{"notes":"\x00"}):
+            with self.subTest(body=body):
+                self.assertEqual(self.client.patch(event,json=body,headers=token).status_code,422)
+        with closing(db.connection()) as connection:
+            created_at=connection.execute("SELECT created_at FROM item_events WHERE id=?",(original["id"],)).fetchone()[0]
+        changed=self.client.patch(event,json={"date":"2026-12-05","notes":"已核对维修编号"},headers=token)
+        self.assertEqual(changed.status_code,200,changed.text)
+        updated=changed.json()["item"]
+        self.assertNotEqual(updated["updated_at"],created["updated_at"])
+        self.assertEqual(updated["events"],[{**original,"date":"2026-12-05","notes":"已核对维修编号"}])
+        self.assertEqual(self.client.patch(event,json={"title":"旧页面覆盖"},headers=token).status_code,412)
+        current_token={"If-Match":'"'+updated["updated_at"]+'"'}
+        unchanged=self.client.patch(event,json={"date":"2026-12-05"},headers=current_token).json()["item"]
+        self.assertEqual(unchanged,updated)
+        replay=self.client.post(base+"/events",json=draft,headers=request_key)
+        self.assertEqual(replay.status_code,201)
+        self.assertEqual(replay.json(),{"item":updated,"replayed":True})
+        with closing(db.connection()) as connection:
+            self.assertEqual(created_at,connection.execute("SELECT created_at FROM item_events WHERE id=?",(original["id"],)).fetchone()[0])
+        removed=self.client.delete(event)
+        self.assertEqual(removed.status_code,200)
+        self.assertEqual(self.client.post(base+"/events",json=draft,headers=request_key).status_code,410)
+        self.assertEqual(self.client.patch(event,json={"title":"不能复活"},headers=current_token).status_code,404)
+        self.assertEqual(self.client.get(base).json()["item"]["events"],[])
 
     def test_private_serial_lookup(self):
         endpoint="/api/items/lookup-serial"
@@ -234,6 +275,126 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(self.client.delete(base+"/"+aid).json()["item"]["attachments"],[])
         self.assertFalse(path.exists())
         self.assertEqual(self.client.get(base+"/"+aid).status_code,404)
+
+    def test_attachment_deletion_commits_even_if_disk_file_is_temporarily_busy(self):
+        from app import main
+        item=self.new();iid=item["id"]
+        saved=self.upload(iid).json()["item"]["attachments"][0]
+        aid=saved["id"];path,_=items.attachment_path(self.a,iid,aid)
+        endpoint=f"/api/items/{iid}/attachments/{aid}"
+        native_unlink=Path.unlink;busy=threading.Event();busy.set()
+        def temporary_lock(p,*args,**kwargs):
+            if p==path and busy.is_set():raise PermissionError("temporary file use")
+            return native_unlink(p,*args,**kwargs)
+        native_maintenance=main.maintain_original_cleanup
+        async def faster_maintenance(stop):await native_maintenance(stop,.05)
+        def queued():
+            with closing(db.connection()) as c:
+                return c.execute("SELECT count(*) FROM item_discard_queue WHERE id=?",(aid,)).fetchone()[0]
+        with patch.object(main,"maintain_original_cleanup",faster_maintenance),patch.object(items,"_DISCARD_RETRY_SECONDS",1):
+            with TestClient(main.app,raise_server_exceptions=False,cookies=self.client.cookies) as client:
+                with patch.object(Path,"unlink",temporary_lock):
+                    result=client.delete(endpoint)
+                    self.assertEqual(client.get(endpoint).status_code,404)
+                    self.assertEqual(client.get("/api/items/"+iid).json()["item"]["attachments"],[])
+                    self.assertTrue(path.exists());self.assertEqual(queued(),1)
+                    self.assertEqual(result.status_code,200,"Deletion was committed but HTTP reported failure.")
+                    busy.clear()
+                    deadline=time.monotonic()+4
+                    while (path.exists() or queued()) and time.monotonic()<deadline:time.sleep(.05)
+                    self.assertFalse(path.exists())
+                    self.assertEqual(queued(),0)
+                    self.assertEqual(client.get("/api/health").status_code,200)
+
+    def test_item_and_account_cleanup_is_independent_of_a_busy_original(self):
+        native_unlink=Path.unlink
+        another=self.other.post("/api/items",json={"name":"另一账户的原件"}).json()["item"]
+        other=self.upload(another["id"],client=self.other).json()["item"]["attachments"][0]["id"]
+        other_path,_=items.attachment_path(self.b,another["id"],other)
+        for account in (False,True):
+            iid=self.new()["id"]
+            self.upload(iid,filename="暂时占用.png").raise_for_status()
+            response=self.upload(iid,filename="其他凭证.png")
+            files={r["name"]:r["id"] for r in response.json()["item"]["attachments"]}
+            blocked=files["暂时占用.png"];allowed=files["其他凭证.png"]
+            blocked_path,_=items.attachment_path(self.a,iid,blocked)
+            allowed_path,_=items.attachment_path(self.a,iid,allowed)
+            # A rollback must not publish a deletion or reclamation request.
+            with closing(db.connection()) as c:
+                c.execute("BEGIN IMMEDIATE")
+                c.execute("DELETE FROM item_attachments WHERE id=?",(blocked,))
+                self.assertEqual(c.execute("SELECT count(*) FROM item_discard_queue WHERE id=?",(blocked,)).fetchone()[0],1)
+                c.rollback()
+                self.assertEqual(c.execute("SELECT count(*) FROM item_discard_queue").fetchone()[0],0)
+            def temporary_lock(p,*args,**kwargs):
+                if p==blocked_path:raise PermissionError("temporary file use")
+                return native_unlink(p,*args,**kwargs)
+            with TestClient(self.app,raise_server_exceptions=False,cookies=self.client.cookies) as client:
+                with patch.object(Path,"unlink",temporary_lock):
+                    if account:
+                        r=client.request("DELETE","/api/auth/account",json={"password":"Household-Warranty-42!","confirm":True})
+                        self.assertEqual(client.get("/api/auth/me").status_code,401)
+                    else:
+                        r=client.delete("/api/items/"+iid)
+                        self.assertEqual(client.get("/api/items/"+iid).status_code,404)
+                    self.assertEqual(r.status_code,200,r.text)
+                    self.assertFalse(allowed_path.exists())
+                    self.assertTrue(blocked_path.exists())
+                    self.assertEqual(other_path.read_bytes(),picture())
+                    with closing(db.connection()) as c:
+                        queue=c.execute("SELECT id FROM item_discard_queue").fetchall()
+                    self.assertEqual([x[0] for x in queue],[blocked])
+                    # Restart/migration must tolerate an unresolved file lock.
+                    items.init()
+                    self.assertTrue(blocked_path.exists())
+            # Concurrent cleanup passes are safe and do not depend on the deleted account.
+            with concurrent.futures.ThreadPoolExecutor(max_workers=3) as workers:
+                list(workers.map(lambda _:items.drain_deleted_attachments([blocked]),range(3)))
+            self.assertFalse(blocked_path.exists())
+            with closing(db.connection()) as c:self.assertEqual(c.execute("SELECT count(*) FROM item_discard_queue").fetchone()[0],0)
+            self.assertEqual(other_path.read_bytes(),picture())
+
+    def test_failed_cleanup_does_not_block_later_batches(self):
+        iid=self.new()["id"]
+        for n in range(3):self.upload(iid,filename=f"凭证{n}.png").raise_for_status()
+        files=self.client.get("/api/items/"+iid).json()["item"]["attachments"]
+        paths={r["id"]:items.attachment_path(self.a,iid,r["id"])[0] for r in files}
+        blocked=min(paths);native_unlink=Path.unlink
+        with closing(db.connection()) as c,c:
+            c.execute("DELETE FROM items WHERE id=?",(iid,))
+        def unavailable(p,*args,**kwargs):
+            if p==paths[blocked]:raise PermissionError("temporary file use")
+            return native_unlink(p,*args,**kwargs)
+        with patch.object(items,"_DISCARD_BATCH",2),patch.object(Path,"unlink",unavailable):
+            items.drain_deleted_attachments();items.drain_deleted_attachments()
+            with closing(db.connection()) as c:
+                remaining=c.execute("SELECT id FROM item_discard_queue").fetchall()
+            self.assertEqual([r[0] for r in remaining],[blocked])
+            self.assertTrue(paths[blocked].exists())
+            self.assertTrue(all(not p.exists() for aid,p in paths.items() if aid!=blocked))
+        items.drain_deleted_attachments([blocked])
+        self.assertTrue(all(not p.exists() for p in paths.values()))
+
+    def test_upgrade_reconciles_pre_queue_orphans_without_changing_live_original(self):
+        iid=self.new()["id"]
+        aid=self.upload(iid).json()["item"]["attachments"][0]["id"]
+        path,_=items.attachment_path(self.a,iid,aid)
+        orphan=path.with_name("a"*32+".bin");orphan.write_bytes(picture())
+        with closing(db.connection()) as conn,conn:
+            conn.execute("DROP TRIGGER item_queue_deleted_original")
+            conn.execute("DROP TABLE item_discard_queue")
+        native_unlink=Path.unlink
+        def unavailable(p,*args,**kwargs):
+            if p==orphan:raise PermissionError("temporary file use")
+            return native_unlink(p,*args,**kwargs)
+        with patch.object(Path,"unlink",unavailable):
+            items.init();items.init()
+            self.assertTrue(orphan.exists())
+            with closing(db.connection()) as c:
+                self.assertEqual([x["id"] for x in c.execute("SELECT id FROM item_discard_queue")],[orphan.stem])
+        items.reconcile_files()
+        self.assertFalse(orphan.exists());self.assertEqual(path.read_bytes(),picture())
+        self.assertEqual(self.client.get(f"/api/items/{iid}/attachments/{aid}").content,picture())
 
     def test_delete_inventory_and_account_reconcile(self):
         for delete_user in (False, True):

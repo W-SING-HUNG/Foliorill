@@ -11,6 +11,9 @@ from playwright.sync_api import expect, sync_playwright
 from browser_workspace import isolated_server
 from browser_deadline_rollover import run_device_checks as check_local_deadlines
 from browser_serial_lookup import run_device_checks as check_serial_lookup
+from browser_event_edit import run as check_event_edit
+from browser_event_search import run as check_event_search
+from browser_item_editor import check as check_item_editor
 
 
 DEVICES = (
@@ -303,5 +306,10 @@ if __name__=="__main__":
                     run(browser,origin,Path(directory),device)
                 check_local_deadlines(browser)
                 check_serial_lookup(browser)
+                for width in (390,820,1440):
+                    check_event_edit(browser,origin,width)
+                    check_event_search(browser,origin,width)
+                with isolated_server() as editor_origin:
+                    check_item_editor(browser,editor_origin)
         finally:
             browser.close()

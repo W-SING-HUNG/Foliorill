@@ -1,4 +1,4 @@
-import {cancelWithin, enter, play, stagger} from './motion-runtime.js';
+import {cancel, cancelWithin, enter, play, stagger} from './motion-runtime.js';
 
 const MAX_FILES = 12;
 const MAX_BYTES = 12 * 1024 * 1024;
@@ -15,7 +15,7 @@ export function intakeContent() {
   return '<div class="receipt-intake"><p class="intake-intro">把发票、保修卡和维修单放进同一份档案。</p>' +
     '<label class="intake-drop"><span class="intake-folder">'+addIcon+'</span><span class="intake-drop-copy"><strong>选择原始文件</strong><small><span class="intake-pointer">也可将文件拖到这里 · </span>支持多选和追加</small></span><input type="file" name="file" aria-label="选择原始文件" aria-describedby="intake-hint" accept="'+accepted+'" multiple autofocus></label>' +
     '<p class="intake-hint" id="intake-hint">PDF、JPG、PNG、WebP，每份不超过 12&nbsp;MiB。</p>' +
-    '<section class="intake-ledger" aria-label="所选文件"><div class="intake-legend"><strong>本次文件</strong><span data-intake-cap></span></div><ol class="intake-list"></ol><p data-intake-empty>选好的文件会列在这里，确认后再保存。</p></section>' +
+    '<section class="intake-ledger" aria-label="所选文件"><div class="intake-legend"><strong>本次文件</strong><span data-intake-cap></span></div><div class="intake-progress" hidden><span data-intake-progress-label></span><div class="intake-progress-track" role="progressbar" aria-label="本次确认入档" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0"><span class="intake-progress-fill" aria-hidden="true"></span></div></div><ol class="intake-list"></ol><p data-intake-empty>选好的文件会列在这里，确认后再保存。</p></section>' +
     '<p class="intake-message" role="status" aria-live="polite" aria-atomic="true"></p></div>';
 }
 
@@ -52,9 +52,11 @@ export function mountReceiptIntake(form, {savedCount, sendFile, active, onDirty,
     submit = form.querySelector('[type=submit]'), footerClose=form.querySelector('.dfoot [data-act="close"]'),
     list = root.querySelector('.intake-list'), note = root.querySelector('.intake-message'),
     drop = root.querySelector('.intake-drop'), capacity = root.querySelector('[data-intake-cap]'),
-    empty = root.querySelector('[data-intake-empty]'), rows=[];
+    empty = root.querySelector('[data-intake-empty]'),
+    progress=root.querySelector('.intake-progress'),track=root.querySelector('.intake-progress-track'),
+    fill=root.querySelector('.intake-progress-fill'),progressLabel=root.querySelector('[data-intake-progress-label]'),rows=[];
   let stored = savedCount, busy = false, selecting = false, alive = true, drags = 0;
-  let pausing = false, paused = false, transferIndex = 0, transferCount = 0;
+  let pausing = false, paused = false, transferIndex = 0, transferCount = 0, shownRatio=0;
   const unfinished = r => r.state !== 'saved' && r.state !== 'gone';
   const dirtyNow = () => rows.some(unfinished);
   const pendingRows = () => rows.filter(r=>r.state === 'queued' || r.state === 'error');
@@ -62,6 +64,25 @@ export function mountReceiptIntake(form, {savedCount, sendFile, active, onDirty,
     note.textContent = message;
     note.dataset.tone = tone;
   };
+  function confirmedProgress() {
+    const total=rows.length, confirmed=rows.filter(r=>r.state==='saved').length;
+    progress.hidden=!total;
+    const next=total?confirmed/total:0;
+    progressLabel.textContent='本次确认入档 '+confirmed+' / '+total+' 份';
+    track.setAttribute('aria-valuemax',String(Math.max(1,total)));
+    track.setAttribute('aria-valuenow',String(confirmed));
+    track.setAttribute('aria-valuetext',confirmed+' / '+total+' 份已确认入档');
+    progress.dataset.tone=rows.some(r=>['error','uncertain','gone'].includes(r.state))?'issue':'normal';
+    if(next===shownRatio)return;
+    // A real acknowledged original, not elapsed time, drives the amount.
+    // Pick up the painted value if another confirmation arrives mid-motion.
+    let from=shownRatio;
+    try{from=new DOMMatrixReadOnly(getComputedStyle(fill).transform).a;}catch{}
+    shownRatio=next;
+    fill.style.transform='scaleX('+next+')';
+    if(total)play(fill,[{transform:'scaleX('+Math.max(0,Math.min(1,from))+')'},{transform:'scaleX('+next+')'}],{duration:280,easing:'spring',spring:{visualDuration:.25,bounce:0}});
+    else cancel(fill);
+  }
   function status(row, message='') {
     row.node.dataset.state = row.state;
     row.label.textContent = ({queued:'待保存', saving:'保存中', saved:'已保存', error:'未保存', uncertain:'待核对', gone:'已移除'})[row.state];
@@ -72,6 +93,7 @@ export function mountReceiptIntake(form, {savedCount, sendFile, active, onDirty,
     row.mark.innerHTML = row.state === 'saved' ? check : documentIcon;
     if(row.state === 'saved') play(row.mark,[{transform:'scale(.82)'},{transform:'scale(1)'}],
       {duration:230,easing:'spring',spring:{visualDuration:.22,bounce:.06}});
+    confirmedProgress();
   }
   function refresh() {
     const count = pendingRows().length, waiting=rows.filter(unfinished).length;
@@ -89,6 +111,7 @@ export function mountReceiptIntake(form, {savedCount, sendFile, active, onDirty,
     const headerClose=form.querySelector('.dhead [data-act="close"]');
     if(headerClose) headerClose.disabled=busy;
     for(const r of rows) r.remove.disabled=busy || selecting;
+    confirmedProgress();
     onDirty(dirtyNow());
   }
   function makeRow(file) {

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import logging
 import hashlib
 import csv
 import io
@@ -35,6 +36,9 @@ MAX_ITEMS = 1000
 MAX_EVENTS = 500
 MAX_ACCOUNT_EVENTS = 5000
 MAX_PIXELS = 32_000_000
+_DISCARD_BATCH = 128
+_DISCARD_RETRY_SECONDS = 30
+LOG = logging.getLogger(__name__)
 _EXTENSIONS = {".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",
                ".webp":"image/webp",".pdf":"application/pdf"}
 _ITEM_FIELDS = ("id","name","category","brand","model","purchased_on","return_until",
@@ -193,6 +197,14 @@ class EventFields(BaseModel):
             _error(422,"请填写记录日期。")
         return result
 
+class EventChanges(EventFields):
+    # Omitted fields remain unchanged; the existing validators still apply
+    # to explicitly provided values.
+    kind: str | None = None
+    title: str | None = None
+    date: str | None = None
+    notes: str | None = None
+
 
 def _storage_root(db: sqlite3.Connection) -> Path:
     file=next((r["file"] for r in db.execute("PRAGMA database_list") if r["name"]=="main"),"")
@@ -268,13 +280,73 @@ def init():
                         WHERE attachment_id=OLD.id;
                 END
             """)
+            # Queue the original with its database deletion, including cascades
+            # from item and account removal. No filename or account metadata remains.
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS item_discard_queue (
+                    id TEXT PRIMARY KEY,
+                    queued_at INTEGER NOT NULL DEFAULT (unixepoch()),
+                    retry_after INTEGER NOT NULL DEFAULT 0
+                )
+            """)
+            db.execute("CREATE INDEX IF NOT EXISTS item_discard_retry ON item_discard_queue(retry_after,queued_at)")
+            db.execute("""
+                CREATE TRIGGER IF NOT EXISTS item_queue_deleted_original
+                AFTER DELETE ON item_attachments
+                BEGIN
+                    INSERT OR IGNORE INTO item_discard_queue(id) VALUES (OLD.id);
+                END
+            """)
             db.execute("DELETE FROM item_receipt_uploads WHERE expires_at<=unixepoch()")
         _storage_root(db).mkdir(parents=True,exist_ok=True,mode=0o700)
     reconcile_files()
 
 
+def drain_deleted_attachments(preferred=None):
+    """Reclaim queued originals in bounded write transactions; retry transient disk errors."""
+    ids=None if preferred is None else list(dict.fromkeys(preferred))
+    groups=[None] if ids is None else [ids[i:i+_DISCARD_BATCH] for i in range(0,len(ids),_DISCARD_BATCH)]
+    failed=0
+    for group in groups:
+        with closing(connection()) as db,db:
+            if group is None and not db.execute("SELECT 1 FROM item_discard_queue WHERE retry_after<=unixepoch() LIMIT 1").fetchone():
+                continue
+            db.execute("BEGIN IMMEDIATE")
+            if group is None:
+                rows=db.execute("""SELECT id FROM item_discard_queue WHERE retry_after<=unixepoch()
+                    ORDER BY retry_after,queued_at,id LIMIT ?""",(_DISCARD_BATCH,)).fetchall()
+            else:
+                rows=db.execute("SELECT id FROM item_discard_queue WHERE id IN (SELECT value FROM json_each(?))",
+                                (json.dumps(group),)).fetchall()
+            root=_storage_root(db)
+            for row in rows:
+                aid=row["id"]
+                # Never unlink an original belonging to a current attachment.
+                if not isinstance(aid,str) or not _ID.fullmatch(aid) or db.execute("SELECT 1 FROM item_attachments WHERE id=?",(aid,)).fetchone():
+                    db.execute("DELETE FROM item_discard_queue WHERE id=?",(aid,))
+                    continue
+                try:
+                    (root/(aid+".bin")).unlink(missing_ok=True)
+                except OSError:
+                    failed+=1
+                    db.execute("UPDATE item_discard_queue SET retry_after=unixepoch()+? WHERE id=?",
+                               (_DISCARD_RETRY_SECONDS,aid))
+                else:
+                    db.execute("DELETE FROM item_discard_queue WHERE id=?",(aid,))
+    if failed:LOG.warning("Attachment storage cleanup deferred for %d original(s); will retry.",failed)
+
+
+def try_drain_deleted_attachments(preferred=None):
+    # The logical deletion has committed. A later storage or SQLite interruption
+    # must not turn that successful deletion into a reported failure.
+    try:drain_deleted_attachments(preferred)
+    except (OSError,sqlite3.Error):
+        LOG.warning("Attachment storage cleanup unavailable; will retry.")
+
+
 def reconcile_files():
-    """Drop private file remnants after a crash or account removal; never follow symlinks."""
+    """Queue orphaned originals after a crash or upgrade; never follow symlinks."""
+    orphaned=[]
     with closing(connection()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         root=_storage_root(db)
@@ -284,7 +356,8 @@ def reconcile_files():
         alive={r[0] for r in db.execute("SELECT id FROM item_attachments")}
         for p in root.glob("*.bin"):
             if _ID.fullmatch(p.stem) and p.stem not in alive:
-                p.unlink(missing_ok=True)
+                orphaned.append(p.stem)
+        db.executemany("INSERT OR IGNORE INTO item_discard_queue(id) VALUES (?)",((aid,) for aid in orphaned))
         # New uploads can stage before acquiring the write lock. Only clean aged temp files.
         import time
         threshold=time.time()-24*3600
@@ -294,6 +367,10 @@ def reconcile_files():
                     p.unlink(missing_ok=True)
             except FileNotFoundError:
                 pass
+            except OSError:
+                LOG.warning("An interrupted upload could not yet be reclaimed.")
+    try_drain_deleted_attachments(orphaned)
+    try_drain_deleted_attachments()
 
 
 def _select_item(db, owner_id, item_id):
@@ -618,7 +695,7 @@ def delete_item(item_id:str,user=Depends(require_user),if_match:str | None=Heade
             row=_select_item(db,user["id"],item_id)
             if if_match is not None and if_match != '"'+row["updated_at"]+'"':
                 _error(412,"此物品资料已更新，请核对最新内容再决定是否删除。")
-            paths=[_storage_root(db)/(r[0]+".bin") for r in db.execute("SELECT id FROM item_attachments WHERE item_id=?",(item_id,))]
+            original_ids=[r[0] for r in db.execute("SELECT id FROM item_attachments WHERE item_id=?",(item_id,))]
             db.execute("DELETE FROM items WHERE id=?",(item_id,))
             db.execute("""UPDATE item_import_batches SET digest='',result_json='{}'
                        WHERE owner_id=? AND batch_id>='create:' AND batch_id<'create;'
@@ -627,8 +704,7 @@ def delete_item(item_id:str,user=Depends(require_user),if_match:str | None=Heade
                        AND batch_id>='event:' AND batch_id<'event;' AND json_extract(result_json,'$.item')=?""",(user["id"],item_id))
             db.execute("""DELETE FROM item_import_batches WHERE owner_id=? AND batch_id>=? AND batch_id<?""",
                        (user["id"],f"pass:{item_id}:",f"pass:{item_id};"))
-        for p in paths:
-            p.unlink(missing_ok=True)
+    try_drain_deleted_attachments(original_ids)
     return {"ok":True}
 
 
@@ -663,6 +739,33 @@ def add_event(item_id:str,body:EventFields,user=Depends(require_user),
                        VALUES(?,?,?,?,?)""",(uid,receipt,digest,json.dumps({"item":item_id,"event":eid}),stamp))
         _touch(db,item_id)
         return {"item":_detail(db,uid,item_id),**({"replayed":False} if receipt else {})}
+
+
+@router.patch("/{item_id}/events/{event_id}")
+def update_event(item_id:str,event_id:str,body:EventChanges,user=Depends(require_user),
+                 if_match:str|None=Header(None)):
+    _require_id(event_id)
+    uid=user["id"]
+    with closing(connection()) as db,db:
+        db.execute("BEGIN IMMEDIATE")
+        parent=_select_item(db,uid,item_id)
+        saved=db.execute("SELECT kind,title,date,notes FROM item_events WHERE id=? AND item_id=?",
+                         (event_id,item_id)).fetchone()
+        if saved is None:
+            _error(404,"这条使用记录已移除。")
+        if if_match is None:
+            _error(428,"请先读取最新物品档案。")
+        if if_match!='"'+parent["updated_at"]+'"':
+            _error(412,"这份档案已更新，请核对最新内容后再保存。")
+        changes=body.model_dump(exclude_unset=True)
+        if "kind" in changes:
+            changes["kind"]=changes["kind"] or "记录"
+        changes={k:v for k,v in changes.items() if v!=saved[k]}
+        if changes:
+            db.execute("UPDATE item_events SET "+",".join(k+"=?" for k in changes)+" WHERE id=? AND item_id=?",
+                       (*changes.values(),event_id,item_id))
+            _touch(db,item_id)
+        return {"item":_detail(db,uid,item_id)}
 
 
 @router.delete("/{item_id}/events/{event_id}")
@@ -819,5 +922,5 @@ def remove_attachment(item_id:str,attachment_id:str,user=Depends(require_user)):
                 _error(404,"没有找到这份凭证。")
             _touch(db,item_id)
             item=_detail(db,user["id"],item_id)
-        (_storage_root(db)/(attachment_id+".bin")).unlink(missing_ok=True)
+    try_drain_deleted_attachments([attachment_id])
     return {"item":item}

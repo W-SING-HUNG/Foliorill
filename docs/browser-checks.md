@@ -1,6 +1,6 @@
 # 浏览器验收
 
-跨设备工具测试（`browser_device_utilities.py`）也会核对本地日期的切换、历史日历订阅更新、序列号查找和售后资料单。只检查某一流程时，可单独运行 `browser_deadline_rollover.py` 或 `browser_serial_lookup.py`。
+跨设备工具测试（`browser_device_utilities.py`）也会核对本地日期的切换、历史日历订阅更新、序列号查找和售后资料单。物品编辑检查（`browser_item_editor.py`）覆盖真实分类查找、新建与复用、完整币种、日期提示、表单几何和保存后的值。只检查某一流程时，可单独运行 `browser_deadline_rollover.py`、`browser_serial_lookup.py` 或 `browser_item_editor.py`。
 
 这套测试从官网创建一个临时账户，操作实际页面与本地数据库。测试只监听本机随机端口；结束时清理临时数据库，不读取已有账户或文件。
 

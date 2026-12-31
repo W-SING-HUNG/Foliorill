@@ -1,6 +1,7 @@
 // A service sheet is assembled in this tab; its contents are chosen by the owner.
 import { play, enter, cancelWithin, reduced } from "./motion-runtime.js";
 import { mountReceiptReader } from "./receipt-reader.js";
+import { mountRecordSearch, recordSearchState } from "./event-search.js";
 const html = (value) =>
   String(value ?? "").replace(
     /[&<>"']/g,
@@ -219,7 +220,7 @@ export function mountServiceSheet({
   stillCurrent,
 }) {
   if (!draft || draft.id !== item.id || draft.account !== account)
-    draft = { id: item.id, account, state: initial(item) };
+    draft = { id: item.id, account, state: initial(item), browse: recordSearchState() };
   const state = draft.state;
   const reconcile = () => {
     for (const [set, vals] of [
@@ -353,19 +354,7 @@ export function mountServiceSheet({
       events.length +
       "</span></h3>" +
       (events.length
-        ? '<div class="case-records">' +
-          events
-            .map((ev) =>
-              choice(
-                "event_ids",
-                ev.id,
-                ev.title,
-                [date(ev.date), ev.kind].filter(Boolean).join(" · "),
-                state,
-              ),
-            )
-            .join("") +
-          '</div><p class="case-note">列出日期、类型和标题；记录备注留在物品库。</p>'
+        ? '<div data-record-search></div><p class="case-note">列出日期、类型和标题；记录备注留在物品库。</p>'
         : '<p class="case-note">这件物品还没有使用记录。</p>') +
       '<button type="button" class="btn btn-primary case-mobile-next" data-view-to="proof">核对资料单 ' +
       icon("arrow") +
@@ -382,6 +371,13 @@ export function mountServiceSheet({
       '<dialog class="case-lightbox" id="case-lightbox" aria-labelledby="case-lightbox-title"><header><h2 id="case-lightbox-title"></h2><button type="button" class="btn" data-case="close-image">关闭</button></header><div class="case-image-frame reader-host"></div></dialog></div>';
     const work = main.querySelector(".case-work"),
       paper = work.querySelector("#case-paper");
+    const recordPicker=mountRecordSearch(work.querySelector(".case-editor [data-record-search]"),{
+      records:events,state:draft.browse,selected:()=>state.event_ids,
+      renderRows:records=>'<div class="case-records">'+records.map(ev=>
+        choice("event_ids",ev.id,ev.title,[date(ev.date),ev.kind].filter(Boolean).join(" · "),state)
+      ).join("")+'</div>',
+      locked:()=>!stillCurrent() || signal.aborted || busy,
+    });
     const pendingHighlights=new Set();
     const rows=()=>[...paper.querySelectorAll("[data-sheet-key]")];
     const visiblePaper=()=>paper.getClientRects().length>0;
@@ -397,6 +393,7 @@ export function mountServiceSheet({
         ? new Map(rows().map(n=>[n.dataset.sheetKey,n.getBoundingClientRect()])) : null;
       cancelWithin(paper);
       paper.innerHTML = sheet(item, state);
+      recordPicker.updateSelection();
       const count=work.querySelector("#case-count");
       count.textContent=state.fields.size + 1 + " 项资料 · " + state.event_ids.size +
         " 条记录 · " + state.attachment_ids.size + " 份文件";
@@ -587,9 +584,10 @@ export function mountServiceSheet({
         busy = true;
         b.setAttribute("aria-busy", "true");
         const controls = work.querySelectorAll(
-          ".case-editor input,.case-editor textarea,.case-output button",
+          ".case-editor input,.case-editor textarea,.case-editor select,.case-editor button,.case-output button",
         );
-        controls.forEach((n) => (n.disabled = true));
+        const lockedControls = [...controls].filter(n=>!n.disabled);
+        lockedControls.forEach((n) => (n.disabled = true));
         if (act === "download") message("正在整理资料包…");
         try {
           if (act === "download") {
@@ -661,7 +659,7 @@ export function mountServiceSheet({
           } else message(err.message || "没有生成资料包，请再试一次。", true);
         } finally {
           busy = false;
-          controls.forEach((n) => (n.disabled = false));
+          lockedControls.forEach((n) => (n.disabled = false));
           b.removeAttribute("aria-busy");
         }
       },

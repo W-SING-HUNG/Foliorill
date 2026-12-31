@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts import doctor, start
+from app import public_origin
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -32,6 +33,94 @@ class DeploymentTools(unittest.TestCase):
             with self.subTest(key=key, value=value):
                 checks = doctor.check_config({**config, key: value}, production=True, compose=True)
                 self.assertTrue(any(c.status == 'error' for c in checks))
+
+    def test_browser_origin_canonicalization_and_preflight(self):
+        examples = {
+            "HTTPS://ITEMS.EXAMPLE.TEST:443/": "https://items.example.test",
+            "http://localhost:80": "http://localhost",
+            "https://items.example.test:8443/": "https://items.example.test:8443",
+            "https://[2001:0DB8:0:0:0:0:0:1]:443/": "https://[2001:db8::1]",
+            "https://[::1]:8443": "https://[::1]:8443",
+            "https://[::ffff:192.0.2.1]:443": "https://[::ffff:c000:201]",
+            "https://XN--BCHER-KVA.EXAMPLE:443": "https://xn--bcher-kva.example",
+            "http://127.0.0.1:080": "http://127.0.0.1",
+            "https://items.example.test./": "https://items.example.test.",
+        }
+        for supplied, browser in examples.items():
+            with self.subTest(supplied=supplied):
+                self.assertEqual(public_origin.normalize(supplied), browser)
+                self.assertEqual(public_origin.normalize(browser), browser)
+                self.assertFalse(any(c.status == "error" for c in doctor.check_config(
+                    {"FOLIORILL_PUBLIC_ORIGIN": supplied}, production=browser.startswith("https:"))))
+        invalid = ("https://example.test/path", "https://example.test?", "https://example.test#",
+                   "https://user@example.test", "https://example.test:0", "https://example.test:65536",
+                   "https://example.test:", "https://example..test", "http://127.1",
+                   "http://0177.0.0.1", "https://bücher.example", "https://example.test/%20",
+                   "https://example.test\\", " https://example.test", "https://[fe80::1%25eth0]",
+                   "ftp://example.test")
+        for supplied in invalid:
+            with self.subTest(invalid=supplied):
+                with self.assertRaises(ValueError):
+                    public_origin.normalize(supplied)
+                self.assertTrue(any(c.status == "error" for c in doctor.check_config(
+                    {"FOLIORILL_PUBLIC_ORIGIN": supplied}, production=True)))
+        self.assertEqual(public_origin.for_host("http","LOCALHOST:80"), "http://localhost")
+        with self.assertRaises(ValueError):
+            public_origin.for_host("http","localhost/")
+
+    def test_normalized_origin_is_used_by_accounts_and_calendar(self):
+        import asyncio
+        import httpx
+        from app.main import app
+
+        examples = (
+            ("HTTPS://ITEMS.EXAMPLE.TEST:443/", "https://items.example.test"),
+            ("https://ITEMS.EXAMPLE.TEST:8443", "https://items.example.test:8443"),
+            ("https://[2001:0DB8:0:0:0:0:0:1]:443", "https://[2001:db8::1]"),
+            ("https://XN--BCHER-KVA.EXAMPLE:443", "https://xn--bcher-kva.example"),
+            ("http://localhost:80", "http://localhost"),
+        )
+        async def run_examples():
+            for supplied, browser in examples:
+                with self.subTest(supplied=supplied), tempfile.TemporaryDirectory() as d, patch.dict(os.environ, {
+                    "FOLIORILL_DATA":d, "FOLIORILL_PUBLIC_ORIGIN":supplied,
+                    "FOLIORILL_VERIFY_EMAIL":"0", "FOLIORILL_SECURE_COOKIES":"0",
+                    "FOLIORILL_CALENDAR_SUBSCRIPTIONS":"1",
+                }):
+                    async with app.router.lifespan_context(app), httpx.AsyncClient(
+                            transport=httpx.ASGITransport(app=app), base_url=browser) as c:
+                        payload = {"name":"Test account", "email":"origin-check@example.test",
+                                   "password":"An independent sample installation"}
+                        # Incorrect origin/port must still be rejected, even though
+                        # the configured site is now normalized before comparison.
+                        for origin, site in (("https://other.example.test","same-origin"),
+                                             (browser,"cross-site")):
+                            denied = await c.post("/api/auth/register", json=payload,
+                                            headers={"Origin":origin,"Sec-Fetch-Site":site})
+                            self.assertEqual(denied.status_code,403)
+                        headers = {"Origin":browser,"Sec-Fetch-Site":"same-origin"}
+                        accepted = await c.post("/api/auth/register", json=payload, headers=headers)
+                        self.assertEqual(accepted.status_code,201)
+                        if browser.startswith("https:"):
+                            cookie = accepted.headers["set-cookie"].lower()
+                            self.assertIn("__host-foliorill_session=",cookie)
+                            self.assertIn("secure",cookie)
+                            result = await c.post("/api/calendar/subscription", json={"tz_offset":480}, headers=headers)
+                            self.assertEqual(result.status_code,201)
+                            self.assertTrue(result.json()["url"].startswith(browser+"/calendar/"))
+                            # An existing link remains usable with the equivalent
+                            # canonical configuration. Do not generate a new token.
+                            with patch.dict(os.environ, {"FOLIORILL_PUBLIC_ORIGIN": browser}):
+                                feed = await c.get(result.json()["url"])
+                                self.assertEqual(feed.status_code,200)
+                                self.assertIn("BEGIN:VCALENDAR",feed.text)
+                        else:
+                            self.assertNotIn("secure",accepted.headers["set-cookie"].lower())
+                            state = await c.get("/api/calendar/subscription")
+                            self.assertEqual(state.status_code,200)
+                            self.assertFalse(state.json()["available"])
+
+        asyncio.run(run_examples())
 
     def test_env_file_masks_credentials_and_never_starts_or_creates_data(self):
         with tempfile.TemporaryDirectory() as d:

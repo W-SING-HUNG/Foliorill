@@ -78,9 +78,20 @@ def run(browser, origin):
     page.get_by_role("button",name="保存购买凭证").click()
     picker=page.locator('input[name=file]'); rows=page.locator('.intake-row')
     fixtures=files()
+    def confirmed(n,total):
+        progress=page.get_by_role("progressbar",name="本次确认入档")
+        expect(progress).to_have_attribute("aria-valuemax",str(total))
+        expect(progress).to_have_attribute("aria-valuenow",str(n))
+        expect(page.locator('[data-intake-progress-label]')).to_have_text(f"本次确认入档 {n} / {total} 份")
+        # The animated fill must settle at the acknowledged fraction; never
+        # assume success from an upload that has not returned to this page.
+        page.wait_for_function("""({n,total})=>{
+            const fill=document.querySelector('.intake-progress-fill'),m=new DOMMatrixReadOnly(getComputedStyle(fill).transform);
+            return Math.abs(m.a-n/total)<.005;
+        }""",arg={"n":n,"total":total})
     assert picker.evaluate("e=>e.multiple")
     picker.set_input_files(fixtures); expect(rows).to_have_count(3)
-    expect(page.locator(".intake-message")).to_contain_text("已选入 3 份")
+    expect(page.locator(".intake-message")).to_contain_text("已选入 3 份");confirmed(0,3)
     assert not ctx.request.get(target).json()["item"]["attachments"]
     for w,h,device in [(1280,900,"desktop"),(834,950,"tablet"),(390,844,"phone"),(320,568,"small")]:
         page.set_viewport_size({"width":w,"height":h})
@@ -104,6 +115,7 @@ def run(browser, origin):
     expect(rows.nth(0)).to_have_attribute("data-state","saved")
     expect(rows.nth(1)).to_have_attribute("data-state","error")
     expect(rows.nth(2)).to_have_attribute("data-state","queued")
+    confirmed(1,3)
     assert len(ctx.request.get(target).json()["item"]["attachments"])==2
     capture(page,"receipt-intake-retry.png")
     picker.set_input_files(fixtures);expect(rows).to_have_count(3)
@@ -154,6 +166,7 @@ def run(browser, origin):
     page.get_by_role("button",name="保存 3 份文件").click()
     expect(rows.nth(1)).to_have_attribute("data-state","error")
     expect(rows.nth(2)).to_have_attribute("data-state","saved")
+    confirmed(2,3)
     expect(page.locator("#files .file-row")).to_have_count(5)
     page.get_by_role("button",name="移除所选文件：无效凭证.pdf").click()
     page.keyboard.press("Escape");expect(page.locator('#dialog')).not_to_be_visible()
@@ -186,7 +199,7 @@ def run(browser, origin):
       };
     }""",pause_url+"/attachments")
     page.get_by_role("button",name="保存 3 份文件").click()
-    expect(page.locator("html")).to_have_attribute("data-original-received","true")
+    expect(page.locator("html")).to_have_attribute("data-original-received","true");confirmed(0,3)
     expect(page.get_by_role("button",name="正在保存 1 / 3")).to_be_disabled()
     page.get_by_role("button",name="暂停后续").click()
     page.evaluate("finishFirstOriginal()")
@@ -194,6 +207,7 @@ def run(browser, origin):
     assert len(ctx.request.get(pause_url).json()['item']['attachments'])==1
     expect(rows.nth(0)).to_have_attribute("data-state","saved")
     expect(rows.nth(1)).to_have_attribute("data-state","queued")
+    confirmed(1,3)
     capture(page,"receipt-intake-paused.png")
     page.get_by_role("button",name="继续保存 2 份文件").click()
     expect(page.locator("#files .file-row")).to_have_count(3)

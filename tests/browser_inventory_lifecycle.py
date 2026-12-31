@@ -51,7 +51,7 @@ def run(browser, origin):
         # The compact touch filters must all fit and remain individually operable.
         for width, height in ((320,568),(390,844)):
             page.set_viewport_size({"width":width,"height":height})
-            for mode,total in (("all",24),("soon",1),("files",1),("none",23),("all",24)):
+            for mode,total in (("all",24),("soon",1),("files",1),("missing-files",23),("none",23),("all",24)):
                 page.locator(f'[data-filter="{mode}"]').tap()
                 expect(page.locator(f'[data-filter="{mode}"]')).to_have_attribute("aria-pressed","true")
                 count(total)
@@ -67,7 +67,7 @@ def run(browser, origin):
                       });
                 }""")
                 assert geometry,(width,mode)
-        print("PASS · 320/390触控筛选四项完整可用，44×44目标与横向布局")
+        print("PASS · 320/390触控筛选五项完整可用，44×44目标与横向布局")
         page.locator("#q").fill("拾光 F35-S")
         count(1)
         expect(page.locator(".item-card")).to_contain_text("Field 35")

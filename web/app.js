@@ -1,12 +1,18 @@
 import { mountWorkspaceRail } from "./workspace-shell.js";
+import { localDay, days, limits, best, attachmentN, scopeItems as scopedItems,
+  categoryOptions as scopedCategories, selectItems, deadlineEntries as collectDeadlines,
+  summary as inventorySummary, collectionFingerprint } from "./collection-model.js";
 import { onAccountChange } from "./account-sync.js";
 import { mountServiceSheet, forgetServiceDraft } from "./case-sheet.js";
 import { play, enter, cancelWithin, cancelAll, reduced, stagger } from "./motion-runtime.js";
 import { bindSerialLookup, serialDialog } from "./serial-lookup.js";
 import { mountReceiptReader } from "./receipt-reader.js";
 import { intakeContent, mountReceiptIntake } from "./receipt-intake.js";
+import { itemEditorFields, mountItemEditor, readItemEditor } from "./item-editor.js";
+import { mountRecordSearch, recordSearchState } from "./event-search.js";
 mountWorkspaceRail("app");
 let releaseServiceSheet = null;
+let historyBrowse = null;
 let activeRecordTransition = null;
 function finishRecordTransition() {
   if (activeRecordTransition) {
@@ -48,6 +54,7 @@ const S = {
   viewer: null,
   stale: false,
 };
+let listRevision=0, listRequest=null, refreshAfterDialog=false;
 // Small, interruptible native animations. DOM remains the authority for content and focus.
 const motionOK = () => !reduced() && typeof HTMLElement.prototype.animate === "function";
 const motionCurve = "cubic-bezier(.2,.8,.2,1)";
@@ -262,41 +269,6 @@ const categories = [
 const eventKinds = ["购入", "保养", "维修", "售后", "转手", "其他"];
 const fmtDate = (v) =>
   v ? String(v).slice(0, 10).replaceAll("-", ".") : "未填写";
-function localDay() {
-  const d = new Date();
-  return [
-    d.getFullYear(),
-    String(d.getMonth() + 1).padStart(2, "0"),
-    String(d.getDate()).padStart(2, "0"),
-  ].join("-");
-}
-const days = (v) =>
-  !v || !/^\d{4}-\d\d-\d\d$/.test(v)
-    ? null
-    : Math.round(
-        (Date.parse(v + "T00:00:00Z") - Date.parse(localDay() + "T00:00:00Z")) /
-          864e5,
-      );
-const limits = (i) =>
-  [
-    ["退货", i.return_until],
-    ["保修", i.warranty_until],
-  ]
-    .filter((x) => days(x[1]) !== null)
-    .map(([label, date]) => ({ label, date, d: days(date), item: i }));
-const byDate = (a, b) =>
-  a.date.localeCompare(b.date) ||
-  String(a.item.name).localeCompare(String(b.item.name), "zh");
-// Upcoming deadlines first; historical deadlines remain available newest first.
-function compareDeadlines(a, b) {
-  if (!a || !b) return a ? -1 : b ? 1 : 0;
-  if (a.d < 0 !== b.d < 0) return a.d < 0 ? 1 : -1;
-  return a.d < 0 ? byDate(b, a) : byDate(a, b);
-}
-const attachmentN = (i) =>
-  Number.isInteger(i.attachment_count)
-    ? i.attachment_count
-    : (i.attachments || []).length;
 function dueText(d) {
   return d == null
     ? "未设置"
@@ -314,10 +286,6 @@ function chip(d, t) {
     esc(t) +
     "</span>"
   );
-}
-function best(i) {
-  const xs = limits(i).sort(byDate);
-  return xs.find((x) => x.d >= 0) || xs.at(-1);
 }
 function itemChip(i) {
   if (i.archived_at) return '<span class="status archived">已归档</span>';
@@ -344,6 +312,7 @@ const safeError = (err) =>
 function stopOldAccount(message = "当前登录账户已更换，请重新打开此页面。") {
   if (S.stale) return;
   S.stale = true;
+  listRevision++; listRequest=null; refreshAfterDialog=false;
   collectionPlace = null;
   clearTimeout(toastTimer);
   const oldToast=document.querySelector("#toast");
@@ -360,6 +329,7 @@ function stopOldAccount(message = "当前登录账户已更换，请重新打开
   releaseServiceSheet?.();
   releaseServiceSheet = null;
   forgetServiceDraft();
+  historyBrowse = null;
   S.route++;
   S.items = [];
   S.item = null;
@@ -516,6 +486,7 @@ function notify(msg, bad = false) {
 }
 const upsert = (i) => {
   if (!i?.id) return;
+  listRevision++;
   const n = S.items.findIndex(x => x.id === i.id);
   if (n === -1) S.items = [i, ...S.items];
   else S.items[n] = i;
@@ -542,48 +513,9 @@ const archiveDay = (value) => {
         String(d.getDate()).padStart(2, "0"),
       ].join(".");
 };
-const scopeItems = () =>
-  S.items.filter((i) => Boolean(i.archived_at) === (S.scope === "archived"));
-const categoryOptions = () =>
-  [
-    ...new Set(
-      scopeItems()
-        .map((i) => i.category)
-        .filter(Boolean),
-    ),
-  ].sort((a, b) => String(a).localeCompare(String(b), "zh"));
-const searchKey = (value) =>
-  String(value || "")
-    .normalize("NFKC")
-    .toLocaleLowerCase();
-function filterRows() {
-  const terms = searchKey(S.query).trim().split(/\s+/).filter(Boolean);
-  let arr = scopeItems().filter(
-    (i) =>
-      (S.filter === "all" ||
-        (S.filter === "soon"
-          ? limits(i).some((x) => x.d >= 0 && x.d <= 30)
-          : S.filter === "files"
-            ? attachmentN(i) > 0
-            : !limits(i).length)) &&
-      (!S.category || i.category === S.category) &&
-      (!terms.length ||
-        terms.every((term) =>
-          [i.name, i.brand, i.model, i.category, i.merchant].some((v) =>
-            searchKey(v).includes(term),
-          ),
-        )),
-  );
-  if (S.sort === "name")
-    arr.sort((a, b) => String(a.name).localeCompare(String(b.name), "zh"));
-  else if (S.sort === "date" && S.scope === "active")
-    arr.sort((a, b) => compareDeadlines(best(a), best(b)));
-  else
-    arr.sort((a, b) =>
-      String(b.updated_at || "").localeCompare(String(a.updated_at || "")),
-    );
-  return arr;
-}
+const scopeItems = () => scopedItems(S.items,S.scope);
+const categoryOptions = () => scopedCategories(S.items,S.scope);
+const filterRows = () => selectItems(S.items,S);
 function card(i) {
   const n = attachmentN(i);
   return (
@@ -684,12 +616,7 @@ function viewButtons() {
     "</div>"
   );
 }
-function deadlineEntries(arr) {
-  return arr
-    .flatMap(limits)
-    .filter((x) => S.filter !== "soon" || (x.d >= 0 && x.d <= 30))
-    .sort(compareDeadlines);
-}
+const deadlineEntries = arr => collectDeadlines(arr,S.filter);
 function deadlineRows(entries) {
   if (!entries.length)
     return '<section class="empty"><h3>没有符合条件的日期</h3><p>在物品档案中填写退货或保修截止日，这里便会显示。</p></section>';
@@ -735,7 +662,7 @@ function resultSection() {
           arr.slice(0, S.limit).map(card).join("") +
           "</div>"
       : '<section class="empty"><h3>这里没有匹配的物品</h3><p>' +
-        (S.serialLookup && S.query.trim() ? '如果输入的是设备编号，可使用上方“查序列号”。' : '试试其他查询词，或清除筛选。') +
+        (S.serialLookup && S.query.trim() ? '如果输入的是设备编号，可使用上方“查序列号”。' : S.filter==="missing-files"&&!S.category&&!S.query.trim() ? '当前清单的物品已配有凭证。' : '试试其他查询词，或清除筛选。') +
         '</p><div class="row-actions">' +
         btn("clear", "清除筛选", "x") +
         "</div></section>";
@@ -786,11 +713,7 @@ const metric = (act, n, label, sym) =>
   n +
   "</strong></span>" +
   (S.items.length ? "</button>" : "</div>");
-function upcomingFocus(items) {
-  const next = items
-    .flatMap(limits)
-    .filter((x) => x.d >= 0)
-    .sort(compareDeadlines)[0];
+function upcomingFocus(next) {
   if (!next) return "";
   const state = next.d === 0 ? "today" : next.d <= 30 ? "near" : "later";
   const figure =
@@ -822,14 +745,10 @@ function home() {
   S.item = null;
   document.title = "我的物品 · 物续笺 Foliorill";
   document.querySelector("#workspace-location-text").textContent = "我的物品";
-  const full = S.items,
-    all = full.filter((i) => !i.archived_at),
-    archived = full.length - all.length,
-    near = all.filter((i) =>
-      limits(i).some((x) => x.d >= 0 && x.d <= 30),
-    ).length;
+  const full = S.items, stats=inventorySummary(full),
+    {active:all,archived,near,files}=stats;
   if (S.category && !categoryOptions().includes(S.category)) S.category = "";
-  const focusBand = upcomingFocus(all);
+  const focusBand = upcomingFocus(stats.upcoming);
   main.innerHTML =
     '<div class="intro"><div><h1>我的物品</h1><p class="description">管理购买凭证、使用记录与售后日期</p></div><div class="intro-tools"><div class="intro-actions">' +
     (full.length
@@ -849,7 +768,7 @@ function home() {
     metric("soon", near, "30 天内到期", "calendar") +
     metric(
       "files",
-      all.reduce((n, i) => n + attachmentN(i), 0),
+      files,
       "在用物品凭证",
       "clip",
     ) +
@@ -884,11 +803,13 @@ function home() {
                   ["all", "全部"],
                   ["soon", "即将到期"],
                   ["files", "有凭证"],
+                  ["missing-files", "无凭证"],
                   ["none", "无截止日"],
                 ]
               : [
                   ["all", "全部"],
                   ["files", "有凭证"],
+                  ["missing-files", "无凭证"],
                 ]
             )
               .map(
@@ -974,17 +895,109 @@ function home() {
         "</section>"
       : welcome());
 }
+const capabilityKeys = {
+  serialLookup:"serial_lookup", archiveAvailable:"archive_status", attachmentIdempotency:"attachment_idempotency",
+  creationIdempotency:"creation_idempotency",eventIdempotency:"event_idempotency",passIdempotency:"pass_idempotency",
+};
+function applyInventory(reply) {
+  if(!Array.isArray(reply.items))throw Error("未收到完整物品清单，请重试。");
+  const changed=collectionFingerprint(S.items)!==collectionFingerprint(reply.items)||
+    Object.entries(capabilityKeys).some(([key,cap])=>S[key] !== (reply.capabilities?.[cap]===true));
+  listRevision++;
+  S.items=reply.items;
+  for(const [key,cap] of Object.entries(capabilityKeys)) S[key]=reply.capabilities?.[cap]===true;
+  if(!S.archiveAvailable) S.scope="active";
+  S.ready=true;
+  return changed;
+}
 async function ensureList() {
-  const j = await api("/api/items");
-  S.items = j.items || [];
-  S.serialLookup = j.capabilities?.serial_lookup === true;
-  S.archiveAvailable = j.capabilities?.archive_status === true;
-  S.attachmentIdempotency = j.capabilities?.attachment_idempotency === true;
-  S.creationIdempotency = j.capabilities?.creation_idempotency === true;
-  S.eventIdempotency = j.capabilities?.event_idempotency === true;
-  S.passIdempotency = j.capabilities?.pass_idempotency === true;
-  if (!S.archiveAvailable) S.scope = "active";
-  S.ready = true;
+  const ticket={route:S.route,revision:listRevision,owner:S.viewer};
+  const reply=await api("/api/items",{cache:"no-store",readOnly:true});
+  if(S.stale||S.route!==ticket.route||listRevision!==ticket.revision||S.viewer!==ticket.owner)return false;
+  applyInventory(reply);return true;
+}
+function isCollectionPage() {
+  return S.ready&&!S.stale&&!S.item&&!/^#(?:item|case)\//.test(location.hash)&&!!main.querySelector(".intro");
+}
+// A foreground refresh may rebuild summary metrics, cards and filters together.
+// Save the actual reading position and focused control at commit time (not when
+// the network request began), so typing and paging during a slow read survive.
+function identity(node) {
+  if(!node||node===main)return null;
+  const link=node.closest(sourceLinks);
+  if(link&&main.contains(link))return {link:link.getAttribute("href"),kind:sourceType(link),term:link.dataset.term||""};
+  if(node.id)return {id:node.id};
+  if(node.dataset.filter)return {filter:node.dataset.filter};
+  if(node.dataset.act)return {act:node.dataset.act};
+  if(node.matches(".group-heading h2"))return {heading:true};
+  return null;
+}
+function resolveIdentity(mark) {
+  if(!mark)return null;
+  if(mark.link)return [...main.querySelectorAll(sourceLinks)].find(n=>n.getAttribute("href")===mark.link&&sourceType(n)===mark.kind&&(n.dataset.term||"")===mark.term);
+  if(mark.id){const node=document.getElementById(mark.id);return node&&main.contains(node)?node:null;}
+  if(mark.filter)return [...main.querySelectorAll("[data-filter]")].find(n=>n.dataset.filter===mark.filter);
+  if(mark.act)return [...main.querySelectorAll("[data-act]")].find(n=>n.dataset.act===mark.act);
+  if(mark.heading)return main.querySelector(".group-heading h2");
+  return null;
+}
+function captureCollectionView() {
+  const focused=document.activeElement;
+  const within=focused!==main&&main.contains(focused), focus=within?identity(focused):null;
+  const range=focus?.id==="q"?[focused.selectionStart,focused.selectionEnd,focused.selectionDirection]:null;
+  const headerBottom=document.querySelector(".top")?.getBoundingClientRect().bottom||0;
+  const inView=n=>{const r=n.getBoundingClientRect();return r.bottom>Math.max(0,headerBottom)&&r.top<innerHeight;};
+  const focusedRecord=within?focused.closest(sourceLinks):null;
+  const visible=focusedRecord&&inView(focusedRecord)?focusedRecord:[...main.querySelectorAll(sourceLinks)].find(inView);
+  const peers=focusedRecord?[...main.querySelectorAll(sourceLinks)].filter(n=>sourceType(n)===focus.kind):[];
+  return {within,focus,range,focusIndex:peers.indexOf(focusedRecord),focusTop:focusedRecord?.getBoundingClientRect().top,
+    anchor:identity(visible),top:visible?.getBoundingClientRect().top,y:scrollY};
+}
+function restoreCollectionView(mark) {
+  const anchor=resolveIdentity(mark.anchor);
+  if(anchor&&Number.isFinite(mark.top))window.scrollBy({top:anchor.getBoundingClientRect().top-mark.top,behavior:"instant"});
+  else window.scrollTo({top:mark.y,behavior:"instant"});
+  if(!mark.within)return;
+  const original=resolveIdentity(mark.focus);
+  let node=original;
+  // When another session removes the focused row, continue at its old index
+  // in the current ordering. Never strand keyboard focus in an offscreen H2.
+  if(!node&&mark.focus?.link&&mark.focusIndex>=0){
+    const peers=[...main.querySelectorAll(sourceLinks)].filter(n=>sourceType(n)===mark.focus.kind);
+    node=peers[Math.min(mark.focusIndex,peers.length-1)];
+    if(node&&Number.isFinite(mark.focusTop))window.scrollBy({top:node.getBoundingClientRect().top-mark.focusTop,behavior:"instant"});
+  }
+  node ||= main.querySelector(".group-heading h2")||main;
+  if(node.matches("h2"))node.tabIndex=-1;
+  if(!original){
+    const r=node.getBoundingClientRect(),top=Math.max(0,document.querySelector(".top")?.getBoundingClientRect().bottom||0);
+    if(r.bottom<=top||r.top>=innerHeight)node.scrollIntoView({block:"center",behavior:"instant"});
+  }
+  node.focus({preventScroll:true});
+  if(mark.range&&node.id==="q"&&mark.range[0]!==null){try{node.setSelectionRange(...mark.range);}catch{}}
+}
+async function refreshCollection() {
+  if(document.hidden||!isCollectionPage())return;
+  if(dialog.open||dirty||pending){refreshAfterDialog=true;return;}
+  if(listRequest?.route===S.route)return;
+  refreshAfterDialog=false;
+  const ticket={route:S.route,revision:listRevision,owner:S.viewer};listRequest=ticket;
+  try{
+    const reply=await api("/api/items",{cache:"no-store",readOnly:true});
+    if(listRequest!==ticket||ticket.route!==S.route||ticket.owner!==S.viewer||document.hidden||!isCollectionPage()||S.stale)return;
+    if(dialog.open||dirty||pending){refreshAfterDialog=true;return;}
+    if(ticket.revision!==listRevision)return;
+    const mark=captureCollectionView();
+    if(applyInventory(reply)){
+      home();restoreCollectionView(mark);
+      notify("物品清单已更新");
+    }
+  }catch(error){
+    // Keep the last complete collection on a temporary connection failure.
+    // Account changes are handled centrally by the response guard instead.
+    if(listRequest===ticket&&ticket.route===S.route&&!document.hidden&&!S.stale&&isCollectionPage())
+      notify("暂未同步，当前显示上次读取的清单。",true);
+  }finally{if(listRequest===ticket)listRequest=null;}
 }
 async function route() {
   if (S.stale) return;
@@ -1003,11 +1016,14 @@ async function route() {
     match = hash.match(/^#(item|case)\/([^/?#]+)$/);
   try {
     if (!match) {
-      if (!S.ready) await ensureList();
+      const needsRead=!S.ready;
+      if(needsRead&&!await ensureList())return;
       if (tick === S.route) {
         const fromRecord = Boolean(S.item);
         home();
-        if (restoreCollectionLink()) return;
+        const restored=restoreCollectionLink();
+        if(!needsRead&&tick>1)void refreshCollection();
+        if(restored)return;
         if (fromRecord) {
           main.focus({preventScroll:true});
           window.scrollTo({top:0,behavior:"instant"});
@@ -1236,10 +1252,18 @@ function facts(i) {
     (i.notes ? '<p class="note-content">' + esc(i.notes) + "</p>" : "")
   );
 }
-function eventList(i) {
-  const a = (i.events || [])
-    .slice()
-    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+function eventNotes(record) {
+  const value=String(record.notes || "");
+  if (!value) return "";
+  const chars=Array.from(value);
+  if (chars.length<=120 && value.split("\n").length<=3)
+    return '<p class="event-note">'+esc(value)+'</p>';
+  const preview=Array.from(value.split("\n").slice(0,3).join("\n")).slice(0,120).join("").trimEnd();
+  return '<details class="event-note-details"><summary><span class="event-note-snippet" aria-hidden="true">'+
+    esc(preview)+'…</span><span class="event-note-command"><span class="event-note-expand">展开完整说明</span>'+
+    '<span class="event-note-fold">收起说明</span></span></summary><p class="event-note">'+esc(value)+'</p></details>';
+}
+function eventRows(a) {
   return a.length
     ? '<ol class="events">' +
         a
@@ -1254,12 +1278,11 @@ function eventList(i) {
               "</span></div><strong>" +
               esc(e.title) +
               "</strong>" +
-              (e.notes
-                ? '<p class="event-note">' + esc(e.notes) + "</p>"
-                : "") +
-              "</div>" +
+              eventNotes(e) +
+              '</div><span class="event-actions">' +
+              ib("edit-event", e.id, "编辑记录：" + e.title, "edit") +
               ib("delete-event", e.id, "删除记录：" + e.title, "trash") +
-              "</li>",
+              "</span></li>",
           )
           .join("") +
         "</ol>"
@@ -1467,7 +1490,7 @@ function detail() {
     "使用记录</h2>" +
     btn("event", "记一笔", "plus") +
     "</div>" +
-    eventList(i) +
+    '<div data-record-search></div>' +
     '</section><section class="panel" id="passes" tabindex="-1" aria-labelledby="passes-heading"><div class="panel-heading"><h2 id="passes-heading">' +
     icon("share") +
     "交接卡</h2>" +
@@ -1501,6 +1524,13 @@ function detail() {
         "</section>"
       : "") +
     '<div class="data-destructive"><button type="button" data-act="delete-item">永久删除这件物品</button></div>';
+  if (!historyBrowse || historyBrowse.id!==i.id || historyBrowse.account!==S.viewer)
+    historyBrowse={id:i.id,account:S.viewer,state:recordSearchState()};
+  const records=(i.events || []).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  mountRecordSearch(main.querySelector("#events [data-record-search]"),{
+    records,state:historyBrowse.state,renderRows:eventRows,onLayout:queueRecordNavigation,
+    locked:()=>S.stale,
+  });
   queueRecordNavigation();
 }
 function label(l, child, cl = "") {
@@ -1529,8 +1559,8 @@ const opts = (a, v) =>
         "</option>",
     )
     .join("");
-const dialogFrame = (heading, subject, body, action, style = "btn-primary") =>
-  '<form id="modal-form" autocomplete="off"><div class="dhead"><div><span class="eyebrow">' +
+const dialogFrame = (heading, subject, body, action, style = "btn-primary", editor = "") =>
+  '<form id="modal-form" autocomplete="off"'+(editor?' data-editor="'+esc(editor)+'"':'')+'><div class="dhead"><div><span class="eyebrow">' +
   esc(subject) +
   '</span><h2 id="dialog-title">' +
   esc(heading) +
@@ -1681,7 +1711,8 @@ function openModal(html, fn) {
     before.matches("[data-act]") &&
     !dialog.contains(before)
   )
-    dialogOpener = { act: before.dataset.act, id: before.dataset.id || "" };
+    dialogOpener = { act: before.dataset.act, id: before.dataset.id || "",
+      item: before.closest("#events") ? S.item?.id : null };
   if (dialog.open) dialog.close();
   dialogBody.innerHTML = html;
   handler = fn;
@@ -1718,17 +1749,30 @@ const recordLabels = {
   notes: "备注",
 };
 const fieldText = (value) => String(value ?? "").trim();
-function recordEditor(original) {
+function recordEditor(original, {
+  labels = recordLabels,
+  endpoint = path(original.id),
+  project = item => item,
+  missing = "这份档案已移除。",
+  retryMessage = "",
+} = {}) {
   let current = original;
+  const originalRecord = project(original);
+  const getRecord = item => {
+    const record = project(item);
+    if (!record) throw Error(missing);
+    return record;
+  };
   let comparisons = new Map();
   function changes(form, values) {
     const diff = {},
       unresolved = [],
       next = new Map();
-    for (const key of Object.keys(recordLabels)) {
-      const base = fieldText(original[key]),
+    const savedRecord = getRecord(current);
+    for (const key of Object.keys(labels)) {
+      const base = fieldText(originalRecord[key]),
         mine = fieldText(values[key]),
-        latest = fieldText(current[key]);
+        latest = fieldText(savedRecord[key]);
       if (mine === base || mine === latest) continue;
       if (base !== latest) {
         const prior = comparisons.get(key);
@@ -1756,14 +1800,14 @@ function recordEditor(original) {
           next,
           ([key, v]) =>
             '<div class="conflict-field"><h4>' +
-            esc(recordLabels[key]) +
+            esc(labels[key]) +
             "</h4><dl><dt>已保存的值</dt><dd>" +
             esc(v.latest || "（空白）") +
             "</dd><dt>你填写的值</dt><dd>" +
             esc(v.mine || "（空白）") +
             "</dd></dl>" +
             label(
-              recordLabels[key] + "：保留哪个值？",
+              labels[key] + "：保留哪个值？",
               '<select data-resolve="' +
                 key +
                 '"><option value="">请选择</option><option value="current" ' +
@@ -1782,16 +1826,22 @@ function recordEditor(original) {
   return async (form, values) => {
     for (let attempt = 0; attempt < 2; attempt++) {
       const diff = changes(form, values);
-      if (!Object.keys(diff).length) return (await api(path(original.id))).item;
+      if (!Object.keys(diff).length) {
+        const latest = (await api(path(original.id))).item;
+        getRecord(latest);
+        return latest;
+      }
       try {
         return (
-          await api(path(original.id), {
+          await api(endpoint, {
             method: "PATCH",
             headers: { "If-Match": '"' + current.updated_at + '"' },
             body: diff,
           })
         ).item;
       } catch (e) {
+        if (e.status === 404) throw Error(missing);
+        if (retryMessage && (!e.status || e.status >= 500)) throw Error(retryMessage);
         if (e.status !== 412) throw e;
         current = (await api(path(original.id))).item;
         if (attempt)
@@ -1857,85 +1907,19 @@ function itemForm(edit = false) {
   if (!i) return;
   const merge = edit ? recordEditor(i) : null;
   const entry=manualEntry(!edit && S.creationIdempotency,{action:"创建档案",noun:"建档",destination:"物品库"});
-  const cat = i.category || "",
-    currency = i.currency || "CNY";
-  const currs = [
-    ...new Set([
-      "CNY",
-      "USD",
-      "EUR",
-      "GBP",
-      "HKD",
-      "JPY",
-      "SGD",
-      "CAD",
-      "AUD",
-      currency,
-    ]),
-  ];
-  const content =
-    label(
-      '物品名称 <span aria-hidden="true">*</span>',
-      fi(
-        "name",
-        i.name,
-        'required maxlength="160" autofocus placeholder="例如：降噪耳机"',
-      ),
-    ) +
-    '<div class="field-grid">' +
-    label(
-      "分类",
-      '<select name="category"><option value="">暂不分类</option>' +
-        opts([...new Set([...(cat ? [cat] : []), ...categories])], cat) +
-        "</select>",
-    ) +
-    label("品牌", fi("brand", i.brand, 'maxlength="120" placeholder="选填"')) +
-    label("型号", fi("model", i.model, 'maxlength="160" placeholder="选填"')) +
-    label("购买日期", fi("purchased_on", i.purchased_on, 'type="date"')) +
-    '</div><div class="field-grid">' +
-    label("退货截止日", fi("return_until", i.return_until, 'type="date"')) +
-    label("保修截止日", fi("warranty_until", i.warranty_until, 'type="date"')) +
-    '</div><p class="hint">按商家列明的日期填写，未确定的可以留空。</p><details class="dmore" ' +
-    (edit ? "open" : "") +
-    '><summary>更多资料</summary><div class="field-grid">' +
-    label("商家", fi("merchant", i.merchant, 'maxlength="200"')) +
-    label("序列号", fi("serial", i.serial, 'maxlength="180"')) +
-    label(
-      "购买价格",
-      fi(
-        "price",
-        i.price,
-        'type="number" min="0" max="999999999999.9999" step="0.0001" inputmode="decimal"',
-      ),
-    ) +
-    label(
-      "币种",
-      '<select name="currency">' + opts(currs, currency) + "</select>",
-    ) +
-    '</div><div style="margin-top:12px">' +
-    label(
-      "备注",
-      '<textarea name="notes" rows="3" maxlength="8000">' +
-        esc(i.notes) +
-        "</textarea>",
-    ) +
-    "</div></details>";
+  const content=itemEditorFields(i,{
+    defaults:categories,known:S.items.map(item=>item.category),label,fi,opts,esc,
+  });
   openModal(
     dialogFrame(
       edit ? "编辑物品" : "添加物品",
-      "物品档案",
+      edit ? "物品档案" : "物品档案 · 仅名称必填",
       content,
       edit ? "保存修改" : "创建档案",
+      "btn-primary","item",
     ),
     async (form) => {
-      const prepare=()=>{
-        const b=Object.fromEntries(new FormData(form));
-        b.name=b.name.trim();
-        if(!b.name)throw Error("请填写物品名称。");
-        for(const k of ["purchased_on","warranty_until","return_until","price"])
-          if(b[k]==="") b[k]=null;
-        return b;
-      };
+      const prepare=()=>readItemEditor(form);
       const item=edit ? await merge(form,prepare()) : await entry.save(form,prepare,async(body,headers)=>{
         const {item}=await api("/api/items",{method:"POST",body,headers});
         if(!item?.id)throw Error("暂未收到完整保存结果。");
@@ -1952,47 +1936,53 @@ function itemForm(edit = false) {
       }
     },
   );
+  mountItemEditor(dialogBody.querySelector("#modal-form"));
 }
-function eventForm() {
-  const entry=manualEntry(S.eventIdempotency,{action:"保存记录",noun:"保存记录",destination:"这份物品档案"});
-  const i = S.item,
-    content =
-      label(
-        "记录名称",
-        fi(
-          "title",
-          "",
-          'required maxlength="160" autofocus placeholder="例如：完成第一次滤芯更换"',
-        ),
-      ) +
-      '<div class="field-grid">' +
-      label(
-        "类型",
-        '<select name="kind">' + opts(eventKinds, "保养") + "</select>",
-      ) +
-      label("日期", fi("date", localDay(), 'type="date" required')) +
-      "</div>" +
-      label(
-        "详细说明",
-        '<textarea name="notes" maxlength="4000" rows="3" placeholder="服务商、处理结果或后续安排（选填）"></textarea>',
-      );
+function eventForm(id = null) {
+  const i = S.item;
+  if (!i) return;
+  const event = id ? i.events?.find(record => record.id === id) : null;
+  if (id && !event) return;
+  const entry = manualEntry(S.eventIdempotency,{action:"保存记录",noun:"保存记录",destination:"这份物品档案"});
+  const merge = event ? recordEditor(i,{
+    labels: {title:"记录名称",kind:"类型",date:"日期",notes:"详细说明"},
+    endpoint: path(i.id)+"/events/"+encodeURIComponent(event.id),
+    project: item => item?.events?.find(record => record.id === event.id),
+    missing: "这条记录已移除，无法提交更正。你的填写内容仍保留在此处。",
+    retryMessage: "暂未收到保存结果。再次点“保存修改”时，将核对已保存内容。",
+  }) : null;
+  const kind = event?.kind || "保养";
+  const kinds = eventKinds.includes(kind) ? eventKinds : [...eventKinds,kind];
+  const content =
+    label(
+      "记录名称",
+      fi("title",event?.title || "",'required maxlength="160" autofocus placeholder="例如：完成第一次滤芯更换"'),
+    ) +
+    '<div class="field-grid">' +
+    label("类型",'<select name="kind">'+opts(kinds,kind)+"</select>") +
+    label("日期",fi("date",event?.date || localDay(),'type="date" required')) +
+    "</div>" +
+    label("详细说明",'<textarea name="notes" maxlength="4000" rows="3" placeholder="服务商、处理结果或后续安排（选填）">'+esc(event?.notes || "")+"</textarea>");
   openModal(
-    dialogFrame("添加使用记录", i.name, content, "保存记录"),
+    dialogFrame(event ? "编辑使用记录" : "添加使用记录",i.name,content,event ? "保存修改" : "保存记录"),
     async (f) => {
-      const item=await entry.save(f,()=>{
+      const prepare = () => {
         const b=Object.fromEntries(new FormData(f));
         if(!b.title.trim())throw Error("请填写记录名称。");
         return b;
-      },async(body,headers)=>{
+      };
+      const item = event ? await merge(f,prepare()) : await entry.save(f,prepare,async(body,headers)=>{
         const {item}=await api(path(i.id)+"/events",{method:"POST",body,headers});
         if(!item?.id)throw Error("暂未收到完整保存结果。");
         return item;
       });
       upsert(item);
       detail();
-      notify("记录已保存");
+      notify(event ? "记录已更新" : "记录已保存");
     },
   );
+  // Pointer activation in some browsers does not focus the button first.
+  if (event) dialogOpener={act:"edit-event",id:event.id,item:i.id};
 }
 function uploadForm() {
   const item = S.item, tick = S.route;
@@ -2410,6 +2400,7 @@ function destructive(act, id) {
           notify("档案已更新，确认最新内容后再删除。", true);
           return;
         }
+        listRevision++;
         S.items = S.items.filter((x) => x.id !== i.id);
         S.item = null;
         location.hash = "items";
@@ -2449,6 +2440,7 @@ function destructive(act, id) {
       notify(file ? "文件已删除" : "记录已删除");
     },
   );
+  if (act==="delete-event") dialogOpener={act,id,item:i.id};
 }
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act],[data-filter]");
@@ -2520,6 +2512,9 @@ document.addEventListener("click", (e) => {
       break;
     case "event":
       eventForm();
+      break;
+    case "edit-event":
+      eventForm(el.dataset.id);
       break;
     case "share":
       shareForm();
@@ -2705,19 +2700,52 @@ dialog.addEventListener("close", () => {
   }
   if (!dialog.open && dialog.querySelector("[data-calendar-secret]"))
     dialogBody.replaceChildren();
+  if(refreshAfterDialog&&!dialog.open){refreshAfterDialog=false;void refreshCollection();}
+  const closedOpener=dialogOpener, closedRoute=S.route;
+  const recordSection=!S.stale && closedOpener?.item && closedOpener.item===S.item?.id &&
+    ["edit-event","delete-event"].includes(closedOpener.act) && main.querySelector("#events");
+  const findOpener=scope=>[...scope.querySelectorAll("[data-act]")].find(node=>
+    node.dataset.act===closedOpener?.act && (!closedOpener.id || node.dataset.id===closedOpener.id));
+  if(recordSection){
+    // Native modal focus settlement can occur after the close event. Retry
+    // only this history's fallback for a short, bounded interval.
+    const guard=new AbortController(), stop=()=>guard.abort();
+    const current=()=>!guard.signal.aborted&&!dialog.open&&!S.stale&&
+      dialogOpener===closedOpener&&S.route===closedRoute&&S.item?.id===closedOpener.item&&recordSection.isConnected;
+    const target=()=>findOpener(recordSection)||recordSection.querySelector(".record-search-controls input")||
+      recordSection.querySelector('[data-act="event"]');
+    const options={capture:true,signal:guard.signal};
+    document.addEventListener("pointerdown",stop,options);
+    document.addEventListener("keydown",stop,options);
+    document.addEventListener("focusin",event=>{
+      if(event.target!==document.body&&event.target!==main&&!dialog.contains(event.target)&&event.target!==target())stop();
+    },options);
+    const restore=()=>{
+      if(!current()){stop();return;}
+      const active=document.activeElement, next=target();
+      if(active!==document.body&&active!==main){
+        if(active!==next&&!dialog.contains(active))stop();
+        return;
+      }
+      if(!next)return;
+      next.focus({preventScroll:true});
+      const rect=next.getBoundingClientRect();
+      const top=Math.max(0,document.querySelector(".top")?.getBoundingClientRect().bottom||0,
+        main.querySelector(".record-nav")?.getBoundingClientRect().bottom||0);
+      if(rect.top<top+4 || rect.bottom>innerHeight-4)
+        next.scrollIntoView({block:"center",behavior:"instant"});
+    };
+    restore();
+    requestAnimationFrame(restore);
+    setTimeout(restore,64);
+    setTimeout(()=>{restore();stop();},140);
+    return;
+  }
   requestAnimationFrame(() => {
-    if (
-      dialog.open ||
-      document.activeElement !== document.body ||
-      !dialogOpener
-    )
-      return;
-    const opener = [...main.querySelectorAll("[data-act]")].find(
-      (node) =>
-        node.dataset.act === dialogOpener.act &&
-        (!dialogOpener.id || node.dataset.id === dialogOpener.id),
-    );
-    (opener || main).focus({ preventScroll: true });
+    if (dialog.open || document.activeElement !== document.body || !dialogOpener) return;
+    const opener=[...main.querySelectorAll("[data-act]")].find(node=>
+      node.dataset.act===dialogOpener.act&&(!dialogOpener.id||node.dataset.id===dialogOpener.id));
+    (opener||main).focus({preventScroll:true});
   });
 });
 document.querySelector(".skip-link").addEventListener("click", (e) => {
@@ -2747,8 +2775,7 @@ async function start() {
     const j = await api("/api/auth/me");
     S.viewer = j.user?.id;
     if (!S.viewer) throw Error("请重新登录。");
-    await ensureList();
-    await route();
+    if(await ensureList())await route();
   } catch (e) {
     if (S.stale) return;
     main.innerHTML =
@@ -2801,14 +2828,13 @@ function refreshLocalDate() {
     shownDay = today;
     const overview = main.querySelector(".overview");
     if (S.ready && overview) {
-      const active = S.items.filter((item) => !item.archived_at);
-      const near = active.filter((item) => limits(item).some((x) => x.d >= 0 && x.d <= 30)).length;
+      const {near,upcoming}=inventorySummary(S.items,today);
       const metric = overview.querySelector('[data-metric="soon"]');
       metric.querySelector(".metric-number").textContent = near;
       metric.setAttribute("aria-label", "30 天内到期，" + near);
       const old = overview.querySelector(".priority");
       const hadFocus = old && old === document.activeElement;
-      const focusBand = upcomingFocus(active);
+      const focusBand = upcomingFocus(upcoming);
       old?.remove();
       if (focusBand) overview.insertAdjacentHTML("afterbegin", focusBand);
       overview.classList.toggle("has-priority", !!focusBand);
@@ -2844,8 +2870,13 @@ refreshLocalDate();
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden)finishRecordTransition();
 });
-document.addEventListener("visibilitychange", recheckAccount);
-window.addEventListener("focus", recheckAccount);
+function resumeWorkspace(){
+  void recheckAccount();
+  void refreshCollection();
+}
+document.addEventListener("visibilitychange", resumeWorkspace);
+window.addEventListener("focus", resumeWorkspace);
+window.addEventListener("pageshow", event=>{if(event.persisted)resumeWorkspace();});
 addEventListener("pagehide", (e) => {
   if (e.persisted) {
     setDirty(false);

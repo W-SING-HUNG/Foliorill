@@ -142,7 +142,7 @@ docker compose -p foliorill-restore -f compose.yaml -f deploy/compose.restore.ex
 
 ## 从旧版本升级
 
-### 自托管 1.x → 1.6.x
+### 升级现有的自托管安装
 
 1. 保留旧版源码、运行配置及数据位置。安排短暂维护窗口，停止写入；依照整站备份章节制作一份带时间戳的完整备份，不把备份或 `.env` 放入源码仓库。
 2. 将目标版本源码解压到新的目录，勿覆盖旧目录与 `data/`。使用新的 Python 3.12 虚拟环境执行 `python -m pip install -r requirements.txt`，先在新恢复目录上试运行：

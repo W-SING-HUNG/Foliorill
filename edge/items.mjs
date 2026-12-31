@@ -1,10 +1,11 @@
+import currencyCodes from "../web/currencies.json" with {type:"json"};
 /** Item collection, service history and private original documents for D1 and R2. */
 const itemKeys="name category brand model purchased_on return_until warranty_until merchant notes currency price serial archived_at".split(" ");
 const attrs="id name category brand model purchased_on return_until warranty_until merchant notes currency price serial created_at updated_at archived_at".split(" ");
 const txtMax={name:160,category:48,brand:120,model:160,merchant:200,notes:8000,serial:180};
 const labels={name:"物品名称",category:"分类",brand:"品牌",model:"型号",merchant:"商家",notes:"备注",serial:"序列号",title:"记录标题",kind:"记录类型"};
 const dates=new Set(["purchased_on","return_until","warranty_until"]);
-const currencies=new Set(("AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BOV BRL BSD BTN BWP BYN BZD CAD CDF CHE CHF CHW CLF CLP CNY COP COU CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MXV MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD USN UYI UYU UYW UZS VED VES VND VUV WST XAF XCD XCG XDR XOF XPF YER ZAR ZMW ZWG").split(" "));
+const currencies=new Set(currencyCodes);
 const extMime={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",pdf:"application/pdf"};
 const MAX_FILE=12*1024*1024, MAX_USER_BYTES=128*1024*1024, MAX_DOCS=12, MAX_ITEMS=1000, MAX_EVENTS=500, MAX_ACCOUNT_EVENTS=5000;
 const id=()=>crypto.randomUUID().replaceAll("-","");

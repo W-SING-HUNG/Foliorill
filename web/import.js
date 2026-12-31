@@ -156,7 +156,7 @@ function workerPreview(operation,payload,fallback){
       if(settled)return;
       if(next===payload.data.length){finish(resolve,recordRows);return;}
       const offset=next,end=Math.min(next+CHUNK,payload.data.length);
-      next=end;worker.postMessage({operation:"map",data:payload.data.slice(offset,end),mapping:payload.mapping,offset});
+      next=end;worker.postMessage({operation:"map",data:payload.data.slice(offset,end),mapping:payload.mapping,positions:payload.positions.slice(offset,end),offset});
     }
     try{
       worker=new Worker("/assets/import-worker.js",{type:"module"});cancelWorker=cancel;
@@ -170,7 +170,7 @@ function workerPreview(operation,payload,fallback){
           dataRows.push(...data.data);recordRows.push(...data.records);progress(recordRows.length,total);
         }else if(data.kind==="done"){
           if(!header||recordRows.length!==total||dataRows.length!==total){finish(reject,Error("表格处理结果不完整。"));return;}
-          finish(resolve,{sheet:{headers:header.headers,data:dataRows,exported:header.exported},mapping:header.mapping,records:recordRows});
+          finish(resolve,{sheet:{headers:header.headers,data:dataRows,positions:recordRows.map(r=>r.num),exported:header.exported},mapping:header.mapping,records:recordRows});
         }else if(data.kind==="mapped"){
           if(data.offset!==recordRows.length||!Array.isArray(data.records)){finish(reject,Error("字段对应结果不完整。"));return;}
           recordRows.push(...data.records);progress(recordRows.length,payload.data.length);
@@ -184,7 +184,7 @@ function workerPreview(operation,payload,fallback){
     }catch{local();}
   });
 }
-function localPreview(raw){const sheet=parseSheet(raw),mapping=autoMap(sheet.headers);return {sheet,mapping,records:prepareRows(sheet.data,mapping)};}
+function localPreview(raw){const sheet=parseSheet(raw),mapping=autoMap(sheet.headers);return {sheet,mapping,records:prepareRows(sheet.data,mapping,sheet.positions)};}
 async function decodeFile(file){
   try{return new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());}
   catch{throw Error("请将表格另存为 UTF-8 CSV，或复制表格后直接粘贴。");}
@@ -201,11 +201,11 @@ function previewData(source){
 }
 async function changeMapping(next,sel,c){
   if(reading||busy||lockedAccount)return;
-  if(sheet.data.length<300){mapping=next;page=0;records=prepareRows(sheet.data,mapping);updateMappingStatus();say("");renderRows();return;}
+  if(sheet.data.length<300){mapping=next;page=0;records=prepareRows(sheet.data,mapping,sheet.positions);updateMappingStatus();say("");renderRows();return;}
   reading=true;els.review.setAttribute("aria-busy","true");els.map.querySelectorAll("select").forEach(n=>n.disabled=true);
   refreshSummary();els.summary.textContent="正在重新对应字段…";
   try{
-    const ready=await workerPreview("map",{data:sheet.data,mapping:next},()=>prepareRows(sheet.data,next));
+    const ready=await workerPreview("map",{data:sheet.data,mapping:next,positions:sheet.positions},()=>prepareRows(sheet.data,next,sheet.positions));
     if(lockedAccount)throw Error(accountChanged);mapping=next;records=ready;page=0;updateMappingStatus();say("");
   }catch(e){sel.value=mapping[c];say(e.message||"无法重新对应字段。");}
   finally{
@@ -267,10 +267,28 @@ function renderRows(){
     check.addEventListener("change",()=>{r.manual=true;r.selected=check.checked;refreshSummary();});
     const td0=el("td"),hit=el("label",null,"check-hit");hit.append(check);td0.append(hit);tr.append(td0);
     const itemCell=el("td",r.value.name||"未填写");
+    itemCell.id="import-item-"+r.num;itemCell.tabIndex=-1;
+    if(r.showIdentity){
+      const chars=Array.from(r.value.serial||"");
+      const label=chars.length>4?"尾号 "+chars.slice(-4).join(""):chars.length?"已填序列号":"未填序列号";
+      itemCell.append(el("small",`第 ${r.num} 行 · ${label}`,"row-identity"));
+    }
     if(r.value.archived_at)itemCell.append(el("small",r.saved?"已归档":"将归档","history-label"));
     tr.append(itemCell,el("td",r.value.purchased_on||"—"),
       el("td",r.value.price?(r.value.currency||"CNY")+" "+r.value.price:"—"));
-    const st=el("td"),tag=el("span",r.saved?"已导入":r.errors.length?r.errors.join("；"):(r.similar||"可导入"),"state "+(r.errors.length?"warn":r.similar?"dup":"good"));st.append(tag);tr.append(st);
+    const st=el("td"),tag=el("span",r.saved?"已导入":r.errors.length?r.errors.join("；"):(r.similar||"可导入"),"state "+(r.errors.length?"warn":r.similar?"dup":"good"));if(r.similarRow&&!r.saved&&!r.errors.length){
+      const link=el("button",tag.textContent,"state dup row-crosslink");link.type="button";link.disabled=!!(lockedAccount||suspendedAccount||busy||reading||pendingImport);
+      link.setAttribute("aria-label",`查看相似的第 ${r.similarRow} 行`);
+      link.onclick=()=>{
+        const index=records.findIndex(other=>other.num===r.similarRow);
+        if(index<0||lockedAccount||suspendedAccount||busy||reading||pendingImport)return;
+        page=Math.floor(index/PAGE_SIZE);renderRows();
+        const target=$("import-item-"+r.similarRow);
+        target?.focus({preventScroll:true});target?.scrollIntoView({block:"center",behavior:"instant"});
+      };
+      st.append(link);
+    }else st.append(tag);
+    tr.append(st);
     const td=el("td"),button=el("button","编辑","btn btn-quiet");button.type="button";button.disabled=lockedAccount||busy||reading||!!pendingImport||r.saved;button.setAttribute("aria-label",`编辑第 ${r.num} 行`);button.addEventListener("click",()=>openRow(r));td.append(button);tr.append(td);
     for(const cell of tr.children)cell.setAttribute("role","cell");els.rows.append(tr);
   }

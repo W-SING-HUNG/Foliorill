@@ -76,3 +76,34 @@ test("both legacy and lifecycle migration sheets preserve fields, lifecycle stat
   const stampEdge=normalizeRow({name:"x",archived_at:"2024-02-29T23:59:59.999Z"});
   assert.deepEqual(stampEdge.errors,[]);
 });
+
+test("same-day identical models with different complete serial labels remain selected",()=>{
+  const raw="物品名称,品牌,型号,购买日期,序列号\n"+["AA-01588","BB-01588","ＢＢ‐０１５８８","","CC-01588"].map(v=>`投影仪,林间,X1,2025-06-09,${v}`).join("\n");
+  const sheet=parseSheet(raw),rows=prepareRows(sheet.data,autoMap(sheet.headers));
+  markDuplicates(rows,[]);
+  assert.deepEqual(rows.map(r=>[r.selected,r.similar]),[[true,""],[true,""],[false,"与第 3 行相似"],[false,"与第 2 行相似"],[true,""]]);
+  rows[1].manual=true;rows[1].selected=false;rows[2].manual=true;rows[2].selected=true;
+  markDuplicates(rows,[]);
+  assert.deepEqual(rows.map(r=>r.selected),[true,false,true,false,true]);
+  markDuplicates(rows,[{...rows[0].value,serial:undefined}]);
+  assert.ok(rows.every(r=>r.similar==="档案内已有相似物品"));
+  const missingFirst=prepareRows([["物品",""],["物品","A-3"],["物品","B-3"]],["name","serial"]);
+  markDuplicates(missingFirst,[]);assert.deepEqual(missingFirst.map(r=>r.selected),[false,true,true]);
+  assert.equal(missingFirst[0].similar,"与第 3 行相似");
+  const bad=prepareRows([["灯","invalid","SN-22"],["灯","","SN22"]],["name","price","serial"]);
+  markDuplicates(bad,[]);assert.deepEqual(bad.map(r=>r.selected),[false,true]);
+});
+
+test("review uses spreadsheet row numbers across empty rows and line breaks within a cell",()=>{
+  const sheet=parseSheet('物品名称,备注\r\n\r\n灯,"第一行\n第二行"\n,\n灯,备用');
+  assert.deepEqual(sheet.positions,[3,5]);
+  const rows=prepareRows(sheet.data,autoMap(sheet.headers),sheet.positions);
+  markDuplicates(rows,[]); assert.equal(rows[1].similarRow,3);
+  assert.throws(()=>parseSheet("物品名称,备注\n\n灯,备注,多出字段"),/第 3 行/);
+});
+
+test("currency previews match the application's accepted codes and aliases without guessing",()=>{
+  for(const v of ["rmb","CNY","人民币"])assert.deepEqual(normalizeRow({name:"杯",currency:v}),{value:{name:"杯",currency:"CNY"},errors:[]});
+  for(const v of ["NQQ","XXX","$","元"])assert.equal(normalizeRow({name:"杯",currency:v}).errors.length,1);
+  for(const v of ["usn","jpy","eur"])assert.equal(normalizeRow({name:"杯",currency:v}).errors.length,0);
+});

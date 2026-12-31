@@ -34,6 +34,7 @@ async function api(method,path,body,opts={}){
   if(!path.startsWith("/api/")||path.startsWith("//"))throw Error("地址无效。");
   const headers={Accept:opts.binary?"application/octet-stream":"application/json"};
   if(owner)headers["X-Foliorill-Account-ID"]=owner.id;
+  if(opts.retryKey)headers["Idempotency-Key"]=opts.retryKey;
   let payload;if(body!==undefined){if(body instanceof FormData)payload=body;else{headers["Content-Type"]="application/json";payload=JSON.stringify(body);}}
   const parent=opts.signal??(opts.noSignal?undefined:controller?.signal);
   const limit=opts.timeout?new AbortController():null,signal=limit?.signal??parent;

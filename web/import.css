@@ -238,3 +238,9 @@ main{padding-block:28px 46px}
   .workspace-shell .review-metrics>div {display:grid;gap:2px;justify-items:start;padding:6px;}
   .workspace-shell .review-metrics small {font-size:12px;line-height:1.25;}
 }
+
+/* Reference the source row when two records need a closer look. */
+.row-identity{display:block;color:var(--muted);font-size:12px;font-weight:500;line-height:1.5;margin-top:3px;overflow-wrap:anywhere}
+.row-crosslink{border:1px solid #ac9254;font-family:inherit;text-decoration:underline;text-underline-offset:3px;min-height:var(--target-compact);cursor:pointer}
+.row-crosslink:disabled{cursor:default}
+td[id^="import-item-"]:focus{outline:2px solid var(--brand);outline-offset:-2px}

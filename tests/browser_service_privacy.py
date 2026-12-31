@@ -42,7 +42,7 @@ def check(browser, base):
     page.locator('input[name=fields][value=serial]').check()
     page.locator('input[name=fields][value=price]').check()
     page.get_by_label(re.compile("Service ticket 72")).check()
-    page.get_by_label(re.compile("Ticket #72.pdf")).check()
+    page.get_by_role("checkbox", name=re.compile("Ticket #72.pdf")).check()
     page.locator('[data-case=copy]').click()
     expect(page.locator(".case-copy-manual")).to_have_value(re.compile("SAMPLE-SERIAL-9487"))
     page.locator('input[name=fields][value=serial]').uncheck()

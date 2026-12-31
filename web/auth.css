@@ -354,3 +354,16 @@ body.workspace-shell .mast { width:100%;max-width:100%; }
   body:not(.workspace-shell) #gate-form .field:has(#new-password){grid-column:1/-1}
   body:not(.workspace-shell) .under-form{margin-top:8px;padding-top:0}
 }
+
+.gate-context {
+  display:inline-flex;align-items:center;gap:7px;border:1px solid #cad8c7;background:#eef4e9;
+  border-radius:6px;padding:3px 8px;color:#244f3e;letter-spacing:0;font-size:12px;font-weight:650;
+}
+.gate-context svg {width:15px;height:15px;flex:none;}
+@media (prefers-reduced-motion:no-preference) {
+  .gate-context svg {animation:context-stamp 340ms var(--ease) both;}
+  @keyframes context-stamp {from {opacity:.6;transform:scale(.84)} to {opacity:1;transform:none}}
+}
+@media screen and (any-pointer:coarse) {
+  .under-form a {min-width:44px;justify-content:center;}
+}

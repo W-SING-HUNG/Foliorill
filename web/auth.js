@@ -6,6 +6,14 @@ const accountPath = location.pathname === '/account';
 if (!accountPath) mountTouchInputVisibility();
 const requestedReturn = new URLSearchParams(location.search).get('next') || '';
 const returnPath = ['/import','/backup'].includes(requestedReturn) || (requestedReturn.length === 35 && /^\/p\/[A-Za-z0-9_-]{32}$/.test(requestedReturn)) ? requestedReturn : '/app';
+// A return destination is a task, not a label supplied by the incoming URL.
+const entryTask = returnPath === '/import'
+  ? {name:'表格导入',icon:'M5 4h14v16H5zM5 10h14M10 10v10',next:'登录后返回导入页，选择表格并核对物品。'}
+  : returnPath === '/backup'
+  ? {name:'档案备份',icon:'M4 6h16v4H4zM6 10v10h12V10M10 14h4',next:'登录后返回备份页，导出档案或从备份恢复。'}
+  : returnPath.startsWith('/p/')
+  ? {name:'物品交接卡',icon:'M4 5h16v14H4zM8 10h5M8 14h3M15 13l2 2 3-3',next:'登录后返回交接卡，再由你决定是否存入自己的物品库。'}
+  : null;
 function gateLink(path) {
   return returnPath === '/app' ? path : path+(path.includes('?')?'&':'?')+'next='+encodeURIComponent(returnPath);
 }
@@ -79,6 +87,13 @@ function gate(title,desc,body,kicker='FOLIORILL  /  ACCOUNT'){
   document.title=title+' · 物续笺 Foliorill';
   root.innerHTML='<div class="gate'+(title==='保存恢复密钥'?' sensitive':'')+'">'+editorial+'<section class="gate-body"><div class="gate-inner">'+steps(title)+'<span class="eyebrow"></span><h1 class="heading"></h1><p class="description"></p><div data-body></div></div></section></div>';
   q('.eyebrow').textContent=kicker; q('h1').textContent=title; q('.description').textContent=desc;q('[data-body]').innerHTML=body;
+  if(entryTask && ['欢迎回来','创建物续笺账户','找回账户'].includes(title)){
+    const tag=q('.eyebrow');
+    tag.classList.add('gate-context');
+    tag.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="'+entryTask.icon+'"/></svg><span></span>';
+    tag.querySelector('span').textContent=entryTask.name;
+    if(title!=='找回账户')q('.description').textContent=title==='欢迎回来'?entryTask.next:'创建账户并保存恢复密钥后，即可返回'+entryTask.name+'。';
+  }
   root.setAttribute('aria-busy','false');
 }
 function bindForm(form, callback) {

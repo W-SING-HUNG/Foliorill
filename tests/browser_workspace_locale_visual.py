@@ -1,12 +1,16 @@
 """Real same-page language and region controls preserve details and respect unsaved work."""
 import os
+import math
+from collections import Counter
+from io import BytesIO
 from pathlib import Path
+from PIL import Image
 from uuid import uuid4
 from playwright.sync_api import expect,sync_playwright
 from browser_workspace import isolated_server
 from browser_locale_service import set_text_scale
 
-SIZES=((320,568,True),(390,844,True),(820,1180,True),(1024,768,True),(1440,900,False),(844,390,True))
+SIZES=((320,568,True),(390,844,True),(820,1180,True),(1024,768,True),(1100,800,True),(1440,900,False),(844,390,True))
 
 def controls(page):
     if page.locator(".workspace-menu summary").is_visible():
@@ -23,6 +27,121 @@ def verify_control(scope,selector):
     assert b and b["width"]>=44 and b["height"]>=43.9,(selector,b)
     assert control.evaluate("""e=>{const r=e.getBoundingClientRect();const at=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return at===e||e.contains(at)}""")
     return control
+
+def painted_contrast(first,second):
+    def luminance(rgb):
+        values=[channel/255 for channel in rgb]
+        return sum(weight*(value/12.92 if value<=.04045 else ((value+.055)/1.055)**2.4)
+          for weight,value in zip((.2126,.7152,.0722),values))
+    low,high=sorted((luminance(first),luminance(second)))
+    return (high+.05)/(low+.05)
+
+def painted_locale_value(control,label,dest=None):
+    """Measure the painted value, not the declared CSS background of a native widget."""
+    metrics=control.evaluate(r"""e=>{
+      const s=getComputedStyle(e),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+      ctx.font=[s.fontWeight,s.fontSize,s.fontFamily].join(' ');
+      const value=e.selectedOptions[0].text;
+      const left=parseFloat(s.borderLeftWidth)+parseFloat(s.paddingLeft);
+      const right=parseFloat(s.borderRightWidth)+parseFloat(s.paddingRight);
+      return {value,width:e.getBoundingClientRect().width,left,right,
+        text:ctx.measureText(value).width,color:s.color.match(/\d+/g).slice(0,3).map(Number)};
+    }""")
+    assert metrics["text"]<=metrics["width"]-metrics["left"]-metrics["right"]+.1,(label,metrics)
+    raw=control.screenshot(animations="disabled",**({"path":dest} if dest else {}))
+    im=Image.open(BytesIO(raw)).convert("RGB")
+    width,height=im.size
+    # Sample only the interior text lane. The arrow, borders and focus ring
+    # cannot provide evidence that the selected text is actually readable.
+    pixels=Counter(im.crop((max(2,math.floor(metrics["left"]-1)),5,
+      min(width-2,math.ceil(width-metrics["right"])),height-5)).get_flattened_data())
+    background=pixels.most_common(1)[0][0]
+    foreground=tuple(metrics["color"])
+    # Native platforms can paint a different background from computedStyle.
+    # Also require actual dark/light glyph pixels, within a small palette
+    # tolerance for antialiasing, well away from the decoration.
+    ratio=painted_contrast(background,foreground)
+    glyphs=sum(n for color,n in pixels.items() if max(abs(a-b) for a,b in zip(color,foreground))<=12
+      and painted_contrast(background,color)>=4.5)
+    assert ratio>=4.5 and glyphs>=3,(label,metrics,background,foreground,ratio,glyphs)
+    return ratio
+
+def painted_rail_focus(page,control,label,dest=None):
+    expect(control).to_be_focused()
+    style=control.evaluate(r"""e=>{const s=getComputedStyle(e);return {
+      visible:e.matches(':focus-visible'),color:s.outlineColor.match(/\d+/g).slice(0,3).map(Number),
+      width:parseFloat(s.outlineWidth),offset:parseFloat(s.outlineOffset)};}""")
+    assert style["visible"] and style["width"]>=2 and style["offset"]>=0,(label,style)
+    box=control.bounding_box()
+    x=round(box["x"]);y=round(box["y"]);height=round(box["height"])
+    # At the straight side of the outline, use adjacent actual rail pixels,
+    # not a guessed background. A tiny inset excludes rounded corners.
+    edge=round(style["offset"]+style["width"])
+    start=x-edge
+    assert start>=3,(label,box,style)
+    image=Image.open(BytesIO(page.screenshot(animations="disabled",**({"path":dest} if dest else {})))).convert("RGB")
+    ring=Counter(image.crop((start,y+11,x-round(style["offset"]),y+height-11)).get_flattened_data())
+    neighbour=Counter(image.crop((start-3,y+11,start-1,y+height-11)).get_flattened_data())
+    background=neighbour.most_common(1)[0][0]
+    foreground=tuple(style["color"])
+    ratio=painted_contrast(background,foreground)
+    visible=sum(n for rgb,n in ring.items() if max(abs(a-b) for a,b in zip(rgb,foreground))<=12
+      and painted_contrast(background,rgb)>=3)
+    assert ratio>=3 and visible>=3,(label,style,background,foreground,ratio,visible)
+    return ratio
+
+def check_locale_paint(page,width,height,dest=None):
+    minimum=100.0
+    for scale in (100,200):
+        set_text_scale(page,scale)
+        for language in ("zh-CN","en"):
+            lang=verify_control(controls(page),"[data-locale-select]")
+            lang.select_option(language)
+            expect(page.locator("html")).to_have_attribute("lang",language)
+            for selected_region in ("zh-CN","en-US","en-GB"):
+                region=verify_control(controls(page),"[data-region-select]")
+                region.select_option(selected_region)
+                scope=controls(page)
+                for name,selector,value in (("language","[data-locale-select]",language),
+                    ("region","[data-region-select]",selected_region)):
+                    control=verify_control(scope,selector)
+                    expect(control).to_have_value(value)
+                    label=(width,height,scale,language,selected_region,name)
+                    sample=dest/f"locale-paint-{width}-{scale}-{language}-{selected_region}-{name}.png" if dest else None
+                    minimum=min(minimum,painted_locale_value(control,label,sample))
+    set_text_scale(page,100)
+    # Home/End perform real native keyboard selection without a scripted
+    # component replacing the browser's control.
+    for selector,first,last in (("[data-locale-select]","zh-CN","en"),
+      ("[data-region-select]","zh-CN","en-GB")):
+        for key,value in (("Home",first),("End",last)):
+            control=verify_control(controls(page),selector)
+            control.focus();expect(control).to_be_focused();control.press(key)
+            if selector=="[data-locale-select]":
+                expect(page.locator("html")).to_have_attribute("lang",value)
+            expect(verify_control(controls(page),selector)).to_have_value(value)
+    if width>1000:
+        # Follow the natural tab order in both directions through the genuine
+        # controls, then measure the actual keyboard indicator against the rail.
+        scope=controls(page)
+        lang=verify_control(scope,"[data-locale-select]")
+        region=verify_control(scope,"[data-region-select]")
+        lang.focus();page.keyboard.press("Tab")
+        focus_ratio=painted_rail_focus(page,region,(width,height,"region"),
+          dest/f"locale-focus-{width}-region.png" if dest else None)
+        page.keyboard.press("Shift+Tab")
+        focus_ratio=min(focus_ratio,painted_rail_focus(page,lang,(width,height,"language"),
+          dest/f"locale-focus-{width}-language.png" if dest else None))
+        print(f"PASS {width}x{height}: Tab/Shift+Tab painted focus >= {focus_ratio:.2f}:1",flush=True)
+    if width>1000 and page.context.browser.browser_type.name=="chromium":
+        page.emulate_media(forced_colors="active")
+        try:
+            assert page.evaluate("matchMedia('(forced-colors:active)').matches")
+            for selector in ("[data-locale-select]","[data-region-select]"):
+                assert verify_control(controls(page),selector).evaluate("e=>getComputedStyle(e).appearance")== "auto"
+        finally:page.emulate_media(forced_colors="none")
+    dismiss(page)
+    print(f"PASS {width}x{height}: all language/region values, normal/200% actual painted contrast >= {minimum:.2f}:1, native keyboard",flush=True)
 
 def dismiss(page):
     if page.locator(".workspace-menu").is_visible() and page.locator(".workspace-menu").evaluate("e=>e.open"):
@@ -130,6 +249,7 @@ def check(browser,origin,dest=None):
             data=context.request.get(origin+path).json()["item"]
             assert data["name"]=="保留原名 / Camera" and data["purchased_on"]=="2026-09-12"
             assert {e["kind"] for e in data["events"]}=={"维修","Repair"}
+            check_locale_paint(page,width,height,dest)
             assert not errors,(width,errors)
             print(f"PASS {width}x{height}: native controls, real saved record, retained search and source values",flush=True)
         finally:context.close()

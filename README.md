@@ -6,7 +6,7 @@
 
 **把小票、保修期限和维修记录放回同一件物品。** 当相机需要维修时，找到原始凭证，勾选这次要给维修方看的资料；换机转手时，只交给下一位买家你选中的内容。
 
-[下载正式版](https://github.com/W-SING-HUNG/Foliorill/releases/latest) · [本机运行](#本机运行) · [部署到自己的服务器](docs/deployment.md) · [2.0.0 发行说明](docs/releases/v2.0.0.md) · [MIT 许可](LICENSE)
+[下载正式版](https://github.com/W-SING-HUNG/Foliorill/releases/latest) · [本机运行](#本机运行) · [部署到自己的服务器](docs/deployment.md) · [2.0.1 发行说明](docs/releases/v2.0.1.md) · [MIT 许可](LICENSE)
 
 ![桌面工作台：按物品整理凭证、保修期限和售后记录](docs/media/workspace.jpg)
 

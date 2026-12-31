@@ -1,5 +1,6 @@
 """Verify a lost spreadsheet-import receipt cannot cause a duplicate write."""
 import os
+from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -138,6 +139,79 @@ def long_list_confirmation(browser, origin):
     ctx.close()
 
 
+def serial_identity_roundtrip(browser, origin):
+    ctx=user(browser,origin)
+    page=ctx.new_page()
+    page.goto(origin+"/import")
+    head="物品名称,品牌,型号,购买日期,序列号"
+    row="随身投影仪,山间,X,2025-06-01,"
+    preview(page,"\n".join([head,row+"A-45588",row+"B-45588",row+"Ｂ‐４５５８８",row]))
+    expect(page.locator("#save")).to_have_text("确认导入 2 件")
+    expect(page.locator("#rows tr").nth(2)).to_contain_text("与第 3 行相似")
+    expect(page.locator("#rows tr").nth(3)).to_contain_text("与第 2 行相似")
+    expect(page.locator("#rows")).not_to_contain_text("A-45588")
+    page.locator("#save").click()
+    expect(page.locator("#done-title")).to_have_text("已导入 2 件物品")
+    own=ctx.request.get(origin+"/api/items").json()["items"]
+    assert len(own)==2 and all("serial" not in item for item in own)
+    assert {ctx.request.get(origin+"/api/items/"+item["id"]).json()["item"]["serial"] for item in own}=={"A-45588","B-45588"}
+    page.goto(origin+"/import")
+    with page.expect_download() as event: page.locator("#export-inventory").click()
+    content=Path(event.value.path()).read_bytes()
+    file={"name":"物品清单.csv","mimeType":"text/csv","buffer":content}
+    page.locator("#file").set_input_files(file)
+    expect(page.locator("#summary")).to_contain_text("2 行相似")
+    expect(page.locator("#save")).to_be_disabled()
+    new=user(browser,origin); fresh=new.new_page()
+    fresh.goto(origin+"/import"); fresh.locator("#file").set_input_files(file)
+    expect(fresh.locator("#save")).to_have_text("确认导入 2 件")
+    fresh.locator("#save").click()
+    expect(fresh.locator("#done-title")).to_have_text("已导入 2 件物品")
+    copied=new.request.get(origin+"/api/items").json()["items"]
+    assert {new.request.get(origin+"/api/items/"+item["id"]).json()["item"]["serial"] for item in copied}=={"A-45588","B-45588"}
+    # Cross-page references use spreadsheet row numbers, including blank rows.
+    fresh.goto(origin+"/import")
+    lines=["物品名称,序列号","","记录夹,Z-1234",*[f"编号 {n}," for n in range(30)],"记录夹,Z-1234"]
+    preview(fresh,"\n".join(lines));fresh.locator("#next").click()
+    ref=fresh.get_by_role("button",name="查看相似的第 3 行")
+    expect(ref).to_be_visible();ref.focus();fresh.keyboard.press("Enter")
+    expect(fresh.locator("#import-item-3")).to_be_focused()
+    expect(fresh.locator("#import-item-3")).to_contain_text("第 3 行 · 尾号 1234")
+    expect(fresh.locator("#rows")).not_to_contain_text("Z-1234")
+    fresh.goto(origin+"/import")
+    preview(fresh,"物品名称,币种,实付金额\n键盘,rmb,1280\n书架,NQQ,18\n台灯,CNY,99")
+    expect(fresh.locator("#save")).to_have_text("确认导入 2 件")
+    expect(fresh.locator("#rows tr").nth(1)).to_contain_text("币种不受支持")
+    fresh.locator("#save").click();expect(fresh.locator("#done-title")).to_have_text("已导入 2 件物品")
+    saved={r["name"]:r for r in new.request.get(origin+"/api/items").json()["items"]}
+    assert saved["键盘"]["currency"]==saved["台灯"]["currency"]=="CNY" and "书架" not in saved
+    new.close();ctx.close()
+
+
+def large_review_rows(browser,origin):
+    # Parsing a large file and remapping columns use separate worker messages.
+    # Blank sheet rows still count in a reference on either side of a chunk.
+    import csv,io
+    titles="物品名称 分类 品牌 型号 购买日期 退货截止日 保修截止日 商家 币种 实付金额 序列号 备注 归档时间 清单格式".split()
+    stream=io.StringIO();writer=csv.writer(stream);writer.writerow(titles);writer.writerow([])
+    for n in range(301):
+        name="样本文件夹" if n in (0,300) else f"工具 {n}"
+        serial="ABC-1000" if n in (0,300) else ""
+        writer.writerow([name,"","","","","","","","CNY","",serial,"纸"*200,"","Foliorill CSV 1"])
+    payload=stream.getvalue().encode("utf-8")
+    assert len(payload)>128*1024
+    c=user(browser,origin);p=c.new_page();p.goto(origin+"/import")
+    p.locator("#file").set_input_files({"name":"清单.csv","mimeType":"text/csv","buffer":payload})
+    expect(p.locator("#save")).to_have_text("确认导入 300 件")
+    p.locator("#mapping-details summary").click()
+    p.get_by_role("combobox",name="选择「分类」的对应字段").select_option("")
+    expect(p.locator("#mapping-count")).to_contain_text("1 列跳过")
+    for _ in range(10):p.locator("#next").click()
+    p.get_by_role("button",name="查看相似的第 3 行").click()
+    expect(p.locator("#import-item-3")).to_be_focused()
+    c.close()
+
+
 if __name__=="__main__":
     engine=os.environ.get("FOLIORILL_BROWSER_ENGINE","chromium")
     with isolated_server() as origin, sync_playwright() as pw:
@@ -148,5 +222,7 @@ if __name__=="__main__":
             interrupted_second_batch(browser,origin)
             reject_before_write(browser,origin)
             long_list_confirmation(browser,origin)
+            serial_identity_roundtrip(browser,origin)
+            large_review_rows(browser,origin)
         finally: browser.close()
     print(f"PASS · {engine}: lost, incomplete and stalled import replies, original-batch confirmation, editable rejected rows")

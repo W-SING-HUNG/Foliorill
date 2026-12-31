@@ -13,6 +13,7 @@ import zipfile
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from html import escape
+from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -274,15 +275,20 @@ def csvstr(rows):
     return "\ufeff"+f.getvalue()
 
 def text(x): return escape(str(x if x is not None else ""),quote=True)
+_REPORT = json.loads(Path(__file__).with_name("item_report_layout.json").read_text("utf-8"))
+_REPORT_HTML = "\n".join(_REPORT["document"])
+_REPORT_FIELDS = re.compile(r"\{\{(name|date|style|metadata|events|attachments)\}\}")
+
 def report_html(item,files):
     def dl(pairs):
         return "".join("<div><dt>"+text(key)+"</dt><dd>"+text(value)+"</dd></div>" for key,value in pairs if value is not None and value!="")
     metadata=dl((lab,item.get(key)) for key,lab in META.items())
     events="".join("<li><time>"+text(e.get("date"))+"</time><b>"+text(e.get("title"))+"</b><p>"+text(e.get("notes"))+"</p></li>" for e in item.get("events",[])) or "<li>尚未记录售后事件</li>"
     attachments="".join('<li><a href="'+text(url)+'">'+text(label)+'</a></li>' for url,label in files) or "<li>尚无凭证</li>"
-    return ("""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'"><title>售后资料 · 物续笺</title><style>
-*{box-sizing:border-box}body{max-width:940px;margin:0 auto;padding:clamp(24px,6vw,70px);color:#183b31;background:#faf9f3;font:16px/1.6 system-ui,sans-serif}header{border-bottom:1px solid #bbc8ba;padding-bottom:24px}small,time,dt{color:#50635a}h1{font-size:clamp(30px,5vw,52px);line-height:1.15;overflow-wrap:anywhere}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px}dl>div,li{padding:12px;border-bottom:1px solid #d7ded4;break-inside:avoid}dd,p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}ul{padding:0;list-style:none}b{display:block}a{color:#234e33}section{margin-top:34px}@media print{body{background:white;padding:0;color:#111}}</style><header><small>FOLIORILL / 物续笺</small><h1>"""
-    +text(item["name"])+"</h1><p>售后资料 · 整理于 "+text(now().date())+"</p></header><main><section><h2>物品档案</h2><dl>"+metadata+"</dl></section><section><h2>售后记录</h2><ul>"+events+"</ul></section><section><h2>随附凭证</h2><ul>"+attachments+"</ul></section></main></html>")
+    parts = {"name":text(item["name"]),"date":text(now().date()),"style":"\n".join(_REPORT["css"]),
+             "metadata":metadata,"events":events,"attachments":attachments}
+    return _REPORT_FIELDS.sub(lambda m: parts[m.group(1)], _REPORT_HTML)
+
 
 # Keep temporary files bounded until the response finishes, even on disconnect.
 _export_lock=threading.Lock()

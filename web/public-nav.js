@@ -20,25 +20,9 @@
     .finally(()=>clearTimeout(t));
 })();
 
-(() => {
-  const menu=document.querySelector(".overview-menu");
-  if(!menu)return;
-  const summary=menu.querySelector("summary");
-  menu.addEventListener("focusout",event=>{
-    if(menu.open&&event.relatedTarget&&!menu.contains(event.relatedTarget))menu.open=false;
-  });
-  menu.addEventListener("toggle",()=>summary?.setAttribute("aria-label",menu.open?"关闭产品导航":"打开产品导航"));
-  document.addEventListener("pointerdown",event=>{
-    if(menu.open&&!menu.contains(event.target))menu.open=false;
-  });
-  document.addEventListener("keydown",event=>{
-    if(event.key==="Escape"&&menu.open){
-      menu.open=false;summary?.focus();event.preventDefault();
-    }
-  });
-  menu.addEventListener("click",event=>{
-    if(event.target.closest(".overview-menu-panel a"))menu.open=false;
-  });
-  const compact=matchMedia("(max-width:760px)");
-  compact.addEventListener("change",()=>{menu.open=false});
-})();
+const productNavigation = document.querySelector(".overview-menu");
+if (productNavigation) {
+  import("./disclosure-nav.js")
+    .then(({mountNavigation}) => mountNavigation(productNavigation, "产品导航"))
+    .catch(() => {}); // Native disclosure and links remain usable without enhancement.
+}

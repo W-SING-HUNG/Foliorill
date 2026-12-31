@@ -919,3 +919,8 @@
   .workspace-shell .case-purpose > div {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
   .workspace-shell .case-purpose span {padding:8px 12px;min-height:48px;}
 }
+
+/* Original checks stay within reach without changing the disclosure selection. */
+.workspace-shell .case-file-choice .case-peek {min-inline-size:44px;min-block-size:44px;}
+.case-file-message {margin:.4rem 0 0;color:var(--muted);font-size:.85rem;overflow-wrap:anywhere;}
+.case-file-message:empty {margin:0;}

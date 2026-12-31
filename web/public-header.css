@@ -60,14 +60,19 @@
   @media(max-width:760px) {
     .topbar .nav-inner nav,.product-overview .nav-inner nav{gap:8px}
     .topbar .nav-inner nav>.wide-nav{display:none}
-    .topbar .nav-inner nav .overview-menu{display:block;position:relative}
+    /* Anchor to the full masthead grid, not the trigger between other actions.
+       This keeps the panel within the same gutters from its very first frame. */
+    .topbar .nav-inner,.product-overview .nav-inner{position:relative}
+    .topbar .nav-inner nav .overview-menu{display:block;position:static}
     .topbar .overview-menu summary,.product-overview .overview-menu summary{
       display:grid;place-items:center;list-style:none;cursor:pointer;width:44px;height:44px;min-width:44px;min-height:44px;
       border:1px solid #c7d3c4;background:#edf1e8;color:#325b46;border-radius:7px;touch-action:manipulation;
     }
     .topbar .overview-menu summary::-webkit-details-marker{display:none}
     .topbar .overview-menu-panel,.product-overview .overview-menu-panel{
-      position:absolute;right:0;top:calc(100% + 8px);min-width:152px;
+      position:absolute;right:0;top:calc(100% + 8px);width:min(218px,100%);min-width:0;
+      max-height:calc(100dvh - var(--site-header-height) - 20px);
+      overflow:auto;overscroll-behavior:contain;
       display:grid;z-index:30;padding:4px;border-radius:9px;border:1px solid #cbd7c7;
       background:#fffefa;box-shadow:0 12px 28px -12px #234b3c66;
     }

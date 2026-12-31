@@ -1896,7 +1896,7 @@ dialog[open] {
 @keyframes archive-dialog-in {
   from {
     opacity: 0.5;
-    transform: translateY(7px) scale(0.99);
+    transform: translateY(7px);
   }
   to {
     opacity: 1;

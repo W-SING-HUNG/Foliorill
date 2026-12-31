@@ -83,7 +83,7 @@ dialog[open]{animation:dialog-in 220ms var(--import-ease) both}dialog::backdrop{
 @keyframes ledger-line{from{transform:scaleX(.25);opacity:.2}to{transform:scaleX(1);opacity:.7}}
 @keyframes signal-in{from{opacity:.35;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
 @keyframes check-in{from{stroke-dashoffset:28}to{stroke-dashoffset:0}}
-@keyframes dialog-in{from{opacity:.25;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
+@keyframes dialog-in{from{opacity:.25;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media(max-width:760px){.head-inner,main{width:calc(100% - 34px)}.intro{grid-template-columns:1fr}.pipeline{max-width:100%;padding:15px 17px}.pipeline-visual{grid-template-columns:1fr .3fr 1fr .3fr 1fr}.flow-doc,.flow-check,.flow-archive{height:68px}.flow-check svg,.flow-archive svg{height:33px}.steps{margin-top:24px}.sources{grid-template-columns:1fr;gap:16px}.pick-zone{min-height:246px}.section-title{align-items:flex-start;flex-wrap:wrap}.mapping{grid-template-columns:repeat(2,minmax(0,1fr))}.steps li{font-size:12px;gap:4px}.steps b{width:23px;height:23px;font-size:10px}.finish{flex-wrap:wrap}.finish small{flex-basis:100%}#edit-fields{grid-template-columns:1fr}.export-box{align-items:flex-start;flex-direction:column}.export-box a{width:100%}.pages{gap:5px}.review-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:390px){.logo small{display:none}.head-inner,main{width:calc(100% - 26px)}.back{font-size:13px}.pipeline-title{font-size:12px}.flow-connector i{width:2px;height:2px}.steps li{font-size:11px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.flow-doc,.flow-check,.flow-archive,.sheet-icon,.back span{transform:none!important}}
@@ -238,3 +238,9 @@ main{padding-block:28px 46px}
   .workspace-shell .review-metrics>div {display:grid;gap:2px;justify-items:start;padding:6px;}
   .workspace-shell .review-metrics small {font-size:12px;line-height:1.25;}
 }
+
+/* Reference the source row when two records need a closer look. */
+.row-identity{display:block;color:var(--muted);font-size:12px;font-weight:500;line-height:1.5;margin-top:3px;overflow-wrap:anywhere}
+.row-crosslink{border:1px solid #ac9254;font-family:inherit;text-decoration:underline;text-underline-offset:3px;min-height:var(--target-compact);cursor:pointer}
+.row-crosslink:disabled{cursor:default}
+td[id^="import-item-"]:focus{outline:2px solid var(--brand);outline-offset:-2px}

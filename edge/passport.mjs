@@ -1,3 +1,4 @@
+import layout from "../app/item_report_layout.json" with {type:"json"};
 import {itemDetail,readOriginal,checkOriginalHead} from "./items.mjs";
 import {zipStream} from "./archive.mjs";
 import {serviceKit} from "./service-kit.mjs";
@@ -24,7 +25,8 @@ function report(i,entries){
   const m=Object.entries(metaLabels).filter(([k])=>i[k]!==null&&i[k]!==undefined&&i[k]!=="").map(([k,v])=>"<div><dt>"+esc(v)+"</dt><dd>"+esc(i[k])+"</dd></div>").join("");
   const events=i.events.map(e=>"<li><time>"+esc(e.date)+"</time><b>"+esc(e.title)+"</b><p>"+esc(e.notes)+"</p></li>").join("")||"<li>尚未记录售后事件</li>";
   const files=entries.map(x=>'<li><a href="'+esc(x.path.split("/").map(encodeURIComponent).join("/"))+'">'+esc(x.name)+'</a></li>').join("")||"<li>尚无凭证</li>";
-  return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; base-uri &#39;none&#39;"><title>售后资料 · 物续笺</title><style>*{box-sizing:border-box}body{max-width:900px;margin:0 auto;padding:clamp(20px,6vw,64px);font:16px/1.6 system-ui;color:#1b3a30;background:#faf9f3}h1{line-height:1.15;font-size:clamp(30px,5vw,52px);overflow-wrap:anywhere}dt,time,small{color:#51615a}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}dl>div,li{padding:10px 0;border-bottom:1px solid #d5dbd0}dd,p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}ul{list-style:none;padding:0}b{display:block}a{color:#244b30}@media print{body{background:white;padding:0}}</style><header><small>FOLIORILL / 物续笺</small><h1>'+esc(i.name)+'</h1><p>售后资料 · 整理于 '+new Date().toISOString().slice(0,10)+'</p></header><h2>物品档案</h2><dl>'+m+'</dl><h2>售后记录</h2><ul>'+events+'</ul><h2>随附凭证</h2><ul>'+files+'</ul></html>';
+  const parts={name:esc(i.name),date:new Date().toISOString().slice(0,10),style:layout.css.join("\n"),metadata:m,events,attachments:files};
+  return layout.document.join("\n").replace(/\{\{(name|date|style|metadata|events|attachments)\}\}/g,(_,key)=>parts[key]);
 }
 function subsOrigin(env){
   if(String(env.FOLIORILL_CALENDAR_SUBSCRIPTIONS||"")!=="1")return "";

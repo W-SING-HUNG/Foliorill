@@ -273,19 +273,28 @@ export function mountServiceSheet({
           .join("") +
         "</div>"
       : '<p class="case-note">物品名称已列入资料单。需要品牌或保修日期时，可先在物品档案中补充。</p>';
-    const fileChoice = (f) =>
-      '<div class="case-file-choice">' +
-      choice("attachment_ids", f.id, f.name, bytes(f.size), state) +
-      (["image/jpeg", "image/png", "image/webp"].includes(f.mime)
-        ? '<button type="button" class="case-peek" data-file="' +
-          html(f.id) +
-          '" aria-label="查看凭证：' +
-          html(f.name) +
-          '">' +
-          icon("eye") +
-          "<span>查看</span></button>"
-        : "") +
-      "</div>";
+    const fileNames = new Map();
+    for (const file of files) {
+      if (!fileNames.has(file.name)) fileNames.set(file.name, []);
+      fileNames.get(file.name).push(file.id);
+    }
+    const checkNames = (f) => {
+      const ids = fileNames.get(f.name), order = ids.indexOf(f.id) + 1;
+      return ids.length === 1
+        ? { tag: "", downloadName: f.name }
+        : { tag: "同名 " + order + "/" + ids.length, downloadName: order + "-" + f.name };
+    };
+    const fileChoice = (f) => {
+      const { tag: duplicate } = checkNames(f);
+      const meta = [duplicate, bytes(f.size)].filter(Boolean).join(" · ");
+      const action = f.mime === "application/pdf" ? "下载核对" : "查看";
+      const label = [action + "凭证：" + f.name, duplicate].filter(Boolean).join("，");
+      return '<div class="case-file-choice">' +
+        choice("attachment_ids", f.id, f.name, meta, state) +
+        '<button type="button" class="case-peek" data-file="' + html(f.id) +
+        '" aria-label="' + html(label) + '">' + icon(f.mime === "application/pdf" ? "download" : "eye") +
+        "<span>" + action + "</span></button></div>";
+    };
     main.innerHTML =
       '<div class="case-work" data-view="' +
       view +
@@ -336,7 +345,9 @@ export function mountServiceSheet({
       (files.length
         ? '<div class="case-files">' +
           files.map(fileChoice).join("") +
-          '</div><p class="case-note">勾选的原文件会放入资料包。</p>'
+          '</div><p class="case-note">' +
+          (files.some(f => f.mime === "application/pdf") ? 'PDF 可先下载打开核对。' : '') +
+          '只有勾选的原文件会放入资料包。</p><p class="case-file-message" role="status" aria-live="polite" aria-atomic="true"></p>'
         : '<p class="case-note">这件物品还没有上传凭证。</p>') +
       '<h3 class="case-sub">相关记录 <span>' +
       events.length +
@@ -499,6 +510,33 @@ export function mountServiceSheet({
         if (b.dataset.file) {
           const file = files.find((f) => f.id === b.dataset.file);
           if (!file) return;
+          if (file.mime === "application/pdf") {
+            if (b.getAttribute("aria-busy") === "true") return;
+            const messageNode = work.querySelector(".case-file-message");
+            const { downloadName: filename } = checkNames(file);
+            b.setAttribute("aria-busy", "true");
+            messageNode.textContent = "正在读取 " + filename + "…";
+            try {
+              const blob = await api("/api/items/" + encodeURIComponent(item.id) +
+                "/attachments/" + encodeURIComponent(file.id),
+                { download: "pdf", headers: { Accept: "application/pdf" } });
+              if (!stillCurrent() || signal.aborted) return;
+              const url = URL.createObjectURL(blob), link = document.createElement("a");
+              link.href = url;
+              link.download = filename;
+              document.body.append(link);
+              link.click();
+              link.remove();
+              setTimeout(() => URL.revokeObjectURL(url), 60000);
+              messageNode.textContent = "已发起下载：" + filename + "。";
+            } catch (err) {
+              if (stillCurrent() && !signal.aborted)
+                messageNode.textContent = err.message || "暂时无法下载此原件，请重试。";
+            } finally {
+              b.removeAttribute("aria-busy");
+            }
+            return;
+          }
           const seq = ++previewSequence;
           light.querySelector("h2").textContent = file.name;
           const frame = light.querySelector(".case-image-frame");

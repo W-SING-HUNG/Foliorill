@@ -148,6 +148,43 @@ def run(browser,origin,gate):
         ctx.close()
 
 
+def offline_item_archive(browser,origin):
+    # Open the real portable document without the app or a network connection.
+    context=browser.new_context(accept_downloads=True)
+    try:
+        api=context.request
+        assert api.post(origin+"/api/auth/register",data={"name":"林禾","email":f"portable-{uuid4().hex}@example.test","password":"Private sample phrase 2026!"}).ok
+        name="便携相机 {{attachments}}"
+        item=api.post(origin+"/api/items",data={"name":name,"model":"P-01","serial":"ID-"+"9876543210"*12}).json()["item"]
+        path=origin+"/api/items/"+item["id"]
+        title="ServiceOrderRepairNumber"+"0123456789"*7
+        filename="ElectronicReceipt20261231"+"1234567890"*7+".pdf"
+        blob=b"%PDF-1.4\nPortable sample\n%%EOF"
+        assert api.post(path+"/events",data={"title":title,"kind":"维修","date":"2026-12-30"}).ok
+        assert api.post(path+"/attachments",multipart={"file":{"name":filename,"mimeType":"application/pdf","buffer":blob}}).ok
+        response=api.get(path+"/export.zip");assert response.ok
+        with TemporaryDirectory() as temp,zipfile.ZipFile(io.BytesIO(response.body())) as z:
+            report=Path(temp)/"index.html";report.write_bytes(z.read("index.html"))
+            page=context.new_page();urls=[];page.on("request",lambda req:urls.append(req.url))
+            page.route("http://**/*",lambda r:r.abort());page.route("https://**/*",lambda r:r.abort())
+            page.goto(report.as_uri())
+            expect(page.get_by_role("heading",name=name)).to_be_visible()
+            expect(page.locator("li b")).to_have_text(title)
+            link=page.get_by_role("link",name=filename);expect(link).to_be_visible()
+            from urllib.parse import unquote
+            assert z.read(unquote(link.get_attribute("href")))==blob
+            for width,height in ((320,650),(390,844),(820,1180),(1440,900)):
+                page.set_viewport_size({"width":width,"height":height})
+                for media in ("screen","print"):
+                    page.emulate_media(media=media)
+                    assert page.evaluate("""() => document.documentElement.scrollWidth<=innerWidth+1 &&
+                        [...document.querySelectorAll('dd,li b,li a')].every(el=>{
+                          const box=el.getBoundingClientRect();
+                          return box.left>=-1&&box.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1;})"""),(width,media)
+            assert not any(u.startswith(("http:","https:")) for u in urls)
+    finally:context.close()
+
+
 if __name__=="__main__":
     with TemporaryDirectory() as t:
         gate=Path(t)/"mode"
@@ -157,3 +194,4 @@ if __name__=="__main__":
             exe=os.environ.get({"chromium":"CHROMIUM_EXECUTABLE","webkit":"WEBKIT_EXECUTABLE"}[engine])
             with getattr(pw,engine).launch(headless=True,**({"executable_path":exe} if exe else {})) as browser:
                 run(browser,origin,gate)
+                offline_item_archive(browser,origin)

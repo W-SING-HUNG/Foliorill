@@ -145,7 +145,6 @@ svg {
   line-height: 1.35;
   text-decoration: none;
   transition:
-    transform var(--motion-quick) var(--ease),
     background-color var(--motion-base) var(--ease),
     border-color var(--motion-base) var(--ease),
     box-shadow var(--motion-base) var(--ease);
@@ -156,7 +155,7 @@ svg {
   background: #f0f3e9;
 }
 .btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.985);
+  box-shadow: inset 0 2px 6px #163b332b;
 }
 .btn-primary {
   background: var(--brand);
@@ -307,3 +306,50 @@ svg {
 
 /* Input text remains legible even before a value is entered. */
 .field input::placeholder,.field textarea::placeholder,.input::placeholder {color:#596b5e;opacity:1;}
+
+/* The same compact directory opens on the public site and in the workspace. */
+@media screen {
+  :is(.topbar, .workspace-shell) details.nav-disclosure .nav-sheet {
+    box-sizing:border-box;width:min(218px,calc(100vw - 24px));min-width:0;
+    right:0;max-height:min(calc(100dvh - 84px),var(--nav-sheet-space,100dvh));
+    padding:6px;overflow:auto;overscroll-behavior:contain;scroll-padding:6px;
+    background:var(--surface);border:1px solid #bac9bd;border-radius:12px;
+    box-shadow:0 2px 4px #1c372812,0 16px 40px -16px #173a2c55;
+  }
+  :is(.topbar, .workspace-shell) details.nav-disclosure:not([open]) .nav-sheet {display:none}
+  .nav-disclosure .nav-sheet-caption {
+    display:flex;align-items:center;gap:10px;padding:6px 10px 8px;
+    font-size:12px;line-height:1.4;color:#526559;font-weight:650;
+  }
+  .nav-sheet-caption::after {content:"";flex:1;height:1px;background:var(--line)}
+  :is(.topbar, .workspace-shell) details.nav-disclosure .nav-sheet a {
+    min-height:46px;padding:7px 10px;display:flex;align-items:center;gap:10px;
+    font-size:14px;font-weight:560;line-height:1.45;color:var(--ink);
+    border-radius:7px;justify-content:flex-start;text-decoration:none;
+  }
+  :is(.topbar, .workspace-shell) details.nav-disclosure .nav-sheet a:is(:hover,:focus-visible) {background:#edf2e8;}
+  :is(.topbar, .workspace-shell) details.nav-disclosure .nav-sheet a[aria-current="page"] {
+    background:#e5eedf;color:var(--brand-strong);font-weight:690;
+  }
+  .nav-sheet a[aria-current="page"]::after {
+    content:"";margin-left:auto;width:7px;height:7px;flex:none;border:2px solid currentColor;border-radius:50%;
+  }
+  :is(.topbar, .workspace-shell) details.nav-disclosure[open] summary {
+    background:var(--brand);color:#fff;border-color:var(--brand);
+  }
+  :is(.topbar, .workspace-shell) details.nav-disclosure[open] summary svg {
+    opacity:0;
+  }
+  :is(.topbar, .workspace-shell) details.nav-disclosure summary {position:relative;}
+  .nav-disclosure summary::before,.nav-disclosure summary::after {
+    content:"";position:absolute;top:50%;left:50%;width:17px;height:1.75px;border-radius:2px;
+    background:currentColor;transform:translate(-50%,-50%);opacity:0;pointer-events:none;
+  }
+  .nav-disclosure[open] summary::before {transform:translate(-50%,-50%) rotate(45deg);opacity:1;}
+  .nav-disclosure[open] summary::after {transform:translate(-50%,-50%) rotate(-45deg);opacity:1;}
+  @media (prefers-reduced-motion:no-preference) {
+    .nav-disclosure summary svg,.nav-disclosure summary::before,.nav-disclosure summary::after {
+      transition:transform var(--motion-base) var(--ease),opacity var(--motion-quick);
+    }
+  }
+}

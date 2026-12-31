@@ -44,7 +44,7 @@ function mount(){
   if(hero){
     const parts=[...hero.querySelectorAll(".hero-copy>.kicker,.hero-copy>h1,.hero-copy>.intro,.hero-actions,.hero-promises")],delay=stagger(38);
     parts.forEach((el,i)=>play(el,[{transform:'translateY(9px)',opacity:.96},{transform:'translateY(0)',opacity:1}],{duration:460,delay:delay(i,parts.length)}));
-    play(hero.querySelector('.object-hero'),[{transform:'translateY(13px) scale(.99)',opacity:.97},{transform:'translateY(0) scale(1)',opacity:1}],{duration:590,delay:40,easing:'spring',spring:{visualDuration:.46,bounce:0}});
+    play(hero.querySelector('.object-hero'),[{transform:'translateY(13px)',opacity:.97},{transform:'translateY(0)',opacity:1}],{duration:590,delay:40,easing:'spring',spring:{visualDuration:.46,bounce:0}});
   }
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount,{once:true});else mount();

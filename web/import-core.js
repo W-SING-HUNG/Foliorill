@@ -1,4 +1,6 @@
 /** Spreadsheet migration helpers. No network or persistent storage. */
+import currencyCodes from "./currencies.json" with {type:"json"};
+const supportedCurrencies=new Set(currencyCodes);
 export const fields=[
   ["name","物品名称","商品名称,品名,名称,物品,商品,产品名称,name,item,product"],
   ["category","分类","类别,物品分类,category"],["brand","品牌","brand"],
@@ -35,8 +37,8 @@ export function parseSheet(raw){
   if(new TextEncoder().encode(raw).length>sizeCap)throw Error(versioned?"物续笺清单超过 40 MiB，请分开整理。":"普通表格最多 256 KiB，请拆成几批导入。");
   if(raw.includes("\x00"))throw Error("请另存为 UTF-8 CSV，或在表格里复制后粘贴。");
   let line=[],val="",quote=false,endQuote=false,row=1;
-  const all=[];function closeCell(){line.push(val);val="";endQuote=false;if(line.length>30)throw Error("最多支持 30 列，请仅保留需要导入的列。");}
-  function closeRow(){closeCell();if(line.some(x=>x.trim()))all.push(line);line=[];row++;
+  const all=[],positions=[];function closeCell(){line.push(val);val="";endQuote=false;if(line.length>30)throw Error("最多支持 30 列，请仅保留需要导入的列。");}
+  function closeRow(){closeCell();if(line.some(x=>x.trim())){all.push(line);positions.push(row);}line=[];row++;
     if(all.length>maxRows+1)throw Error("这类表格最多 "+maxRows+" 件物品，请拆分表格。");}
   for(let i=0;i<raw.length;i++){
     const ch=raw[i];
@@ -52,20 +54,20 @@ export function parseSheet(raw){
   closeRow();
   if(all.length<2)throw Error(versioned?"这份清单没有物品可以导入。":"表格需要一行表头和至少一行物品。");
   const [head,...list]=all;
-  for(let i=0;i<list.length;i++)if(list[i].length>head.length)throw Error(`第 ${i+2} 行比表头多出字段，请检查分隔符或引号。`);
+  for(let i=0;i<list.length;i++)if(list[i].length>head.length)throw Error(`第 ${positions[i+1]} 行比表头多出字段，请检查分隔符或引号。`);
   if(versioned&&list.every(r=>r.length===head.length&&r.at(-1)==="Foliorill CSV 1")){
     const unescape=v=>{
       if(!v.startsWith("'"))return v;
       const rest=v.slice(1);
       return rest.startsWith("'")||/^[=+@-]/.test(rest.trimStart())||/^[\r\n\t]/.test(rest)?rest:v;
     };
-    return {headers:head.slice(0,-1).map(x=>x.trim()),data:list.map(r=>r.slice(0,-1).map(unescape)),exported:true};
+    return {positions:positions.slice(1),headers:head.slice(0,-1).map(x=>x.trim()),data:list.map(r=>r.slice(0,-1).map(unescape)),exported:true};
   }
   if(versioned)throw Error("物续笺清单的格式标记不完整。可恢复原始导出文件，或删除「清单格式」列后作为普通表格导入。");
-  return {headers:head.map(x=>x.trim()),data:list,exported:false};
+  return {positions:positions.slice(1),headers:head.map(x=>x.trim()),data:list,exported:false};
 }
 const textMax={name:160,category:48,brand:120,model:160,merchant:200,notes:8000,serial:180};
-const currencyNames={"人民币":"CNY","美元":"USD","欧元":"EUR","港币":"HKD","日元":"JPY","英镑":"GBP"};
+const currencyNames={"RMB":"CNY","人民币":"CNY","美元":"USD","欧元":"EUR","港币":"HKD","日元":"JPY","英镑":"GBP"};
 export function normalizeRow(raw){
   const value={},errors=[];
   for(const [key,label] of fields){
@@ -82,7 +84,8 @@ export function normalizeRow(raw){
       const dt=new Date(v);
       if(!iso||+iso[1]<1900||+iso[1]>9998||!Number.isFinite(dt.getTime())||dt.toISOString()!==v){errors.push("归档时间需为完整 UTC 时间，例如 2026-12-01T08:00:00.000Z；未归档请留空");continue;}
     }else if(key==="currency"){
-      v=currencyNames[v]||v.toUpperCase();if(!/^[A-Z]{3}$/.test(v))errors.push("币种请使用 CNY 等三字母代码");
+      v=v.toUpperCase();v=Object.hasOwn(currencyNames,v)?currencyNames[v]:v;
+      if(!supportedCurrencies.has(v))errors.push("币种不受支持，请使用 CNY、USD 等货币代码");
     }else if(key==="price"){
       if(/^\d{1,3}(,\d{3})+(\.\d{1,4})?$/.test(v))v=v.replaceAll(",","");
       if(!/^\d{1,12}(\.\d{1,4})?$/.test(v))errors.push("实付金额需为非负数字，不含货币符号");
@@ -96,16 +99,33 @@ export function normalizeRow(raw){
   return {value,errors};
 }
 export function signature(v){return JSON.stringify(["name","brand","model","purchased_on"].map(k=>fold(v[k])));}
-export function prepareRows(data,mapping){
-  return data.map((cells,i)=>{const raw={};mapping.forEach((key,col)=>{if(key)raw[key]=cells[col]??"";});return {num:i+2,raw,...normalizeRow(raw),selected:true,manual:false};});
+export function prepareRows(data,mapping,positions){
+  return data.map((cells,i)=>{const raw={};mapping.forEach((key,col)=>{if(key)raw[key]=cells[col]??"";});return {num:positions?.[i]??i+2,raw,...normalizeRow(raw),selected:true,manual:false};});
 }
+// Compare complete labels within this sheet. Existing inventory summaries omit
+// serial numbers, so matching a library entry still requires manual review.
+const serialKey=v=>String(v??"").trim().normalize("NFKC").replace(/[ ‐‑‒–—-]/g,"").toUpperCase();
 export function markDuplicates(records,existing){
-  const already=new Set(existing.map(signature)),seen=new Map();
+  const already=new Set(existing.map(signature)),groups=new Map();
+  // Rows without a serial cannot prove a second physical item. Prefer an
+  // identified row even if an ambiguous one comes first in the sheet.
+  for(const r of records){
+    if(r.saved||r.errors.length)continue;
+    const k=signature(r.value),serial=serialKey(r.value.serial);
+    const g=groups.get(k)??{first:r.num,firstIdentified:null,bySerial:new Map(),count:0};
+    g.count++;
+    if(serial&&!g.bySerial.has(serial)){
+      g.bySerial.set(serial,r.num);g.firstIdentified??=r.num;
+    }
+    groups.set(k,g);
+  }
   for(const r of records){
     if(r.saved){r.selected=false;continue;}
-    const k=signature(r.value);
-    r.similar=already.has(k)?"档案内已有相似物品":seen.has(k)?`与第 ${seen.get(k)} 行相似`:"";
-    if(!r.errors.length)seen.set(k,seen.get(k)??r.num);
+    const k=signature(r.value),serial=serialKey(r.value.serial),g=groups.get(k);
+    const hit=serial?g?.bySerial.get(serial):(g?.firstIdentified??g?.first);
+    r.showIdentity=(g?.count??0)>1||already.has(k);
+    r.similarRow=!already.has(k)&&hit!=null&&hit!==r.num?hit:null;
+    r.similar=already.has(k)?"档案内已有相似物品":hit!=null&&hit!==r.num?`与第 ${hit} 行相似`:"";
     if(!r.manual)r.selected=!r.similar&&!r.errors.length;
   }
 }

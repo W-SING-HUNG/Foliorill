@@ -21,6 +21,7 @@ app/__init__.py
 app/account_mail.py
 app/auth.py
 app/db.py
+app/item_report_layout.json
 app/items.py
 app/main.py
 app/passport.py
@@ -57,6 +58,7 @@ docs/media/receipt-reader-mobile.jpg
 docs/media/receipt-reader-tablet.jpg
 docs/media/receipt-reader.jpg
 docs/media/serial-lookup.jpg
+docs/media/service-pdf-check-mobile.png
 docs/media/service-sheet-mobile.jpg
 docs/media/service-sheet-tablet-landscape.jpg
 docs/media/service-sheet-tablet-split.jpg
@@ -81,6 +83,7 @@ docs/releases/v1.6.1.md
 docs/releases/v1.6.2.md
 docs/releases/v1.6.3.md
 docs/releases/v1.7.0.md
+docs/releases/v1.7.1.md
 edge/archive.mjs
 edge/auth.mjs
 edge/index.mjs
@@ -130,7 +133,9 @@ tests/browser_import_receipts.py
 tests/browser_inventory_lifecycle.py
 tests/browser_motion_journey.py
 tests/browser_motion_runtime.py
+tests/browser_navigation_continuity.py
 tests/browser_passport_summary.py
+tests/browser_pdf_proof.py
 tests/browser_public.py
 tests/browser_public_alignment.py
 tests/browser_public_devices.py
@@ -187,11 +192,13 @@ web/backup.html
 web/backup.js
 web/case-sheet.css
 web/case-sheet.js
+web/currencies.json
 web/demo-journey.css
 web/demo.css
 web/demo.html
 web/demo.js
 web/design.css
+web/disclosure-nav.js
 web/folio-stages.css
 web/folio-stages.js
 web/guide.css

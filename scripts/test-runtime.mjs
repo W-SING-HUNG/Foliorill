@@ -93,6 +93,14 @@ assert.deepEqual((await a("GET",path+"/passes")).passes,[]);
 
 assert.match(await(await a('GET','/api/calendar.ics',undefined,200,true)).text(),/20320214/);
 const z=new Uint8Array(await(await a('GET',path+'/export.zip',undefined,200,true)).arrayBuffer());assert.equal(z[0],80);assert.equal(z[1],75);
+// The portable document uses the same layout as the self-hosted archive.
+const portable=spawnSync('python',['-c',`import io,sys,json,zipfile
+from pathlib import Path
+layout=json.loads(Path('app/item_report_layout.json').read_text(encoding='utf-8'))
+with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as doc:
+ html=doc.read('index.html').decode()
+ assert chr(10).join(layout['css']) in html and '<main>' in html and len([n for n in doc.namelist() if n.startswith('files/')])>0`],{input:z});
+assert.equal(portable.status,0,portable.stderr.toString());
 // Check the downloadable packet in the actual Worker, D1, and R2 runtime.
 const chosen=(await a('GET',path)).item;
 const selection={purpose:'repair',description:'快门偶发卡顿',request:'检查快门',fields:['model'],event_ids:[chosen.events[0].id],attachment_ids:[file.id],expected_updated_at:chosen.updated_at};

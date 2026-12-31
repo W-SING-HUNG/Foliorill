@@ -16,7 +16,7 @@ py -3.12 scripts/start.py
 python3.12 scripts/start.py
 ```
 
-The first launch creates its own environment and installs pinned dependencies. Future launches can run offline; use Ctrl+C to stop. Existing record data remains in `data/`. Docker and manual developer installation are described in the [English README](../README.en.md#run-locally).
+The first launch creates its own environment and installs pinned dependencies. Use Ctrl+C to stop; later launches from the same directory work offline. A newly extracted folder starts with an empty library. To upgrade an existing library, keep the original data directory and follow the [upgrade guide](deployment.md#从旧版本升级). Docker and manual developer installation are described in the [English README](../README.en.md#run-locally).
 
 Open [localhost:8000](http://127.0.0.1:8000). Choose **体验样例** (try the example) to work with a fictional camera. To keep your own records, choose **创建账户** (create an account), save the one-time recovery key, and open **我的物品** (my items). The public example is separate from your library.
 
@@ -32,7 +32,9 @@ For a compact archive, use the checksum for that archive. Extract only after the
 
 The local launcher uses your configured package source, not a global installation destination. If it reports a target, prefix or root set in a pip configuration file, disable file configuration for this launch: on macOS / Linux run `PIP_CONFIG_FILE=/dev/null python3.12 scripts/start.py`; on Windows open a fresh PowerShell, run `$env:PIP_CONFIG_FILE='nul'`, then `py -3.12 scripts/start.py`. Set `PIP_INDEX_URL` there if you need a specific mirror. Close the terminal afterward; no system configuration needs to change.
 
-## Six useful actions
+If setup was interrupted while creating the local package installer, run the same launch command again. Python restores the installer from its bundled files. If Python reports missing venv/ensurepip support, install the virtual-environment component for Python 3.12 and retry. First-time installation of the application dependencies still needs a package source. If the launcher instead reports setup already in progress, let the other launch finish. After a forced shutdown, check that no setup process is running before removing the named `setup.lock` file; leave your data directory untouched.
+
+## Everyday tasks
 
 | When | What to do |
 | --- | --- |
@@ -67,4 +69,4 @@ The self-hosted backup tool supports `create`, `verify`, and `restore`. It check
 - [Architecture and data boundaries](architecture.md)
 - [Third-party notices](../THIRD_PARTY.md) · [License](../LICENSE)
 
-For upgrades to 1.7.0 on Workers, keep the existing D1 and R2 bindings; apply pending migrations in order, including 0009 (original-file checksums) and 0010 (calendar time zones), before deploying the Worker. Existing subscriptions retain their original UTC offset. To follow daylight-saving changes, choose “使用本设备时区” (use this device’s time zone) in Foliorill, without replacing the link in your calendar app.
+For upgrades from releases earlier than 1.7.0 on Workers, keep the existing D1 and R2 bindings; apply pending migrations in order, including 0009 (original-file checksums) and 0010 (calendar time zones), before deploying the Worker. Existing subscriptions retain their original UTC offset. To follow daylight-saving changes, choose “使用本设备时区” (use this device’s time zone) in Foliorill, without replacing the link in your calendar app.

@@ -52,9 +52,4 @@ import * as motion from './public-motion.js';
   }
   controls.forEach((tab,i)=>{tab.addEventListener("click",()=>choose(i));tab.addEventListener("keydown",e=>{let n=null;if(e.key==="ArrowLeft")n=(i+2)%3;else if(e.key==="ArrowRight")n=(i+1)%3;else if(e.key==="Home")n=0;else if(e.key==="End")n=2;if(n!==null){e.preventDefault();choose(n,true)}})});
   choose(0,false,true);
-  const menu=document.querySelector(".overview-menu");
-  menu?.addEventListener("click",e=>{if(e.target.closest("a"))menu.open=false});
-  document.addEventListener("click",e=>{if(menu?.open&&!menu.contains(e.target))menu.open=false});
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&menu?.open){menu.open=false;menu.querySelector("summary").focus()}});
-
 })();

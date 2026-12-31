@@ -3913,11 +3913,15 @@ dialog[open] {
   #events .event-row:not(:last-child)::after {top:34px;bottom:-34px;}
 }
 
-.delete-review {border:1px solid var(--line);border-left:3px solid var(--danger);border-radius:8px;padding:13px 15px;background:var(--danger-bg);margin:10px 0;overflow-wrap:anywhere}
+.delete-review {border:1px solid var(--line);border-left:3px solid var(--danger);border-radius:8px;padding:13px 15px;background:var(--danger-bg);margin:10px 0;overflow-wrap:anywhere;min-inline-size:0;container:delete-review-panel / inline-size}
 .delete-review h3 {font-size:.95rem;margin:0 0 10px;color:var(--danger)}
 .delete-review dl {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:7px 14px;margin:0}
-.delete-review dt {color:var(--muted);font-size:.82rem}
-.delete-review dd {margin:0;white-space:pre-wrap;color:var(--ink)}
+.delete-review dt {color:var(--muted);font-size:.82rem;min-inline-size:0;overflow-wrap:anywhere}
+.delete-review dd {margin:0;white-space:pre-wrap;color:var(--ink);min-inline-size:0;overflow-wrap:anywhere}
+@container delete-review-panel (max-width:14rem) {
+  .delete-review dl {grid-template-columns:minmax(0,1fr);gap:5px;}
+  .delete-review dt:not(:first-child) {margin-block-start:7px;}
+}
 
 /* Service record editing uses the same measured field and action sizes as item entry. */
 #dialog:has(#modal-form[data-editor="event"]) {
@@ -3972,10 +3976,43 @@ dialog[open] {
   #modal-form[data-editor="event"] .dbody {padding-block:8px 12px;}
 }
 
-/* Sharing and destructive record confirmation are consequential actions. */
-.workspace-shell #modal-form:is([data-editor="share"],[data-editor="delete-record"]) .dfoot button {min-block-size:44px;min-inline-size:44px;}
+/* File and service-record confirmations retain the full user-entered text,
+   including long uninterrupted words. The revised record remains readable
+   before a separate, explicit destructive decision. */
+.workspace-shell #modal-form:is([data-editor="delete-file"],[data-editor="delete-record"]) .dbody {grid-template-columns:minmax(0,1fr);}
+.workspace-shell #modal-form:is([data-editor="delete-file"],[data-editor="delete-record"]) :is(.dbody > p,.dhead h2,.dhead .eyebrow) {min-inline-size:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;}
+.workspace-shell #modal-form:is([data-editor="delete-file"],[data-editor="delete-record"]) .dhead .eyebrow {overflow:visible;text-overflow:clip;}
+.workspace-shell #modal-form:is([data-editor="delete-file"],[data-editor="delete-record"]) .dfoot {flex-wrap:wrap;}
+.workspace-shell #modal-form:is([data-editor="delete-file"],[data-editor="delete-record"]) .dfoot button {max-width:100%;white-space:normal;overflow-wrap:anywhere;}
+.workspace-shell #modal-form:is([data-editor="delete-file"],[data-editor="delete-record"]) .dhead .icon-btn {min-inline-size:44px;min-block-size:44px;}
+@media screen and (any-pointer:coarse){
+  .workspace-shell #modal-form:is([data-editor="delete-file"],[data-editor="delete-record"]) .dhead .icon-btn {min-inline-size:48px;min-block-size:48px;}
+}
+@media (max-height:540px) {
+  .workspace-shell #modal-form:is([data-editor="delete-file"],[data-editor="delete-record"]) :is(.dhead,.dfoot) {padding-block:8px;}
+  .workspace-shell #modal-form:is([data-editor="delete-file"],[data-editor="delete-record"]) .dbody {padding-block:10px;}
+}
+
+
+/* Keep the generated handoff link's two actions fully accessible when the
+   translated labels need more room than a narrow dialogue can provide. */
+.workspace-shell .handoff-link-actions {flex-wrap:wrap;container:handoff-actions / inline-size;}
+.workspace-shell .handoff-link-actions .btn {
+  flex:0 1 auto;min-inline-size:44px;min-block-size:44px;max-inline-size:100%;
+  white-space:normal;overflow-wrap:anywhere;text-align:center;
+}
+.workspace-shell .handoff-link-actions .btn .ico {flex:none;}
+@container handoff-actions (max-width:20rem) {
+  .workspace-shell .handoff-link-actions .btn {flex-grow:1;}
+}
 @media screen and (any-pointer:coarse) {
-  .workspace-shell #modal-form:is([data-editor="share"],[data-editor="delete-record"]) .dfoot button {min-block-size:48px;min-inline-size:48px;}
+  .workspace-shell .handoff-link-actions .btn-primary {min-block-size:48px;min-inline-size:48px;}
+}
+
+/* Sharing and destructive record confirmation are consequential actions. */
+.workspace-shell #modal-form:is([data-editor="share"],[data-editor="delete-record"],[data-editor="delete-file"]) .dfoot button {min-block-size:44px;min-inline-size:44px;}
+@media screen and (any-pointer:coarse) {
+  .workspace-shell #modal-form:is([data-editor="share"],[data-editor="delete-record"],[data-editor="delete-file"]) .dfoot button {min-block-size:48px;min-inline-size:48px;}
 }
 
 /* The six section jumps retain one label per hit area. At enlarged text the
@@ -4117,6 +4154,16 @@ dialog[open] {
 .workspace-shell .record-state>div>span {min-width:0;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;}
 .workspace-shell .record-state .btn {flex:0 1 auto;max-width:100%;white-space:normal;overflow-wrap:anywhere;}
 .workspace-shell .record-search-meta {flex-wrap:wrap;}
+/* Long localized page controls need a complete reading line at larger text
+   sizes and narrow panels. Both record details and service selection mount
+   the same history control, so use its available width rather than device UA. */
+.workspace-shell [data-record-search] {container:record-search-panel / inline-size;min-inline-size:0;}
+@container record-search-panel (max-width:13.5rem) {
+  .workspace-shell .record-search-pages {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .workspace-shell .record-search-pages span {grid-column:1/-1;grid-row:1;text-align:center;white-space:normal;overflow-wrap:anywhere;}
+  .workspace-shell .record-search-pages button {grid-row:2;min-inline-size:44px;white-space:normal;overflow-wrap:anywhere;}
+}
+
 .workspace-shell .record-search-count {white-space:normal;overflow-wrap:anywhere;}
 @container record-document (max-width:14rem) {
   .workspace-shell .detail-hero {grid-template-columns:minmax(0,1fr);}

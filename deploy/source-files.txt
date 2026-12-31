@@ -58,6 +58,10 @@ docs/media/import.jpg
 docs/media/item-editor-mobile.jpg
 docs/media/item.jpg
 docs/media/login.jpg
+docs/media/material-location-mobile-en.png
+docs/media/material-location-mobile.png
+docs/media/material-search-en.png
+docs/media/material-search.png
 docs/media/ownership-stages.jpg
 docs/media/public-pass.jpg
 docs/media/receipt-collector-mobile.jpg
@@ -98,6 +102,7 @@ docs/releases/v1.8.0.md
 docs/releases/v1.9.0.md
 docs/releases/v2.0.0.md
 docs/releases/v2.0.1.md
+docs/releases/v2.1.0.md
 edge/archive.mjs
 edge/auth.mjs
 edge/i18n.mjs
@@ -129,6 +134,7 @@ locales/documents.json
 locales/import-core.json
 locales/import.json
 locales/item-editor.json
+locales/materials.json
 locales/pass.json
 locales/public.json
 locales/workspace.json
@@ -173,6 +179,8 @@ tests/browser_item_editor.py
 tests/browser_locale_service.py
 tests/browser_locale_transfer.py
 tests/browser_locale_workspace.py
+tests/browser_long_viewers.py
+tests/browser_material_lookup.py
 tests/browser_motion_journey.py
 tests/browser_motion_runtime.py
 tests/browser_navigation_continuity.py
@@ -223,6 +231,7 @@ tests/test_event_quota.py
 tests/test_items.py
 tests/test_lifecycle.py
 tests/test_locale_contract.py
+tests/test_material_lookup.py
 tests/test_passport.py
 tests/test_personal_archive.py
 tests/test_portability.py
@@ -280,6 +289,8 @@ web/localized/en/index.html
 web/localized/en/not-found.html
 web/localized/en/pass.html
 web/mark.svg
+web/material-lookup.css
+web/material-lookup.js
 web/motion-runtime.js
 web/not-found.html
 web/objects.svg

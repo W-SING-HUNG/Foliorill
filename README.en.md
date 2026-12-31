@@ -6,7 +6,7 @@
 
 **Keep receipts, warranty dates and repairs together, item by item.** When a camera needs a repair, find the original receipt and assemble the documents the shop needs. When you sell it, pass on only the information you choose.
 
-[Download the release](https://github.com/W-SING-HUNG/Foliorill/releases/latest) · [Run locally](#run-locally) · [Self-hosting guide](docs/deployment.en.md) · [2.0.1 release notes](docs/releases/v2.0.1.md) · [MIT license](LICENSE)
+[Download the release](https://github.com/W-SING-HUNG/Foliorill/releases/latest) · [Run locally](#run-locally) · [Self-hosting guide](docs/deployment.en.md) · [2.1.0 release notes](docs/releases/v2.1.0.md) · [MIT license](LICENSE)
 
 ![English service packet: a repair request, selected item details, and a live document preview](web/showcase/service-workspace-en.webp)
 
@@ -23,6 +23,7 @@ Prepare service packets, inventory CSVs, item reports and calendar files in the 
 | When you want to… | What to do |
 | --- | --- |
 | Record a purchase | Start with the item name. Add a model, merchant, price, serial number or deadline. Import CSV, TSV or a pasted spreadsheet. Full serial labels distinguish otherwise identical devices in the same sheet. |
+| Find a document or repair reference | Enter a term in the inventory search field and choose **Archive materials**. Filter by document or history and item status, then open the matching original or record in its item archive. |
 | Check an original | Open an image receipt, fit it to the window or zoom in on a model number. Download the original file at any time. |
 | Identify a device | In the inventory, choose **Serial lookup**. Enter the full serial or its last four characters to locate the matching active or archived item and its records. |
 | Catch a deadline | Find upcoming returns or warranties and export an ICS calendar. Installations that enable subscriptions also offer a private calendar feed. |
@@ -38,6 +39,14 @@ Prepare service packets, inventory CSVs, item reports and calendar files in the 
 In the inventory, choose **Serial lookup**. Enter the full serial or its final four characters, compare the model, seller, purchase date and archive state, then open the right documents and service history.
 
 ![Two records with a matching serial suffix, distinct sellers and purchase dates](docs/media/serial-lookup.jpg)
+
+### Find a file without remembering the item
+
+Enter an invoice filename, a repair reference or terms from a history entry, then choose **Archive materials**. Search active and archived items, and open the exact document or entry in its own record. Originals with the same filename in one item use matching, within-item numbers so you can check them separately.
+
+![Invoice results across item records, with matching numbers for same-name originals](docs/media/material-search-en.png)
+
+[See the exact document located on a phone](docs/media/material-location-mobile-en.png)
 
 ### A packet for the service desk
 

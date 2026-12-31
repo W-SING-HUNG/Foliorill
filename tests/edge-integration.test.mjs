@@ -32,6 +32,118 @@ function fixture(){
   }}
   return {client,native,env};
 }
+test("private material lookup uses exact owner scope, literal queries, ready originals and pagination",async()=>{
+  const {client,native}=fixture(),a=client(),b=client(),anon=client(),path="/api/items/lookup-materials",en={"X-Foliorill-Locale":"en"};
+  try{
+    const register=async(c,name)=>{const res=await c("POST","/api/auth/register",{name,email:name+"@example.test",password:"Synthetic materials testing 2027!"});assert.equal(res.status,201);return (await res.json()).user.id;};
+    const owner=await register(a,"material-owner"),other=await register(b,"material-other");
+    const item=async(c,name)=>(await (await c("POST","/api/items",{name,brand:"Field",merchant:"Camera shop",serial:"PRIVATE-SERIAL",notes:"PRIVATE-ITEM",purchased_on:"2026-03-04"})).json()).item;
+    const one=await item(a,"Camera"),old=await item(a,"Old camera"),stranger=await item(b,"Other household");
+    const bytes=new TextEncoder().encode("%PDF-1.4\n% synthetic document only\n%%EOF\n");
+    const file=async(c,iid,filename)=>{const form=new FormData();form.set("file",new Blob([bytes],{type:"application/pdf"}),filename);const r=await c("POST","/api/items/"+iid+"/attachments",form);assert.equal(r.status,201);return (await r.json()).item;};
+    const original=await file(a,one.id,"ECL-4972_%_invoice.pdf"),doc=original.attachments[0];
+    const oldFile=await file(a,old.id,"RV-2061.pdf");
+    assert.equal((await a("POST","/api/items/"+old.id+"/archive",{archived:true,expected_updated_at:oldFile.updated_at})).status,200);
+    await file(b,stranger.id,"ECL-4972_%_invoice.pdf");
+    const event=async(c,iid,title,notes,date="2026-04-02")=>{const r=await c("POST","/api/items/"+iid+"/events",{kind:"维修",title,notes,date});assert.equal(r.status,201);return (await r.json()).item;};
+    const withEntry=await event(a,one.id,"Repair order R-108","复位对焦导轨\nPRIVATE-HISTORY-ONLY"),entry=withEntry.events[0];
+    await event(b,stranger.id,"Other work","复位对焦导轨");
+    native.prepare("INSERT INTO item_attachments(id,item_id,name,mime,size,created_at,state) VALUES(?,?,?,?,?,?,?)").run("a".repeat(32),one.id,"staging-secret.pdf","application/pdf",23,"2026-04-02T11:00:00.000Z","staging");
+    const find=async(q,more={})=>{const r=await a("POST",path,{query:q,...more},en);assert.equal(r.status,200,await r.clone().text());assert.match(r.headers.get("Cache-Control"),/no-store/);return r.json();};
+    const ready=await find("ecl-4972 %_");assert.equal(ready.next_offset,null);assert.equal(ready.matches.length,1);
+    assert.deepEqual(ready.matches[0],{type:"attachment",id:doc.id,label:doc.name,date:null,kind:null,mime:doc.mime,size:doc.size,created_at:ready.matches[0].created_at,item:{id:one.id,name:one.name,brand:one.brand,model:one.model,merchant:one.merchant,purchased_on:one.purchased_on,archived_at:null,updated_at:withEntry.updated_at},matched_fields:["name"],duplicate:null});
+    assert.deepEqual((await find("ＥＣＬ－４９７２")).matches.map(r=>r.id),[doc.id]);
+    assert.deepEqual((await find("staging-secret")).matches,[]);
+    assert.deepEqual((await find("synthetic document only")).matches,[]);
+    assert.deepEqual((await find("RV-2061",{scope:"active"})).matches,[]);
+    assert.equal((await find("RV-2061",{scope:"archived"})).matches[0].item.id,old.id);
+    const result=await find("R-108 复位对焦导轨",{type:"event"});
+    assert.equal(result.matches.length,1);assert.equal(result.matches[0].id,entry.id);assert.equal(result.matches[0].date,"2026-04-02");
+    assert.deepEqual(result.matches[0].matched_fields,["title","notes"]);assert.equal(result.matches[0].duplicate,null);
+    assert.doesNotMatch(JSON.stringify(result),/PRIVATE-HISTORY-ONLY|PRIVATE-SERIAL|PRIVATE-ITEM/);
+    assert.deepEqual((await find("PRIVATE-SERIAL")).matches,[]);
+    assert.deepEqual((await find("R-108",{type:"attachment"})).matches,[]);
+    assert.equal((await anon("POST",path,{query:"R-108"},en)).status,401);
+    assert.deepEqual((await (await b("POST",path,{query:"R-108"},en)).json()).matches,[]);
+    assert.equal((await a("POST",path,{query:"R-108"},{...en,"X-Foliorill-Account-ID":other})).status,409);
+    const editResponse=await a("PATCH","/api/items/"+one.id+"/events/"+entry.id,{notes:"changed work details"},{"If-Match":'"'+withEntry.updated_at+'"'});
+    assert.equal(editResponse.status,200,await editResponse.clone().text());
+    const revision=(await editResponse.json()).item.updated_at;assert.notEqual(revision,withEntry.updated_at);
+    assert.deepEqual((await find("R-108 复位对焦导轨")).matches,[]);
+    const freshMatch=(await find("R-108 changed")).matches[0];assert.equal(freshMatch.id,entry.id);assert.equal(freshMatch.item.updated_at,revision);
+    assert.equal((await a("DELETE","/api/items/"+one.id+"/attachments/"+doc.id)).status,200);
+    assert.deepEqual((await find("ECL-4972")).matches,[]);
+    const fresh=(await(await a("GET","/api/items/"+one.id)).json()).item;
+    assert.equal((await a("DELETE","/api/items/"+one.id+"/events/"+entry.id,undefined,{"If-Match":'"'+fresh.updated_at+'"'})).status,200);
+    assert.deepEqual((await find("R-108")).matches,[]);
+    const ids=new Set();
+    for(let n=0;n<32;n++){
+      const title="Work "+n+" Q_%",saved=await event(a,one.id,title,"","2026-05-"+String(n%28+1).padStart(2,"0"));
+      ids.add(saved.events.find(e=>e.title===title).id);
+    }
+    await event(a,one.id,"Unrelated QXY","");
+    const first=await find("Q_%",{type:"event"}),last=await find("Q_%",{type:"event",offset:30});
+    assert.equal(first.matches.length,30);assert.equal(first.next_offset,30);assert.equal(last.matches.length,2);assert.equal(last.next_offset,null);
+    assert.deepEqual(new Set([...first.matches,...last.matches].map(r=>r.id)),ids);assert.deepEqual(await find("Q_%",{type:"event"}),first);
+    for(const body of [{query:""},{query:"a b c d e f g"},{query:"x".repeat(181)},{query:"R\n8"},{query:"R",type:"items"},{query:"R",scope:"recent"},{query:"R",offset:-1},{query:"R",offset:true},{query:"R",offset:99999},{query:"R",extra:1}])
+      assert.equal((await a("POST",path,body,en)).status,422,JSON.stringify(body));
+    assert.deepEqual((await find("' OR 1=1 --")).matches,[]);
+    const listing=await(await a("GET","/api/items")).json();
+    assert(listing.capabilities.material_lookup);assert(listing.items.every(i=>!["serial","notes","events","attachments"].some(k=>Object.hasOwn(i,k))));
+  }finally{native.close();}
+});
+
+test("materials distinguish equal-name originals across pages using detail order and only ready files",async()=>{
+  const {client,native}=fixture(),a=client(),b=client(),lookupPath="/api/items/lookup-materials",name="DUPE-Q-042.pdf";
+  try{
+    for(const [c,n] of [[a,"dupe-owner"],[b,"dupe-foreign"]])assert.equal((await c("POST","/api/auth/register",{name:n,email:n+"@example.test",password:"Synthetic materials testing 2027!"})).status,201);
+    const item=async(c,n)=>(await(await c("POST","/api/items",{name:n,serial:"PRIVATE-SERIAL",notes:"PRIVATE-ITEM"})).json()).item;
+    const primary=await item(a,"Primary camera"),other=await item(a,"Second camera"),foreign=await item(b,"Outside household");
+    const pdf=new TextEncoder().encode("%PDF-1.4\n% synthetic material\n%%EOF\n"),secondPDF=new TextEncoder().encode("%PDF-1.4\n% different material\n%%EOF\n");
+    assert.equal(pdf.length,secondPDF.length);assert.notDeepEqual(pdf,secondPDF);
+    const upload=async(c,iid,filename,payload=pdf)=>{const f=new FormData();f.set("file",new Blob([payload],{type:"application/pdf"}),filename);const r=await c("POST","/api/items/"+iid+"/attachments",f);assert.equal(r.status,201);return (await r.json()).item;};
+    const first=(await upload(a,primary.id,name)).attachments[0];
+    const second=(await upload(a,primary.id,name,secondPDF)).attachments.find(f=>f.id!==first.id);
+    const differentCase=(await upload(a,primary.id,"dupe-Q-042.pdf")).attachments.find(f=>f.name==="dupe-Q-042.pdf");
+    const otherDoc=(await upload(a,other.id,name)).attachments[0],foreignDoc=(await upload(b,foreign.id,name)).attachments[0];
+    const staging=crypto.randomUUID().replaceAll("-","");
+    native.prepare("INSERT INTO item_attachments(id,item_id,name,mime,size,created_at,state) VALUES(?,?,?,?,?,?,?)").run(staging,primary.id,name,"application/pdf",pdf.length,"2026-05-04T06:00:00.000Z","staging");
+    for(let n=0;n<29;n++)assert.equal((await a("POST","/api/items/"+primary.id+"/events",{kind:"维修",title:"Record DUPE-Q-042 "+n,date:"2026-05-04",notes:""})).status,201);
+    for(const id of [first.id,second.id])native.prepare("UPDATE item_attachments SET created_at=? WHERE id=?").run("2026-05-04T08:00:00.000Z",id);
+    for(const id of [differentCase.id,otherDoc.id])native.prepare("UPDATE item_attachments SET created_at=? WHERE id=?").run("2026-05-04T07:00:00.000Z",id);
+    native.prepare("UPDATE item_events SET created_at=? WHERE item_id=?").run("2026-05-04T12:00:00.000Z",primary.id);
+    const detail=(await(await a("GET","/api/items/"+primary.id)).json()).item,siblings=detail.attachments.filter(f=>f.name===name);
+    assert.deepEqual(siblings.map(f=>f.id),[first.id,second.id].sort());
+    assert(detail.attachments.every(f=>Object.keys(f).sort().join(",")==="id,mime,name,size"));
+    const search=async(c,more={})=>(await(await c("POST",lookupPath,{query:"dupe-q-042",...more})).json());
+    const page1=await search(a),page2=await search(a,{offset:30});
+    assert.equal(page1.matches.length,30);assert.equal(page1.next_offset,30);assert.equal(page2.matches.length,3);assert.equal(page2.next_offset,null);
+    assert.equal(page1.matches.at(-1).id,siblings[0].id);assert.equal(page2.matches[0].id,siblings[1].id);
+    const found=new Map([...page1.matches,...page2.matches].map(r=>[r.id,r]));
+    assert.equal(found.size,33);assert(!found.has(staging)&&!found.has(foreignDoc.id));
+    assert.deepEqual(found.get(siblings[0].id).duplicate,{number:1,total:2});
+    assert.deepEqual(found.get(siblings[1].id).duplicate,{number:2,total:2});
+    assert.equal(found.get(differentCase.id).duplicate,null);assert.equal(found.get(otherDoc.id).duplicate,null);
+    assert([...found.values()].filter(r=>r.type==="event").every(r=>r.duplicate===null));
+    assert.doesNotMatch(JSON.stringify([...found.values()]),/PRIVATE-ITEM|PRIVATE-SERIAL|synthetic material/);
+    const originals=new Map([[first.id,pdf],[second.id,secondPDF]]);
+    for(const f of siblings){
+      assert.deepEqual(new Uint8Array(await(await a("GET","/api/items/"+primary.id+"/attachments/"+f.id)).arrayBuffer()),originals.get(f.id));
+      assert.equal(found.get(f.id).item.updated_at,detail.updated_at);
+    }
+    assert.equal((await b("GET","/api/items/"+primary.id+"/attachments/"+first.id)).status,404);
+    assert.equal((await a("DELETE","/api/items/"+primary.id+"/attachments/"+siblings[0].id)).status,200);
+    const updated=(await(await a("GET","/api/items/"+primary.id)).json()).item;
+    assert.notEqual(updated.updated_at,detail.updated_at);
+    const current=(await search(a,{type:"attachment"})).matches;
+    assert(!current.some(r=>r.id===siblings[0].id));
+    const remaining=current.find(r=>r.id===siblings[1].id);
+    assert.equal(remaining.duplicate,null);assert.equal(remaining.item.updated_at,updated.updated_at);
+    assert.deepEqual(new Uint8Array(await(await a("GET","/api/items/"+primary.id+"/attachments/"+remaining.id)).arrayBuffer()),originals.get(remaining.id));
+    assert.deepEqual((await search(b)).matches.map(r=>[r.id,r.duplicate]),[[foreignDoc.id,null]]);
+  }finally{native.close();}
+});
+
 test("two households share a limited snapshot, save a copy, and revoke the original link",async()=>{
   const {client,native}=fixture(),a=client(),b=client(),anon=client();
   try{
@@ -114,7 +226,7 @@ test("a stale bound browser cannot write another account or clear its session",a
       const r=await current(method,p,body,h);
       assert.equal(r.status,409,p);assert.equal((await r.json()).code,"ACCOUNT_CHANGED");
     }
-    assert.deepEqual(await(await current("GET","/api/items")).json(),{items:[],capabilities:{archive_status:true,restore_empty:true,attachment_idempotency:true,creation_idempotency:true,event_idempotency:true,pass_idempotency:true,serial_lookup:true}});
+    assert.deepEqual(await(await current("GET","/api/items")).json(),{items:[],capabilities:{archive_status:true,restore_empty:true,attachment_idempotency:true,creation_idempotency:true,event_idempotency:true,pass_idempotency:true,serial_lookup:true,material_lookup:true,compact_restore_receipts:true}});
     assert.equal((await(await current("GET","/api/auth/me")).json()).user.name,"current");
     assert.equal((await guest("GET","/api/items",undefined,h)).status,401);
     const recovery=await current("POST","/api/auth/recover",recover);

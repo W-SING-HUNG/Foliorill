@@ -1,0 +1,158 @@
+/* Archive search keeps the same collection vocabulary and an uninterrupted query. */
+.workspace-shell .material-scope {
+  display:flex;flex-wrap:wrap;align-items:stretch;gap:4px;
+  width:fit-content;max-width:100%;padding:3px;border:1px solid var(--line);
+  background:var(--paper);border-radius:10px;
+}
+.workspace-shell .material-scope .material-mode {
+  min-width:44px;min-height:44px;max-width:100%;padding:8px 14px;
+  flex:1 1 auto;white-space:normal;overflow-wrap:anywhere;line-height:1.35;
+  background:transparent;border:1px solid transparent;box-shadow:none;
+  font-weight:600;text-align:center;transform:none;
+}
+.workspace-shell .material-scope .material-mode[aria-pressed="true"] {
+  background:var(--surface,#fff);color:var(--brand-strong);border-color:var(--control-line);
+  box-shadow:0 1px 2px #25372b15;
+}
+.workspace-shell #material-scope:not([hidden]){display:flex;margin-block:0 14px;}
+.workspace-shell .material-empty-link {min-height:48px;min-width:44px;white-space:normal;line-height:1.35;text-align:center;}
+.workspace-shell .material-lookup {
+  display:grid;gap:16px;min-width:0;max-width:100%;padding:clamp(12px,2vw,24px);
+  border:1px solid var(--line);border-radius:var(--radius,12px);background:var(--paper);
+}
+.workspace-shell #material-form {display:grid;gap:9px;min-width:0}
+.workspace-shell .material-query-label {font-size:1rem;line-height:1.4;font-weight:650;color:var(--ink);}
+.workspace-shell .material-query-row {
+  display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;min-width:0;
+}
+.workspace-shell .material-query-row .searchbox {
+  flex:1 1 min(100%,18rem);min-width:0;width:100%;max-width:100%;display:flex;gap:10px;
+  min-height:48px;padding-inline:12px;background:var(--surface,#fff);
+}
+.workspace-shell .material-query-row input {
+  width:100%;min-width:0;max-width:100%;min-height:48px;flex:1;font-size:1rem;line-height:1.4;
+}
+.workspace-shell .material-query-row .ico {flex:none;}
+.workspace-shell .material-query-row [data-material-submit] {
+  min-height:48px;min-width:48px;flex:0 1 auto;max-width:100%;white-space:normal;
+  overflow-wrap:anywhere;line-height:1.4;transform:none;
+}
+.workspace-shell .material-query-row [data-material-submit] span{min-width:0;}
+.workspace-shell .material-help,.workspace-shell #material-status {
+  margin:0;color:var(--muted);font-size:.86rem;line-height:1.55;overflow-wrap:anywhere;
+}
+.workspace-shell .material-selects {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:12px;max-width:36rem;
+}
+.workspace-shell .material-selects label{display:grid;gap:6px;min-width:0;font-size:.86rem;line-height:1.4;font-weight:600;}
+.workspace-shell .material-selects select {
+  width:100%;max-width:100%;min-width:44px;min-height:44px;font:inherit;color:var(--ink);
+  border:1px solid var(--control-line);border-radius:8px;background:var(--surface,#fff);padding:8px;
+}
+.workspace-shell #material-results {display:grid;gap:12px;min-width:0}
+.workspace-shell .material-result-head {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;}
+.workspace-shell .material-result-head h2 {font-size:1rem;margin:0;line-height:1.4;overflow-wrap:anywhere}
+.workspace-shell .material-result-list {display:grid;gap:8px;padding:0;margin:0;list-style:none;min-width:0;}
+.workspace-shell .material-result-list li{min-width:0}
+.workspace-shell .material-result {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:clamp(8px,1.4vw,16px);
+  width:100%;max-width:100%;min-height:48px;padding:clamp(10px,1.65vw,18px);
+  border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff);
+  color:var(--ink);text-align:left;font:inherit;line-height:1.4;cursor:pointer;
+  transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease;
+}
+.workspace-shell .material-result:hover {border-color:var(--control-line);background:#f8faf6;}
+.workspace-shell .material-result:active {background:#eaf0e4;transform:none;}
+.workspace-shell .material-result:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.workspace-shell .material-result-symbol {
+  display:grid;place-items:center;inline-size:clamp(30px,3vw,42px);aspect-ratio:1;
+  border-radius:8px;background:#e6eee2;color:#365b43;
+}
+.workspace-shell .material-result-symbol.event {background:#eee8db;color:#725527;}
+.workspace-shell .material-result-symbol .ico{width:20px;height:20px;}
+.workspace-shell .material-result-copy{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere;}
+.workspace-shell .material-result-kicker {color:var(--brand-strong);font-size:.78rem;font-weight:650;line-height:1.45;}
+.workspace-shell .material-record-meta,.workspace-shell .material-owner-meta,.workspace-shell .material-match{color:var(--muted);font-weight:400;font-size:.8rem;line-height:1.5;}
+.workspace-shell .material-result-title {font-size:1rem;line-height:1.42;color:var(--ink);font-weight:650;}
+.workspace-shell .material-owner {display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:.9rem;font-weight:600;}
+.workspace-shell .material-owner>span:first-child{min-width:0;display:flex;align-items:start;gap:6px;overflow-wrap:anywhere;}
+.workspace-shell .material-owner .ico{width:16px;height:16px;flex:none;margin-top:.1em;}
+.workspace-shell .material-archived {color:#705222;border:1px solid #dac9a4;background:#f2eedf;font-size:.73rem;padding:2px 7px;border-radius:5px;max-width:100%;overflow-wrap:anywhere;}
+.workspace-shell .material-result-arrow {align-self:center;color:var(--muted);}
+.workspace-shell .material-result-arrow .ico {width:16px;height:16px;}
+.workspace-shell .material-state {display:flex;gap:10px;align-items:center;max-width:100%;min-height:80px;padding:14px;border:1px dashed var(--control-line);border-radius:10px;color:var(--muted);font-size:.9rem;line-height:1.5;overflow-wrap:anywhere;}
+.workspace-shell .material-state>.ico{flex:none;}
+.workspace-shell .material-state p{margin:0}
+.workspace-shell .material-pagination {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;font-size:.86rem;color:var(--muted);}
+.workspace-shell .material-pagination .btn,.workspace-shell [data-material-retry] {min-height:44px;min-width:44px;max-width:100%;white-space:normal;line-height:1.35;transform:none;}
+.workspace-shell .material-notice {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;padding:10px 12px;background:#e9f0e5;border:1px solid #b7c9b2;color:#34543b;border-radius:8px;font-size:.86rem;line-height:1.5;overflow-wrap:anywhere;}
+.workspace-shell .material-notice .btn{min-width:44px;min-height:44px;white-space:normal;}
+.workspace-shell [data-record-entry].material-pointed {outline:2px solid var(--brand);outline-offset:2px;border-radius:8px;scroll-margin-block-start:10px;}
+/* On narrow screens devote the first screen to the active search rather than
+   rebuilding the ordinary collection dashboard around its results. */
+@media(max-width:680px) {
+  .workspace-shell .main:has(.material-lookup)>.overview,
+  .workspace-shell .main:has(.material-lookup)>.intro .intro-tools {display:none;}
+  .workspace-shell .main:has(.material-lookup)>.intro {margin-bottom:14px;}
+}
+@media(max-width:25rem) {
+  .workspace-shell .material-lookup{padding:10px;gap:12px;}
+  .workspace-shell .material-scope{width:100%;}
+  .workspace-shell .material-query-row [data-material-submit]{flex:1 1 100%;}
+  .workspace-shell .material-result{grid-template-columns:auto minmax(0,1fr);gap:8px;}
+  .workspace-shell .material-result-arrow{display:none;}
+}
+@media(prefers-reduced-motion:reduce){
+  .workspace-shell .material-result{transition:none;}
+}
+
+/* Distinguish same-name originals without altering the actual file name.
+   The group label describes the current owning record, not a permanent ID. */
+.workspace-shell .material-duplicate-kicker {
+  display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;
+}
+.workspace-shell :is(.material-duplicate,.file-duplicate) {
+  display:inline-block;max-inline-size:100%;box-sizing:border-box;padding:2px 7px;
+  color:#34543b;border:1px solid #b7c9b2;background:#e9f0e5;border-radius:5px;
+  font-size:.76rem;font-weight:650;line-height:1.4;white-space:normal;overflow-wrap:anywhere;
+}
+.workspace-shell .material-uploaded {white-space:normal;overflow-wrap:anywhere;}
+/* A multi-line original name must remain one hit surface. At narrow
+   content widths, place both image actions below the complete name. */
+.workspace-shell .file-row .file-info {min-width:0;overflow-wrap:anywhere;}
+.workspace-shell .file-row .file-name a {
+  display:flex;align-items:center;min-height:44px;min-width:44px;max-width:100%;
+  overflow-wrap:anywhere;white-space:normal;
+}
+.workspace-shell .file-row :is(.receipt-peek,.icon-btn) {min-width:44px;min-height:44px;}
+.workspace-shell .files {container:file-entries / inline-size;}
+@container file-entries (max-width:24rem) {
+  .workspace-shell .file-row {
+    display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:8px;
+  }
+  .workspace-shell .file-row .file-mark {grid-column:1;grid-row:1;}
+  .workspace-shell .file-row .file-info {grid-column:2/-1;grid-row:1;}
+  .workspace-shell .file-row .receipt-peek {
+    grid-column:2;grid-row:2;justify-self:end;max-width:100%;
+    min-width:44px;min-height:44px;white-space:normal;overflow-wrap:anywhere;
+  }
+  .workspace-shell .file-row .icon-btn {grid-column:3;grid-row:2;}
+}
+/* A PDF has only one adjacent action. Keep it on the content
+   row when the measured file column has room, and retain the expanded
+   reading layout at genuinely narrow or enlarged text widths. */
+@container file-entries (min-width:15rem) and (max-width:24rem) {
+  .workspace-shell .file-row:not(:has(.receipt-peek)) .file-info {grid-column:2;}
+  .workspace-shell .file-row:not(:has(.receipt-peek)) .icon-btn {grid-row:1;}
+}
+@media(any-pointer:coarse){
+  .workspace-shell .file-row .file-name a {min-height:48px;min-width:48px;}
+  .workspace-shell .file-row :is(.receipt-peek,.icon-btn) {min-height:48px;min-width:48px;}
+}
+
+/* Keep the current same-name group visible in the original readers and
+   the explicit deletion confirmation without changing the stored file name. */
+.workspace-shell .same-name-preview .file-preview-kicker {display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;min-width:0;}
+.workspace-shell .same-name-preview .file-preview-kicker .eyebrow {white-space:normal;overflow:visible;overflow-wrap:anywhere;}
+.workspace-shell .case-lightbox.same-name-preview h2 {display:grid;gap:6px;min-width:0;}
+.workspace-shell .case-lightbox.same-name-preview h2 .file-duplicate {justify-self:start;}

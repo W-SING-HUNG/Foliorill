@@ -39,6 +39,10 @@
     "zh-CN": "包含无法识别的服务记录信息。",
     "en": "The service record contains unsupported fields."
   },
+  "api.error.MATERIAL_SEARCH_INVALID": {
+    "zh-CN": "请输入 1 至 6 个查找词（合计不超过 180 个字符），并核对查找范围。",
+    "en": "Enter 1 to 6 search terms (up to 180 characters in total) and check the search scope."
+  },
   "api.error.SEARCH_FIELDS_INVALID": {
     "zh-CN": "包含无法识别的查找条件。",
     "en": "The search contains unsupported fields."

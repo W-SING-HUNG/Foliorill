@@ -49,6 +49,7 @@
 .case-editor {
   min-width: 0;
   display: grid;
+  grid-template-columns:minmax(0,1fr);
   gap: 14px;
 }
 .case-section {
@@ -654,6 +655,13 @@
 .case-doc-section .case-facts {
   margin-top: 9px;
 }
+
+/* The return link is an actual navigation target, not just its text line. */
+.workspace-shell .case-work > .back {
+  display:inline-flex;align-items:center;min-inline-size:44px;min-block-size:44px;
+  max-inline-size:100%;margin-block-end:4px;white-space:normal;overflow-wrap:anywhere;
+}
+.workspace-shell .case-work > .back .ico {flex:none;}
 
 /* The preview and export tools form one stable work surface. */
 .workspace-shell .case-heading {

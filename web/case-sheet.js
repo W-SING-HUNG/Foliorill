@@ -813,11 +813,31 @@ export function mountServiceSheet({
             return;
           }
           const seq = ++previewSequence;
-          light.querySelector("h2").textContent = file.name;
+          const duplicate=checkNames(file).tag;
+          const name=duplicate?[file.name,duplicate].join(locale()==="en"?", ":"，"):file.name;
+          const title=light.querySelector("h2");
+          title.textContent=file.name;
+          light.classList.toggle("same-name-preview",Boolean(duplicate));
+          if(duplicate){
+            const badge=document.createElement("span");badge.className="file-duplicate";badge.textContent=duplicate;
+            title.prepend(badge);
+            title.setAttribute("aria-label",name);
+          }else title.removeAttribute("aria-label");
           const frame = light.querySelector(".case-image-frame");
           abandonPreview();
           previewFile=file.id;
           light.showModal();
+          // Start each newly opened original at its own title. Keep the
+          // native initial close focus in view if a long title needs room.
+          light.scrollTop=0;
+          light.scrollLeft=0;
+          const close=light.querySelector('[data-case="close-image"]');
+          if(document.activeElement===close){
+            const view=light.getBoundingClientRect(),control=close.getBoundingClientRect();
+            if(control.top<view.top+light.clientTop || control.bottom>view.top+light.clientTop+light.clientHeight ||
+               control.left<view.left+light.clientLeft || control.right>view.left+light.clientLeft+light.clientWidth)
+              close.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+          }
           const reader=mountReceiptReader(frame);
           previewReader=reader;
           try {
@@ -837,7 +857,7 @@ export function mountServiceSheet({
             )
               return;
             previewURL = URL.createObjectURL(blob);
-            reader.show(previewURL,file.name);
+            reader.show(previewURL,name);
           } catch (err) {
             if (light.open && seq === previewSequence)
               reader.fail(err.message || t("case.file.openFailed"));

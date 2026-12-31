@@ -6,7 +6,7 @@
 
 **Keep receipts, warranty dates and repairs together, item by item.** When a camera needs a repair, find the original receipt and assemble the documents the shop needs. When you sell it, pass on only the information you choose.
 
-[Download the release](https://github.com/W-SING-HUNG/Foliorill/releases/latest) · [Run locally](#run-locally) · [Self-hosting guide](docs/deployment.md) · [1.7.1 release notes](docs/releases/v1.7.1.md) · [MIT license](LICENSE)
+[Download the release](https://github.com/W-SING-HUNG/Foliorill/releases/latest) · [Run locally](#run-locally) · [Self-hosting guide](docs/deployment.md) · [1.7.2 release notes](docs/releases/v1.7.2.md) · [MIT license](LICENSE)
 
 ![The private inventory on desktop, with items, upcoming deadlines and supporting documents](docs/media/workspace.jpg)
 

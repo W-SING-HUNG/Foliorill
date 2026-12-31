@@ -8,6 +8,8 @@ from pathlib import Path
 import tempfile
 import time
 import zipfile
+from email import policy
+from email.parser import BytesParser
 
 from playwright.sync_api import expect, sync_playwright
 from browser_workspace import isolated_server
@@ -21,8 +23,43 @@ PDF2=b"%PDF-1.4\n% second receipt\n%%EOF\n"
 
 
 async def network_test_app(scope,receive,send):
-    """Use real HTTP: send inventory headers and one body byte, then stall."""
+    """Delay complete incoming requests or outgoing inventory bodies on a disposable server."""
     from app.main import app
+    late_root=os.environ.get("FOLIORILL_BROWSER_DELAYED_ROOT")
+    if late_root and scope.get("type")=="http" and scope.get("method")=="POST":
+        part=scope.get("path","").rsplit("/",1)[-1]
+        if scope["path"].startswith("/api/items/") and part in ("events","attachments"):
+            root=Path(late_root)
+            try:(root/(part+".hold")).unlink()
+            except FileNotFoundError:pass
+            else:
+                chunks=[]
+                while True:
+                    message=await receive()
+                    if message["type"]=="http.disconnect":return
+                    chunks.append(message.get("body",b""))
+                    if not message.get("more_body"):break
+                # The browser has transmitted the entire POST. Hold those exact
+                # bytes before the application sees them, like a delayed proxy.
+                body=b"".join(chunks)
+                headers=dict(scope["headers"])
+                (root/(part+".capture")).write_text(json.dumps({
+                    "type":headers.get(b"content-type",b"").decode("ascii"),
+                    "key":headers.get(b"idempotency-key",b"").decode("ascii"),
+                    "body":body.hex()
+                }),encoding="utf-8")
+                (root/(part+".ready")).touch()
+                async with asyncio.timeout(90):
+                    while not (root/(part+".release")).exists():await asyncio.sleep(.025)
+                sent=False
+                async def forward():
+                    nonlocal sent
+                    if not sent:
+                        sent=True
+                        return {"type":"http.request","body":body,"more_body":False}
+                    return await receive()
+                await app(scope,forward,send)
+                return
     gate=os.environ.get("FOLIORILL_BROWSER_SLOW_BODY")
     if gate and scope.get("type")=="http" and scope.get("method")=="GET" and scope.get("path")=="/api/items":
         try:Path(gate).unlink()
@@ -368,32 +405,38 @@ def check(browser,origin,temp,slow_gate=None):
 
 
 
-def verify_late_recovery_requests(browser,origin,root):
+def verify_late_recovery_requests(browser,origin,root,delay_root):
     source=personal.Client(origin)
     source.request("POST","/api/auth/register",{"email":"late-source@example.test","name":"合成资料","password":PASSWORD},expected=(201,))
     source.login("late-source@example.test",PASSWORD)
     iid=source.request("POST","/api/items",{"name":"合成相机"},expected=(201,))["item"]["id"]
+    event={"kind":"检查","date":"2026-01-01","title":"检查镜头","notes":""}
     for _ in range(2):
-        source.event(iid,{"kind":"检查","date":"2026-01-01","title":"检查镜头","notes":""})
+        source.event(iid,event)
         source.attachment(iid,{"name":"收据.pdf","mime":"application/pdf"},PDF1)
     archive=root/"late-source.zip";personal.export_archive(source,archive);source.logout()
     ctx,page=account(browser,origin,"late-target@example.test")
-    # Model delivery after reconnect, not simply a dropped response after commit.
+    for part in ("events","attachments"):(delay_root/(part+".hold")).touch()
+    # Send the native browser POST immediately; the test HTTP server buffers it
+    # before processing. Only its acknowledgement is hidden from the caller.
+    # Keeping an unsent multipart Request object would test browser object
+    # lifetime rather than a genuinely delayed network request.
     page.evaluate("""() => {
       const send=window.fetch.bind(window),held=new Map();
-      window.deliverDelayed=async()=>{const statuses=[];
-        for(const request of held.values())statuses.push((await send(request)).status);
-        return statuses;};
+      window.deliverDelayed=()=>Promise.all(held.values());
       window.fetch=async(input,init)=>{
         const url=new URL(input,location.href);
         const part=url.pathname.split('/').at(-1);
         if(init?.method==='POST' && ['events','attachments'].includes(part) && !held.has(part)){
-          held.set(part,new Request(url,{...init,signal:undefined}));
+          const pending=send(input,{...init,signal:undefined}).then(async r=>({status:r.status,body:await r.json()}),
+            e=>({status:0,error:String(e)}));
+          held.set(part,pending);
           throw new TypeError('Connection lost before acknowledgement');
         }
         return send(input,init);
       };
     }""")
+    captures={}
     try:
         for count in range(3):
             choose_archive(page,archive);expect(page.locator("#preview-items")).to_have_text("1")
@@ -401,16 +444,46 @@ def verify_late_recovery_requests(browser,origin,root):
             if count<2:
                 expect(page.locator("#backup-message")).to_contain_text("网络连接中断")
                 expect(page.locator("#resume-note")).to_be_visible()
+                part=("events","attachments")[count]
+                deadline=time.monotonic()+20
+                while not (delay_root/(part+".ready")).exists():
+                    assert time.monotonic()<deadline,f"{part} not received by HTTP server"
+                    page.wait_for_timeout(50)
+                captures[part]=json.loads((delay_root/(part+".capture")).read_text("utf-8"))
             else:expect(page.locator("#backup-message")).to_contain_text("恢复完成")
-        assert page.evaluate("window.deliverDelayed()")==[201,201]
+        assert json.loads(bytes.fromhex(captures["events"]["body"]))==event
+        # Prove this is a complete held upload, not a request containing an empty file.
+        upload=captures["attachments"]
+        message=BytesParser(policy=policy.default).parsebytes(
+            ("Content-Type: "+upload["type"]+"\r\nMIME-Version: 1.0\r\n\r\n").encode("ascii")+bytes.fromhex(upload["body"]))
+        assert message.is_multipart()
+        parts=list(message.iter_parts())
+        assert len(parts)==1 and parts[0].get_param("name",header="content-disposition")=="file"
+        assert parts[0].get_content_type()=="application/pdf" and parts[0].get_payload(decode=True)==PDF1
         items=ctx.request.get(origin+"/api/items").json()["items"];assert len(items)==1
-        item=ctx.request.get(origin+"/api/items/"+items[0]["id"]).json()["item"]
+        path=origin+"/api/items/"+items[0]["id"]
+        before=ctx.request.get(path).json()["item"]
+        assert (len(before["events"]),len(before["attachments"]))==(2,2)
+        # Even collection of outdated browser objects cannot change octets
+        # already received by a proxy.
+        page.request_gc()
+        for part in captures:(delay_root/(part+".release")).touch()
+        delivered=page.evaluate("window.deliverDelayed()")
+        assert [r["status"] for r in delivered]==[201,201],delivered
+        item=ctx.request.get(path).json()["item"]
         actual=(len(item["events"]),len(item["attachments"]))
         assert actual==(2,2),actual
+        assert all(r["body"].get("replayed") is True for r in delivered),delivered
+        assert all(r["body"]["item"]["updated_at"]==before["updated_at"] for r in delivered),delivered
+        assert item==before
+        assert all(len(x["key"])==32 for x in captures.values())
         for file in item["attachments"]:
-            assert ctx.request.get(origin+"/api/items/"+item["id"]+"/attachments/"+file["id"]).body()==PDF1
-    finally:ctx.close()
-    print("PASS · delayed requests arriving after restoration preserve intentional duplicate records and originals")
+            assert ctx.request.get(path+"/attachments/"+file["id"]).body()==PDF1
+    finally:
+        for part in ("events","attachments"):(delay_root/(part+".release")).touch()
+        ctx.close()
+    print("PASS · complete delayed HTTP requests confirmed as replays; two intentional copies and unchanged revision")
+
 
 def verify_final_snapshot(browser,origin,root):
     # The second session changes only a private field. Membership and counts
@@ -454,7 +527,9 @@ def verify_final_snapshot(browser,origin,root):
 if __name__=="__main__":
     with tempfile.TemporaryDirectory() as root:
         gate=Path(root)/"inventory-slow.once"
-        env={"PYTHONPATH":str(ROOT/"tests"),"FOLIORILL_BROWSER_SLOW_BODY":str(gate)}
+        delay_root=Path(root)/"delayed";delay_root.mkdir()
+        env={"PYTHONPATH":str(ROOT/"tests"),"FOLIORILL_BROWSER_SLOW_BODY":str(gate),
+             "FOLIORILL_BROWSER_DELAYED_ROOT":str(delay_root)}
         with isolated_server(application="browser_backup:network_test_app",extra_env=env) as base,sync_playwright() as pw:
             engine=os.environ.get("FOLIORILL_BROWSER_ENGINE","chromium")
             exe=os.environ.get("CHROMIUM_EXECUTABLE" if engine=="chromium" else "WEBKIT_EXECUTABLE")
@@ -462,5 +537,5 @@ if __name__=="__main__":
             try:
                 check(browser,base,Path(root),slow_gate=gate)
                 verify_final_snapshot(browser,base,Path(root))
-                verify_late_recovery_requests(browser,base,Path(root))
+                verify_late_recovery_requests(browser,base,Path(root),delay_root)
             finally:browser.close()

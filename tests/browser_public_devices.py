@@ -9,6 +9,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from browser_workspace import isolated_server
 from browser_navigation_continuity import check as check_navigation_continuity
+from browser_inventory_updates import check as check_inventory_updates
 
 TABLET_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 SIZES = [
@@ -296,5 +297,7 @@ if __name__ == "__main__":
             check(b,origin,dest)
             with isolated_server() as inventory_origin:
                 check_navigation_continuity(b,inventory_origin)
+            with isolated_server() as inventory_origin:
+                check_inventory_updates(b,inventory_origin)
         finally:
             b.close()

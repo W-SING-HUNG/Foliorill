@@ -105,6 +105,32 @@ class BackupTest(unittest.TestCase):
         self.call('restore', self.archive, dest, ok=False)
         self.call('create', self.data, self.archive, '--service-stopped', ok=False)
 
+    def test_pending_original_cleanup_is_not_restored_as_a_live_file(self):
+        # Simulate interruption immediately after the database commits deletion.
+        with contextlib.closing(sqlite3.connect(self.data / 'foliorill.sqlite3')) as c, c:
+            c.execute('PRAGMA foreign_keys=ON')
+            c.execute('DELETE FROM item_attachments WHERE id=?',(self.doc_id,))
+            self.assertEqual(c.execute('SELECT id FROM item_discard_queue').fetchall(),[(self.doc_id,)])
+        self.assertEqual(self.doc.read_bytes(),PDF)
+        self.create()
+        with zipfile.ZipFile(self.archive) as z:
+            self.assertEqual(set(z.namelist()), {'manifest.json','data/foliorill.sqlite3'})
+        self.call('verify',self.archive)
+        dest=self.root/'pending-restored'
+        self.call('restore',self.archive,dest)
+        self.assertFalse((dest/self.doc_name).exists())
+        with patch.dict(os.environ, {'FOLIORILL_DATA': str(dest), 'FOLIORILL_VERIFY_EMAIL': '0',
+                                     'FOLIORILL_PUBLIC_ORIGIN': '', 'FOLIORILL_SECURE_COOKIES': '0'}):
+            with TestClient(app) as client:
+                self.assertEqual(client.post('/api/auth/login',json={'email':EMAIL,'password':PASSWORD}).status_code,200)
+                self.assertEqual(client.get(self.path+'/attachments/'+self.doc_id).status_code,404)
+                self.assertEqual(client.get(self.path).json()['item']['attachments'],[])
+                self.assertEqual(client.get('/api/health').status_code,200)
+            with contextlib.closing(sqlite3.connect(dest/'foliorill.sqlite3')) as c:
+                self.assertEqual(c.execute('SELECT count(*) FROM item_discard_queue').fetchone()[0],0)
+        # Verification and recovery don't touch the stopped source.
+        self.assertEqual(self.doc.read_bytes(),PDF)
+
     def test_fails_on_missing_or_truncated_committed_original(self):
         self.doc.unlink()
         self.call('create', self.data, self.archive, '--service-stopped', ok=False)

@@ -146,8 +146,11 @@ def main():
             upstream, port = free_port(), free_port()
             if port == upstream:
                 port = free_port()
-            origin = f'https://127.0.0.1:{port}'
-            with app_server(root/'app-data', upstream, origin, root/'app.log'), proxy(binary, root/'app-proxy', port, upstream) as (url, context):
+            # An operator may enter an equivalent origin with uppercase scheme,
+            # leading zero in the port and a trailing slash. The real proxy and
+            # client use the browser's canonical form.
+            configured_origin = f'HTTPS://127.0.0.1:0{port}/'
+            with app_server(root/'app-data', upstream, configured_origin, root/'app.log'), proxy(binary, root/'app-proxy', port, upstream) as (url, context):
                 client, jar = opener(context)
                 assert request(client, url, 'GET', '/api/health') == {'status':'ok'}
                 account = {'name':'TLS fixture','email':'tls-fixture@example.test','password':'Temporary fixture phrase 42!'}
@@ -164,7 +167,7 @@ def main():
                 request(client, url, 'GET', '/backup', raw=True)
                 # A declared oversized JSON body is rejected by the application through TLS.
                 request(client, url, 'POST', '/api/items', b'x' * (128*1024+1), 'application/json', want=413, raw=True)
-            print('TLS proxy: private CA verified, Secure account cookie, origin rejection, authenticated receipt round-trip.')
+            print('TLS proxy: private CA verified, canonical origin, Secure account cookie, origin rejection, authenticated receipt round-trip.')
             echo = HTTPServer(('127.0.0.1', 0), Echo)
             thread = threading.Thread(target=echo.serve_forever, daemon=True); thread.start()
             try:

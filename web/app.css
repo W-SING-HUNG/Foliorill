@@ -3793,3 +3793,49 @@ dialog[open] {
   .workspace-shell .search-tools .searchbox {gap:4px;padding-inline:8px;}
   .workspace-shell .search-tools .searchbox .ico {display:none;}
 }
+/* Keep all five collection filters in one row, with full touch targets. */
+.workspace-shell .collection .filters .filter {min-inline-size:44px;}
+@media(max-width:680px) {
+  .workspace-shell .collection .filters {gap:1px;}
+  .workspace-shell .collection .filters .filter {flex:1 1 auto;padding-inline:6px;}
+}
+
+/* Edit and remove remain individually reachable on narrow histories. */
+.event-actions {display:flex;flex:none;align-items:center;gap:4px;}
+.workspace-shell .event-actions .icon-btn {min-inline-size:44px;min-block-size:44px;}
+@media(max-width:600px){.workspace-shell .event-actions .icon-btn {min-inline-size:48px;min-block-size:48px;}}
+.event-note {white-space:pre-wrap;overflow-wrap:anywhere;}
+
+/* The same eight-record page and search controls serve histories and service packets. */
+[data-record-search] {min-inline-size:0;scroll-margin-top:88px;}
+.record-search-controls {display:grid;grid-template-columns:minmax(0,1fr) minmax(6rem, .52fr);gap:8px;align-items:end;}
+.record-search-controls label {display:grid;gap:4px;min-inline-size:0;}
+.record-search-controls label>span {color:var(--muted);font-size:.76rem;font-weight:650;}
+.record-search-controls input,.record-search-controls select {
+  width:100%;min-inline-size:0;min-block-size:44px;border:1px solid #a8b5a8;
+  border-radius:7px;padding:8px 10px;background:#fff;color:var(--ink);font:inherit;font-size:.875rem;
+}
+.record-search-controls input::placeholder {color:var(--muted);}
+.record-search-meta {display:flex;justify-content:space-between;gap:8px;align-items:center;margin:8px 0;}
+.record-search-status {color:var(--muted);font-variant-numeric:tabular-nums;font-size:.76rem;min-width:0;overflow-wrap:anywhere;margin:0;}
+.record-search-count {display:inline-block;white-space:nowrap;}
+.record-search-selection {display:block;margin-top:3px;color:var(--brand);font-weight:650;}
+.record-search-clear {flex:none;padding-inline:8px;font-size:.8rem;min-height:44px;}
+.record-search-empty {margin:8px 0;padding:12px 0;}
+.record-search-pages {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px;}
+.record-search-pages button {min-height:44px;padding-inline:10px;white-space:nowrap;}
+.record-search-pages span {font-size:.8rem;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums;}
+.record-search-pages button:disabled {opacity:.5;}
+@media(max-width:370px){.record-search-controls {grid-template-columns:1fr;}}
+@media(pointer:coarse){
+  .record-search-controls input,.record-search-controls select,.record-search-pages button,.record-search-clear {min-block-size:48px;}
+}
+
+.event-note-details {margin:4px 0 0;min-inline-size:0;}
+.event-note-details summary {list-style:none;cursor:pointer;min-block-size:44px;border-radius:4px;}
+.event-note-details summary::-webkit-details-marker {display:none;}
+.event-note-snippet {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;
+  white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:.9rem;}
+.event-note-command {color:var(--brand);font-weight:650;font-size:.8rem;display:flex;align-items:center;min-height:44px;}
+.event-note-details:not([open]) .event-note-fold,.event-note-details[open] .event-note-expand,
+.event-note-details[open] .event-note-snippet {display:none;}

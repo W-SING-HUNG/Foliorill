@@ -5,17 +5,25 @@ import {onAccountChange} from "./account-sync.js";
 mountWorkspaceRail("backup");
 const $=id=>document.getElementById(id),MiB=1048576,STATUS_TIMEOUT=8000;
 let owner=null,store=null,archive=null,downloadURL=null,controller=null,busy=false,invalid=false,inventory=[];
-let inventoryState="unknown",inventoryController=null,inventoryRetry=false;
+let inventoryState="unknown",inventoryController=null,inventoryRetry=0,inventoryRetryTimer=null,inventoryRetryEpoch=0;
 const loginReturn="/login?next=%2Fbackup";
 const bytes=n=>n>=MiB?(n/MiB).toFixed(1)+" MB":Math.ceil(n/1024)+" KB";
 const info=(msg,error=false)=>{$("backup-message").textContent=msg;$("backup-message").classList.toggle("error",error);};
 function clearDownload(){if(downloadURL)URL.revokeObjectURL(downloadURL);downloadURL=null;$("save-backup").removeAttribute("href");$("save-backup").hidden=true;$("export-result").hidden=true;}
 function clearPreview(){archive=null;$("restore-preview").hidden=true;$("confirm-restore").checked=false;$("selected-file").textContent="支持物续笺个人归档 v1 和 v2";$("backup-file").value="";}
+function cancelInventoryRetry(){
+  inventoryRetryEpoch++;
+  if(inventoryRetryTimer!==null)clearTimeout(inventoryRetryTimer);
+  inventoryRetryTimer=null;inventoryRetry=0;
+}
+function abandonInventoryRead(){
+  const previous=inventoryController;inventoryController=null;previous?.abort();
+}
 function invalidate(){
-  if(invalid)return;invalid=true;controller?.abort();inventoryController?.abort();clearDownload();clearPreview();
+  if(invalid)return;invalid=true;controller?.abort();abandonInventoryRead();cancelInventoryRetry();clearDownload();clearPreview();
   $("backup-page").hidden=true;$("operation").hidden=true;$("loading").hidden=false;
   for(const id of ["owner-name","owner-email","target-info","active-count","archive-count","event-count","doc-count","preview-items","preview-archived","preview-events","preview-docs","export-summary","resume-note","inventory-note","operation-label","operation-count","backup-message"])$(id).replaceChildren();
-  inventory=[];inventoryState="unknown";inventoryRetry=false;owner=null;store=null;
+  inventory=[];inventoryState="unknown";owner=null;store=null;
   $("loading").replaceChildren(document.createTextNode("登录状态已改变。请返回当前账户后继续。 "));
   const a=document.createElement("a");a.href=loginReturn;a.textContent="重新打开";$("loading").append(a);
 }
@@ -52,8 +60,12 @@ async function api(method,path,body,opts={}){
       if(error instanceof TypeError)throw Error("网络连接中断，请检查网络后重试。");
       throw error;
     }
+    if(signal?.aborted)throw signal.reason??new DOMException("Paused","AbortError");
+    if(invalid)throw new DOMException("Paused","AbortError");
     if(!response.ok){
       let d;try{d=JSON.parse(new TextDecoder().decode(await readBounded(response,8192)));}catch{}
+      if(signal?.aborted)throw signal.reason??new DOMException("Paused","AbortError");
+      if(invalid)throw new DOMException("Paused","AbortError");
       if(response.status===401||response.status===409&&d?.code==="ACCOUNT_CHANGED"){invalidate();throw Error("登录状态已改变。");}
       throw Error(typeof d?.detail==="string"?d.detail:"操作暂未完成，请重试。");
     }
@@ -109,6 +121,7 @@ function unknownInventory(){
 }
 async function loadInventory(){
   if(!owner||invalid||busy||inventoryController)return;
+  if(inventoryRetryTimer!==null){clearTimeout(inventoryRetryTimer);inventoryRetryTimer=null;}
   const account=owner.id,request=new AbortController();inventoryController=request;
   unknownInventory();inventoryState="checking";reportResume();controls();
   try{
@@ -125,8 +138,20 @@ async function loadInventory(){
       inventoryController=null;
       if(!invalid&&owner?.id===account){
         if(inventoryState==="checking")unknownInventory();reportResume();controls();
-        const retry=inventoryRetry;inventoryRetry=false;
-        if(retry&&!busy&&inventoryState==="unknown"&&navigator.onLine)loadInventory();
+        if(inventoryState==="fresh")cancelInventoryRetry();
+        else if(inventoryRetry>0&&!busy){
+          // The first read immediately after reconnecting may still encounter
+          // a transient transport error. One additional read is safe and
+          // bounded; it must never restart a backup or recovery mutation.
+          inventoryRetry--;
+          const epoch=inventoryRetryEpoch;
+          const timer=setTimeout(()=>{
+            if(inventoryRetryTimer!==timer||epoch!==inventoryRetryEpoch)return;
+            inventoryRetryTimer=null;
+            if(!invalid&&owner?.id===account&&!busy&&inventoryState==="unknown")loadInventory();
+          },250);
+          inventoryRetryTimer=timer;
+        }
       }
     }
   }
@@ -229,18 +254,23 @@ onAccountChange(operation=>{
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)recheck();});
 window.addEventListener("focus",recheck);
 window.addEventListener("online",()=>{
-  if(!owner||invalid||busy||inventoryState!=="unknown")return;
-  if(inventoryController)inventoryRetry=true;
-  else loadInventory();
+  if(!owner||invalid)return;
+  cancelInventoryRetry();inventoryRetry=1;
+  if(busy)return; // The current operation performs its own final status read.
+  // A status read initiated during the outage may still be checking. Replace
+  // it now rather than waiting for its response or losing the reconnect event.
+  abandonInventoryRead();loadInventory();
 });
 window.addEventListener("offline",()=>{
-  if(!owner||invalid||busy)return;
-  inventoryController?.abort();unknownInventory();reportResume();controls();
+  if(!owner||invalid)return;
+  cancelInventoryRetry();
+  if(busy)return;
+  abandonInventoryRead();unknownInventory();reportResume();controls();
 });
 window.addEventListener("pageshow",async e=>{
   if(e.persisted&&!invalid){try{if(await sameAccount()){$("backup-page").style.visibility="";await loadInventory();}}catch{invalidate();}}
 });
 window.addEventListener("pagehide",()=>{
-  $("backup-page").style.visibility="hidden";controller?.abort();inventoryController?.abort();clearDownload();clearPreview();
+  $("backup-page").style.visibility="hidden";controller?.abort();abandonInventoryRead();cancelInventoryRetry();clearDownload();clearPreview();
 });
 start();

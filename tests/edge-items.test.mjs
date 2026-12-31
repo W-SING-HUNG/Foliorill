@@ -339,3 +339,42 @@ test("service entry retries protect original records and deletions",async()=>{
     assert.equal(tomb(next).digest,"");assert.equal(tomb(next).result_json,"{}");
   }finally{native.close();}
 });
+
+test("repair record edits preserve identity, original creation time and ownership",async()=>{
+  const {env,native}=setup(), item=await create(env), path="/api/items/"+item.id;
+  const draft={kind:"检查",title:"服务单",date:"2026-12-03",notes:"旧说明"};
+  const key={"Idempotency-Key":"d".repeat(32)};
+  const made=await api(env,"POST",path+"/events",draft,"owner",key);
+  assert.equal(made.status,201);
+  const base=(await made.json()).item, event=base.events[0], endpoint=path+"/events/"+event.id;
+  const headers={"If-Match":'"'+base.updated_at+'"'};
+  const stamp=native.prepare("SELECT created_at FROM item_events WHERE id=?").get(event.id).created_at;
+  assert.equal((await api(env,"PATCH",endpoint,{title:"盲写"})).status,428);
+  assert.equal((await api(env,"PATCH",endpoint,{title:"他人更新"},"other",headers)).status,404);
+  const wrong=await create(env,{name:"另一台设备"});
+  assert.equal((await api(env,"PATCH","/api/items/"+wrong.id+"/events/"+event.id,{title:"错误设备"},"owner",{"If-Match":'"'+wrong.updated_at+'"'})).status,404);
+  for (const body of [{title:""},{date:null},{date:"2026-02-30"},{id:"x"},{notes:"\0"}])
+    assert.equal((await api(env,"PATCH",endpoint,body,"owner",headers)).status,422);
+  const result=await Promise.all([
+    api(env,"PATCH",endpoint,{notes:"已核对维修编号"},"owner",headers),
+    api(env,"PATCH",endpoint,{date:"2026-12-05"},"owner",headers),
+  ]);
+  assert.deepEqual(result.map(r=>r.status).sort(),[200,412]);
+  const revised=(await (await api(env,"GET",path)).json()).item;
+  assert.notEqual(revised.updated_at,base.updated_at);
+  assert.equal(revised.events.length,1);
+  assert.equal(revised.events[0].id,event.id);
+  assert.equal(revised.events[0].kind,"检查");
+  assert.equal(native.prepare("SELECT created_at FROM item_events WHERE id=?").get(event.id).created_at,stamp);
+  assert.equal((await api(env,"PATCH",endpoint,{title:"旧页面覆盖"},"owner",headers)).status,412);
+  const latest={"If-Match":'"'+revised.updated_at+'"'};
+  const unchanged=await api(env,"PATCH",endpoint,{title:revised.events[0].title},"owner",latest);
+  assert.deepEqual((await unchanged.json()).item,revised);
+  const replay=await api(env,"POST",path+"/events",draft,"owner",key);
+  assert.equal(replay.status,201);
+  assert.deepEqual(await replay.json(),{item:revised,replayed:true});
+  assert.equal((await api(env,"DELETE",endpoint)).status,200);
+  assert.equal((await api(env,"POST",path+"/events",draft,"owner",key)).status,410);
+  assert.equal((await api(env,"PATCH",endpoint,{title:"不能复活"},"owner",latest)).status,404);
+  assert.deepEqual((await (await api(env,"GET",path)).json()).item.events,[]);
+});

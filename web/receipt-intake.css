@@ -47,3 +47,9 @@
   .workspace-shell #dialog.receipt-intake-dialog :is(.dhead,.dbody,.dfoot) {padding-inline:14px;scrollbar-gutter:auto;}
   .workspace-shell #dialog.receipt-intake-dialog .dfoot .btn {white-space:nowrap;padding-inline:13px;}
 }
+
+/* Actual server confirmations are shown separately from estimated transfer work. */
+.intake-progress {display:grid;gap:5px;margin:0 0 8px;color:#385746;font-size:.78rem;font-variant-numeric:tabular-nums;}
+.intake-progress-track {position:relative;overflow:hidden;height:5px;border-radius:9px;background:#dce5d8;}
+.intake-progress-fill {position:absolute;inset:0;background:#397451;transform:scaleX(0);transform-origin:left center;border-radius:inherit;}
+.intake-progress[data-tone=issue] [data-intake-progress-label] {color:#914427;}

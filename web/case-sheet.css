@@ -924,3 +924,63 @@
 .workspace-shell .case-file-choice .case-peek {min-inline-size:44px;min-block-size:44px;}
 .case-file-message {margin:.4rem 0 0;color:var(--muted);font-size:.85rem;overflow-wrap:anywhere;}
 .case-file-message:empty {margin:0;}
+
+/* An explicit, shared review checkpoint preserves the current draft. */
+.case-revision {
+  display:flex;align-items:center;gap:12px;justify-content:space-between;
+  border:1px solid #d0bd91;background:#f8f1df;border-radius:10px;padding:14px 16px;margin:0 0 16px;
+}
+.case-revision-copy {min-width:0;flex:1;color:#5e4827;}
+.case-revision-title {display:block;font-size:.92rem;font-weight:700;}
+.case-revision-copy p {margin:4px 0 0;font-size:.82rem;line-height:1.55;overflow-wrap:anywhere;}
+.case-revision[data-mode="applied"] {background:#edf3e9;border-color:#b4c9b2;}
+.case-revision[data-mode="applied"] .case-revision-copy {color:var(--brand);}
+.case-revision[data-mode="missing"] {background:#f9eee8;border-color:#d9b5a8;}
+.case-revision .btn,.case-revision-output .btn {flex:none;min-height:44px;white-space:nowrap;}
+.case-revision-output {display:flex;align-items:center;gap:10px;justify-content:space-between;
+  color:#5e4827;background:#f8f1df;border:1px solid #d0bd91;border-radius:8px;padding:10px;margin:8px 0;}
+.case-revision-output p {margin:0;font-size:.82rem;min-width:0;overflow-wrap:anywhere;line-height:1.5;}
+.case-tools button:disabled {opacity:.5;cursor:not-allowed;}
+@media(max-width:550px){
+  .case-revision {align-items:flex-start;flex-wrap:wrap;padding:12px;}
+  .case-revision-copy {flex-basis:100%;}
+  .case-revision .btn,.case-revision-output .btn {min-height:48px;}
+}
+
+.case-revision-diff {font-size:.82rem;line-height:1.6;margin-top:6px;}
+.case-revision-diff summary {cursor:pointer;display:flex;align-items:center;min-height:44px;font-weight:650;}
+.case-revision-diff summary::before {content:"▸";margin-right:6px;}
+.case-revision-diff[open] summary::before {content:"▾";}
+.case-revision-diff ul {margin:0;padding-inline-start:18px;}
+.case-revision-diff li {overflow-wrap:anywhere;margin:3px 0;}
+
+/* Revision comparisons are private workbench controls, not the selected printout. */
+.case-print-hold {display:none;}
+@media print {
+  .case-revision,.case-revision-output {display:none !important;}
+  .case-work:is([data-revision-mode="review"],[data-revision-mode="missing"],[data-revision-mode="unavailable"]) .case-paper {display:none !important;}
+  .case-work:is([data-revision-mode="review"],[data-revision-mode="missing"],[data-revision-mode="unavailable"]) .case-print-hold {
+    display:block !important;color:#203b32;background:#fff;padding:0;
+  }
+}
+
+
+/* Keep pending revisions visible in the existing view/navigation controls. */
+.case-revision {scroll-margin-block-start:12px;}
+.case-small-nav button[data-revision-attention],
+.case-small-nav button[data-revision-attention][aria-pressed="true"],
+.case-revision-jump {
+  color:#644619;background:#f8f1df;
+  box-shadow:inset 0 0 0 1px #c9b482;
+}
+.case-revision-jump {
+  min-inline-size:44px;min-block-size:44px;flex:none;
+  border:0;border-radius:7px;font:inherit;font-size:.82rem;font-weight:700;
+  padding:6px 10px;white-space:nowrap;cursor:pointer;
+}
+.case-small-nav button[data-revision-attention]:hover,
+.case-revision-jump:hover {background:#f1e4c9;}
+.case-work[data-revision-mode="missing"] :is(.case-revision-jump,.case-small-nav button[data-revision-attention]){
+  color:#713829;background:#f9eee8;box-shadow:inset 0 0 0 1px #d9b5a8;
+}
+@media print {.case-revision-jump {display:none !important;}}

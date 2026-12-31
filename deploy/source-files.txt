@@ -45,6 +45,7 @@ docs/media/backup-mobile.jpg
 docs/media/backup.jpg
 docs/media/demo-devices.jpg
 docs/media/devices.png
+docs/media/event-editor-mobile.png
 docs/media/handoff.jpg
 docs/media/history-search-mobile.png
 docs/media/home-devices.jpg
@@ -66,6 +67,7 @@ docs/media/service-sheet-mobile.jpg
 docs/media/service-sheet-tablet-landscape.jpg
 docs/media/service-sheet-tablet-split.jpg
 docs/media/service-sheet.jpg
+docs/media/service-update-mobile.png
 docs/media/social-preview.png
 docs/media/tablet-split.png
 docs/media/workspace-archived.jpg
@@ -89,6 +91,7 @@ docs/releases/v1.7.0.md
 docs/releases/v1.7.1.md
 docs/releases/v1.7.2.md
 docs/releases/v1.8.0.md
+docs/releases/v1.9.0.md
 edge/archive.mjs
 edge/auth.mjs
 edge/index.mjs
@@ -133,6 +136,7 @@ tests/browser_device_utilities.py
 tests/browser_download_progress.py
 tests/browser_email_recovery.py
 tests/browser_event_edit.py
+tests/browser_event_history_layout.py
 tests/browser_event_search.py
 tests/browser_folio_stages.py
 tests/browser_import_lifecycle.py
@@ -152,11 +156,14 @@ tests/browser_public_motion.py
 tests/browser_receipt_intake.py
 tests/browser_receipt_motion.py
 tests/browser_receipt_session.py
+tests/browser_record_freshness.py
 tests/browser_record_navigation.py
 tests/browser_recovery_privacy.py
+tests/browser_review_guards.py
 tests/browser_serial_lookup.py
 tests/browser_service_kit.py
 tests/browser_service_privacy.py
+tests/browser_service_refresh.py
 tests/browser_session_privacy.py
 tests/browser_share_recovery.py
 tests/browser_tablet.py
@@ -244,6 +251,7 @@ web/receipt-intake.css
 web/receipt-intake.js
 web/receipt-reader.css
 web/receipt-reader.js
+web/record-view.js
 web/serial-lookup.js
 web/showcase/camera.svg
 web/showcase/field35-receipt.png

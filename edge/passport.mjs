@@ -138,6 +138,18 @@ export async function shareRoute(req,env,path,user){
     if(requestKey!==null&&!/^[a-f0-9]{32}$/.test(requestKey))err(422,"交接卡请求标记无效，请重新打开表单。");
     const keys=[...new Set(names)],snap={name:item.name};for(const k of keys)if(item[k])snap[k]=item[k];
     const p={id:crypto.randomUUID().replaceAll("-",""),token:token(),created_at:now,expires_at:new Date(Date.now()+days*86400000).toISOString(),fields:JSON.stringify(keys)};
+    const expected=req.headers.get("If-Match"),reviewed=expected===null||expected==='"'+item.updated_at+'"';
+    // The snapshot came from the initial read. Gate its first insertion on
+    // that exact revision within the same D1 transaction, even for old clients
+    // that have no explicit version header. Confirmed receipts still replay.
+    const gate="EXISTS(SELECT 1 FROM items WHERE id=? AND owner_id=? AND updated_at=?) AND ?=1";
+    const gateArgs=[id,user.id,item.updated_at,reviewed?1:0];
+    const current=()=>db.prepare("SELECT updated_at FROM items WHERE id=? AND owner_id=?").bind(id,user.id);
+    function rejectNewShare(latest){
+      if(!latest)err(404,"找不到这件物品。");
+      if(!reviewed||latest.updated_at!==item.updated_at)err(412,"这份档案已更新，请核对最新内容后再生成交接卡。");
+      err(409,"这件物品已有 20 个有效链接，请先撤销旧链接。");
+    }
     if(requestKey!==null){
       const batch="pass:"+id+":"+requestKey;
       const digest=await tokenDigest(JSON.stringify([[...keys].sort(),days]));
@@ -146,23 +158,31 @@ export async function shareRoute(req,env,path,user){
         db.prepare("DELETE FROM passports WHERE item_id=? AND expires_at<=?").bind(id,now),
         db.prepare("DELETE FROM item_import_batches WHERE owner_id=? AND batch_id>='pass:' AND batch_id<'pass;' AND created_at<?").bind(user.id,cutoff),
         db.prepare(`INSERT OR IGNORE INTO item_import_batches(owner_id,batch_id,digest,result_json,attempt,created_at)
-          SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM items WHERE id=? AND owner_id=?)
-          AND (SELECT COUNT(*) FROM passports WHERE item_id=?)<20`).bind(user.id,batch,digest,JSON.stringify({id:p.id}),p.id,now,id,user.id,id),
+          SELECT ?,?,?,?,?,? WHERE ${gate}
+          AND (SELECT COUNT(*) FROM passports WHERE item_id=?)<20`).bind(user.id,batch,digest,JSON.stringify({id:p.id}),p.id,now,...gateArgs,id),
         db.prepare(`INSERT INTO passports(id,item_id,token,fields,snapshot,created_at,expires_at)
           SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM item_import_batches WHERE owner_id=? AND batch_id=? AND attempt=?)
-          AND EXISTS(SELECT 1 FROM items WHERE id=? AND owner_id=?)`).bind(p.id,id,p.token,p.fields,JSON.stringify(snap),now,p.expires_at,user.id,batch,p.id,id,user.id),
+          AND ${gate}`).bind(p.id,id,p.token,p.fields,JSON.stringify(snap),now,p.expires_at,user.id,batch,p.id,...gateArgs),
         db.prepare(`SELECT r.digest,r.attempt,p.id,p.token,p.fields,p.created_at,p.expires_at
           FROM item_import_batches r LEFT JOIN passports p ON p.id=json_extract(r.result_json,'$.id') AND p.item_id=? AND p.expires_at>?
-          WHERE r.owner_id=? AND r.batch_id=? AND EXISTS(SELECT 1 FROM items WHERE id=? AND owner_id=?)`).bind(id,now,user.id,batch,id,user.id)
+          WHERE r.owner_id=? AND r.batch_id=? AND EXISTS(SELECT 1 FROM items WHERE id=? AND owner_id=?)`).bind(id,now,user.id,batch,id,user.id),
+        current()
       ]);
       const receipt=result[4].results[0];
-      if(!receipt)err(409,"这件物品已有 20 个有效链接或档案已移除，请重新核对。");
+      if(!receipt)rejectNewShare(result[5].results[0]);
       if(!receipt.id)err(410,"这张交接卡已失效，没有重新生成。");
       if(receipt.digest!==digest)err(409,"本次交接卡已采用其他分享选项，请回到原档案核对。");
       return json({pass:passInfo(receipt),replayed:receipt.attempt!==p.id},201);
     }
-    const results=await db.batch([db.prepare("DELETE FROM passports WHERE item_id=? AND expires_at<=?").bind(id,now),db.prepare("INSERT INTO passports(id,item_id,token,fields,snapshot,created_at,expires_at) SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM items WHERE id=? AND owner_id=?) AND (SELECT COUNT(*) FROM passports WHERE item_id=?)<20").bind(p.id,id,p.token,p.fields,JSON.stringify(snap),now,p.expires_at,id,user.id,id)]);
-    if(!results[1].meta.changes)err(409,"这件物品已有 20 个有效链接，请先撤销旧链接。");return json({pass:passInfo(p)},201);
+    const results=await db.batch([
+      db.prepare("DELETE FROM passports WHERE item_id=? AND expires_at<=?").bind(id,now),
+      db.prepare(`INSERT INTO passports(id,item_id,token,fields,snapshot,created_at,expires_at)
+        SELECT ?,?,?,?,?,?,? WHERE ${gate} AND (SELECT COUNT(*) FROM passports WHERE item_id=?)<20`)
+        .bind(p.id,id,p.token,p.fields,JSON.stringify(snap),now,p.expires_at,...gateArgs,id),
+      current()
+    ]);
+    if(!results[1].meta.changes)rejectNewShare(results[2].results[0]);
+    return json({pass:passInfo(p)},201);
   }
   if(pid && m==="DELETE"){const r=await db.prepare("DELETE FROM passports WHERE id=? AND item_id=? AND EXISTS(SELECT 1 FROM items WHERE id=? AND owner_id=?)").bind(pid,id,id,user.id).run();if(!r.meta.changes)err(404,"链接不存在。");return new Response(null,{status:204});}
   method();

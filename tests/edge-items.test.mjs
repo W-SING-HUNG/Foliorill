@@ -340,6 +340,36 @@ test("service entry retries protect original records and deletions",async()=>{
   }finally{native.close();}
 });
 
+test("an outdated event removal cannot erase a revised record or invalidate its creation receipt",async()=>{
+  const {env,native}=setup(), item=await create(env), path="/api/items/"+item.id;
+  try{
+    const draft={title:"原检查",kind:"检查",date:"2026-01-02",notes:"原说明"},key={"Idempotency-Key":"e".repeat(32)};
+    const before=(await(await api(env,"POST",path+"/events",draft,"owner",key)).json()).item;
+    const eid=before.events[0].id,endpoint=path+"/events/"+eid,old={"If-Match":'"'+before.updated_at+'"'};
+    const changed=await api(env,"PATCH",endpoint,{title:"已复核的新记录",notes:"保存另一窗口的修改"},"owner",old);
+    assert.equal(changed.status,200);const current=(await changed.json()).item,reviewed={"If-Match":'"'+current.updated_at+'"'};
+    assert.equal((await api(env,"DELETE",endpoint,undefined,"other",reviewed)).status,404);
+    assert.equal((await api(env,"DELETE",endpoint,undefined,"owner",old)).status,412);
+    assert.deepEqual((await(await api(env,"GET",path)).json()).item,current);
+    assert.deepEqual(await(await api(env,"POST",path+"/events",draft,"owner",key)).json(),{item:current,replayed:true});
+    const removed=await api(env,"DELETE",endpoint,undefined,"owner",reviewed);
+    assert.equal(removed.status,200);assert.deepEqual((await removed.json()).item.events,[]);
+    assert.equal((await api(env,"POST",path+"/events",draft,"owner",key)).status,410);
+    assert.equal((await api(env,"DELETE",endpoint,undefined,"owner",reviewed)).status,404);
+    const legacy=(await(await api(env,"POST",path+"/events",draft)).json()).item.events[0].id;
+    assert.equal((await api(env,"DELETE",path+"/events/"+legacy)).status,200);
+    const racing=(await(await api(env,"POST",path+"/events",draft)).json()).item;
+    const target=path+"/events/"+racing.events[0].id,stamp={"If-Match":'"'+racing.updated_at+'"'};
+    const race=await Promise.all([
+      api(env,"PATCH",target,{title:"并发复核结果"},"owner",stamp),
+      api(env,"DELETE",target,undefined,"owner",stamp)
+    ]);
+    const statuses=race.map(r=>r.status);
+    assert(statuses[0]===200&&statuses[1]===412||statuses[0]===404&&statuses[1]===200,statuses);
+    assert.deepEqual((await(await api(env,"GET",path)).json()).item.events.map(x=>x.title),statuses[0]===200?["并发复核结果"]:[]);
+  }finally{native.close();}
+});
+
 test("repair record edits preserve identity, original creation time and ownership",async()=>{
   const {env,native}=setup(), item=await create(env), path="/api/items/"+item.id;
   const draft={kind:"检查",title:"服务单",date:"2026-12-03",notes:"旧说明"};

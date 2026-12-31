@@ -2,6 +2,8 @@
 
 跨设备工具测试（`browser_device_utilities.py`）也会核对本地日期的切换、历史日历订阅更新、序列号查找和售后资料单。物品编辑检查（`browser_item_editor.py`）覆盖真实分类查找、新建与复用、完整币种、日期提示、表单几何和保存后的值。只检查某一流程时，可单独运行 `browser_deadline_rollover.py`、`browser_serial_lookup.py` 或 `browser_item_editor.py`。
 
+历史记录和售后资料单另有 `browser_record_freshness.py`、`browser_service_refresh.py`、`browser_review_guards.py` 与 `browser_event_history_layout.py`。通过两个真实账户会话核对另一个页面的更正、归档、交接卡、凭证移除、迟到读取和未保存表单；检查历史阅读位置、实际选择、旧资料不被输出，以及交接或删除需要再次核对最新值的行为。长记录布局同时核对文字大小、控件尺寸、颜色对比、键盘与减少动效状态。
+
 这套测试从官网创建一个临时账户，操作实际页面与本地数据库。测试只监听本机随机端口；结束时清理临时数据库，不读取已有账户或文件。
 
 序列号查找用例还会用两件同款、同尾号的合成样本完成从查找、核对购买资料、选择凭证到下载售后资料包的操作，通过逐字节比较检查原件，并核对未选文件和私人记录没有被打包。

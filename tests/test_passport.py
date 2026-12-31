@@ -76,6 +76,40 @@ class PassportTests(unittest.TestCase):
         self.assertEqual(a.post(url,json=body,headers={"Idempotency-Key":"8"*32}).status_code,410)
         self.assertEqual(a.get(url).json()["passes"],[])
 
+    def test_reviewed_revision_guards_new_share_but_not_confirmed_retry(self):
+        from contextlib import closing
+        from app import db
+        owner,other=self.account(),self.account()
+        editor=TestClient(app);self.addCleanup(editor.close)
+        email=owner.get("/api/auth/me").json()["user"]["email"]
+        self.assertEqual(editor.post("/api/auth/login",json={"email":email,"password":"Read the tidal map 39"}).status_code,200)
+        original=owner.post("/api/items",json={"name":"原名称","brand":"原品牌","serial":"私有编号","notes":"私人备注"}).json()["item"]
+        path="/api/items/"+original["id"];url=path+"/passes";body={"fields":["brand"],"expires_days":7}
+        key="a"*32;old={"If-Match":'"'+original["updated_at"]+'"',"Idempotency-Key":key}
+        latest=editor.patch(path,json={"name":"更新名称","brand":"更新品牌"}).json()["item"]
+        self.assertEqual(other.post(url,json=body,headers=old).status_code,404)
+        self.assertEqual(owner.post(url,json=body,headers=old).status_code,412)
+        self.assertEqual(owner.post(url,json=body,headers={"If-Match":old["If-Match"]}).status_code,412)
+        self.assertEqual(owner.get(url).json()["passes"],[])
+        with closing(db.connection()) as conn:
+            self.assertIsNone(conn.execute("SELECT 1 FROM item_import_batches WHERE batch_id=?",("pass:"+original["id"]+":"+key,)).fetchone())
+        reviewed={**old,"If-Match":'"'+latest["updated_at"]+'"'}
+        answer=owner.post(url,json=body,headers=reviewed)
+        self.assertEqual(answer.status_code,201,answer.text)
+        self.assertFalse(answer.json()["replayed"]);card=answer.json()["pass"]
+        public=card["url"].replace("/p/","/api/public/")
+        self.assertEqual(self.boot.get(public).json()["item"],{"name":"更新名称","brand":"更新品牌"})
+        self.assertEqual(editor.patch(path,json={"name":"其后修改","brand":"其后品牌"}).status_code,200)
+        retry=owner.post(url,json=body,headers=reviewed)
+        self.assertEqual(retry.json(),{"pass":card,"replayed":True})
+        self.assertEqual(self.boot.get(public).json()["item"],{"name":"更新名称","brand":"更新品牌"})
+        self.assertEqual(owner.post(url,json={"fields":[],"expires_days":7},headers=reviewed).status_code,409)
+        self.assertEqual(owner.delete(url+"/"+card["id"]).status_code,204)
+        self.assertEqual(owner.post(url,json=body,headers=reviewed).status_code,410)
+        self.assertEqual(self.boot.get(public).status_code,404)
+        self.assertEqual(owner.get(url).json()["passes"],[])
+        self.assertEqual(owner.post(url,json=body).status_code,201) # Older clients remain compatible.
+
     def test_calendar_and_pack(self):
         a=self.account();item=a.post("/api/items",json={"name":"相机和配件"*18,"brand":"试用","return_until":"2099-04-12","warranty_until":"2099-06-12"}).json()["item"];p="/api/items/"+item["id"]
         ics=a.get("/api/calendar.ics").content

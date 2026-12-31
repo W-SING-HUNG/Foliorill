@@ -3,19 +3,33 @@ import { enter, cancelWithin } from "./motion-runtime.js";
 import { RECORD_PAGE_SIZE, matchingRecords, eventKind } from "./event-search-core.js";
 export { recordSearchState } from "./event-search-core.js";
 
-export function mountRecordSearch(root,{records,state,renderRows,selected,onLayout=()=>{},locked=()=>false}) {
-  if (!root) return {updateSelection:()=>{}};
-  const kinds=[...new Set(records.map(eventKind))].sort((a,b)=>a.localeCompare(b,"zh"));
-  if (!kinds.includes(state.kind)) state.kind="";
+export function mountRecordSearch(root,config) {
+  if(!root)return {updateSelection:()=>{},updateRecords:()=>{}};
+  let current=buildRecordSearch(root,config);
+  return {
+    updateSelection:()=>current.updateSelection(),
+    updateRecords(records){
+      config={...config,records};
+      if(!current.updateRecords(records))current=buildRecordSearch(root,config);
+    },
+  };
+}
+function buildRecordSearch(root,{records,state,renderRows,selected,onLayout=()=>{},locked=()=>false}) {
+  const kinds=()=>[...new Set(records.map(eventKind))].sort((a,b)=>a.localeCompare(b,"zh"));
   const searchable=records.length>RECORD_PAGE_SIZE || Boolean(state.query || state.kind);
   const results=document.createElement("div");
   results.className="record-search-results";
-  const total=records.length;
+  let total=records.length;
   if (!searchable) {
     state.page=0;
     results.innerHTML=renderRows(records);
     root.replaceChildren(results);
-    return {updateSelection:()=>{}};
+    return {updateSelection:()=>{},updateRecords(fresh){
+      if(fresh.length>RECORD_PAGE_SIZE)return false;
+      const expanded=expandedNotes(results);
+      results.innerHTML=renderRows(fresh);restoreNotes(results,expanded);
+      onLayout();return true;
+    }};
   }
   root.innerHTML='<div class="record-search-controls" role="search" aria-label="使用记录筛选">'+
     '<label><span>查找记录</span><input aria-label="查找记录" type="search" maxlength="180" placeholder="标题、维修编号、日期"></label>'+
@@ -30,8 +44,16 @@ export function mountRecordSearch(root,{records,state,renderRows,selected,onLayo
   const status=root.querySelector(".record-search-status"), search=root.querySelector("input"),
     selector=root.querySelector("select"), clear=root.querySelector(".record-search-clear"),
     previous=footer.querySelector('[data-record-page="-1"]'), next=footer.querySelector('[data-record-page="1"]');
-  selector.append(new Option("全部类型",""),...kinds.map(kind=>new Option(kind,kind)));
-  search.value=state.query;selector.value=state.kind;
+  function fillKinds(){
+    const choices=kinds();
+    // Keep the user's chosen type even if its last record was removed in
+    // another session. An empty result is clearer than silently changing it.
+    if(state.kind&&!choices.includes(state.kind))choices.push(state.kind);
+    const values=Array.from(selector.options,o=>o.value);
+    if(values.join('\u0000')!==['',...choices].join('\u0000'))selector.replaceChildren(new Option("全部类型",""),...choices.map(kind=>new Option(kind,kind)));
+    selector.value=state.kind;
+  }
+  fillKinds();search.value=state.query;
   let visible=[], matched=0;
   function updateSelection() {
     const start=state.page*RECORD_PAGE_SIZE;
@@ -62,9 +84,11 @@ export function mountRecordSearch(root,{records,state,renderRows,selected,onLayo
     const pages=Math.max(1,Math.ceil(matched/RECORD_PAGE_SIZE));
     state.page=Math.max(0,Math.min(state.page,pages-1));
     visible=matches.slice(state.page*RECORD_PAGE_SIZE,(state.page+1)*RECORD_PAGE_SIZE);
+    const expanded=expandedNotes(results);
     cancelWithin(results);
     results.innerHTML=visible.length ? renderRows(visible) :
       '<p class="muted-empty record-search-empty">没有符合条件的记录。</p>';
+    restoreNotes(results,expanded);
     clear.hidden=!(state.query || state.kind);
     footer.hidden=pages<2;
     footer.querySelector("span").textContent="第 "+(state.page+1)+" / "+pages+" 页";
@@ -95,5 +119,11 @@ export function mountRecordSearch(root,{records,state,renderRows,selected,onLayo
     root.scrollIntoView({block:"start"});
   });
   render();
-  return {updateSelection};
+  return {updateSelection,updateRecords(fresh){
+    records=fresh;total=fresh.length;fillKinds();render();return true;
+  }};
+}
+function expandedNotes(root){return new Set(Array.from(root.querySelectorAll('[data-record-entry] details[open]'),n=>n.closest('[data-record-entry]').dataset.recordEntry));}
+function restoreNotes(root,expanded){
+  for(const n of root.querySelectorAll('[data-record-entry] details'))if(expanded.has(n.closest('[data-record-entry]').dataset.recordEntry))n.open=true;
 }

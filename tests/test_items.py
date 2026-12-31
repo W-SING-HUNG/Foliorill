@@ -61,6 +61,41 @@ class InventoryTests(unittest.TestCase):
         return (client or self.client).post(f"/api/items/{iid}/attachments",
             files={"file":(filename,picture() if data is None else data,"application/octet-stream")})
 
+    def test_event_deletion_does_not_erase_a_newer_reviewed_record(self):
+        source=self.new();path="/api/items/"+source["id"]
+        draft={"title":"原检查","kind":"检查","date":"2026-01-02","notes":"原说明"}
+        key={"Idempotency-Key":"e"*32}
+        before=self.client.post(path+"/events",json=draft,headers=key).json()["item"]
+        eid=before["events"][0]["id"];endpoint=path+"/events/"+eid
+        old={"If-Match":'"'+before["updated_at"]+'"'}
+        editor=TestClient(self.app);self.addCleanup(editor.close)
+        email=self.client.get("/api/auth/me").json()["user"]["email"]
+        self.assertEqual(editor.post("/api/auth/login",json={"email":email,"password":"Household-Warranty-42!"}).status_code,200)
+        updated=editor.patch(endpoint,json={"title":"已复核的新记录","notes":"保存另一窗口的修改"},headers=old).json()["item"]
+        current={"If-Match":'"'+updated["updated_at"]+'"'}
+        self.assertEqual(self.other.delete(endpoint,headers=current).status_code,404)
+        self.assertEqual(self.client.delete(endpoint,headers=old).status_code,412)
+        self.assertEqual(self.client.get(path).json()["item"],updated)
+        replay=self.client.post(path+"/events",json=draft,headers=key)
+        self.assertEqual(replay.json(),{"item":updated,"replayed":True})
+        removed=self.client.delete(endpoint,headers=current)
+        self.assertEqual(removed.status_code,200)
+        self.assertEqual(removed.json()["item"]["events"],[])
+        self.assertEqual(self.client.post(path+"/events",json=draft,headers=key).status_code,410)
+        self.assertEqual(self.client.delete(endpoint,headers=current).status_code,404)
+        legacy=self.client.post(path+"/events",json=draft).json()["item"]["events"][0]["id"]
+        self.assertEqual(self.client.delete(path+"/events/"+legacy).status_code,200)
+        racing=self.client.post(path+"/events",json=draft).json()["item"]
+        target=path+"/events/"+racing["events"][0]["id"]
+        stamp={"If-Match":'"'+racing["updated_at"]+'"'}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            edit=pool.submit(editor.patch,target,json={"title":"并发复核结果"},headers=stamp)
+            delete=pool.submit(self.client.delete,target,headers=stamp)
+            statuses=(edit.result().status_code,delete.result().status_code)
+        self.assertIn(statuses,((200,412),(404,200)))
+        end=self.client.get(path).json()["item"]["events"]
+        self.assertEqual([x["title"] for x in end],["并发复核结果"] if statuses[0]==200 else [])
+
     def test_edit_event_keeps_identity_and_gates_all_writes(self):
         item=self.new()
         base=f"/api/items/{item['id']}"

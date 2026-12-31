@@ -445,14 +445,26 @@ export async function itemsRoute(req,env,path,user){
     }
     if(method==="DELETE"&&child){
       if(!validID(child))miss();
+      const expected=req.headers.get("If-Match");
+      // Gate the destructive write itself; only a committed removal may
+      // advance the parent revision or retire its original creation receipt.
       const result=await env.DB.batch([
-        sql(env,"UPDATE items SET updated_at="+bumpStamp+" WHERE id=? AND owner_id=? AND EXISTS(SELECT 1 FROM item_events WHERE id=? AND item_id=?)",now(),iid,uid,child,iid),
-        sql(env,"DELETE FROM item_events WHERE id=? AND item_id IN (SELECT id FROM items WHERE id=? AND owner_id=?)",child,iid,uid),
-        sql(env,`UPDATE item_import_batches SET digest='',result_json='{}' WHERE owner_id=?
+        sql(env,`DELETE FROM item_events WHERE id=? AND item_id IN
+          (SELECT id FROM items WHERE id=? AND owner_id=? AND (? IS NULL OR '"'||updated_at||'"'=?))`,
+          child,iid,uid,expected,expected),
+        sql(env,"UPDATE items SET updated_at="+bumpStamp+" WHERE changes()=1 AND id=? AND owner_id=?",now(),iid,uid),
+        sql(env,`UPDATE item_import_batches SET digest='',result_json='{}' WHERE changes()=1 AND owner_id=?
           AND batch_id>='event:' AND batch_id<'event;' AND json_extract(result_json,'$.event')=?
-          AND json_extract(result_json,'$.item')=? AND NOT EXISTS(SELECT 1 FROM item_events WHERE id=?)`,uid,child,iid,child)
+          AND json_extract(result_json,'$.item')=? AND NOT EXISTS(SELECT 1 FROM item_events WHERE id=?)`,uid,child,iid,child),
+        sql(env,"SELECT updated_at,EXISTS(SELECT 1 FROM item_events WHERE id=? AND item_id=?) AS event_exists FROM items WHERE id=? AND owner_id=?",child,iid,iid,uid)
       ]);
-      if(!changed(result[1]))miss();return json({item:await itemDetail(env,uid,iid)});
+      if(!changed(result[0])){
+        const current=result[3].results[0];
+        if(!current||!current.event_exists)miss();
+        if(expected!==null&&expected!=='"'+current.updated_at+'"')fail(412,"这份档案已更新，请核对最新内容后再删除记录。");
+        miss();
+      }
+      return json({item:await itemDetail(env,uid,iid)});
     }
   }else if(bucket==="attachments"){
     if(method==="POST"&&!child)return attachmentUpload(req,env,uid,iid);

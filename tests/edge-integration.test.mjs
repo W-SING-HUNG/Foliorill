@@ -295,6 +295,70 @@ test("lost share confirmation retries the same snapshot and never revives a revo
   }finally{native.close();}
 });
 
+test("reviewed revision guards new shares without losing confirmed retries",async()=>{
+  const {client,native,env}=fixture(),a=client(),editor=client(),other=client(),visitor=client();
+  try{
+    const password="Synthetic portable file 2035!";
+    const identity={name:"合成物主",email:"review-share@example.test",password};
+    assert.equal((await a("POST","/api/auth/register",identity)).status,201);
+    assert.equal((await editor("POST","/api/auth/login",{email:identity.email,password})).status,200);
+    assert.equal((await other("POST","/api/auth/register",{...identity,email:"other-share@example.test"})).status,201);
+    const created=(await(await a("POST","/api/items",{name:"初始物品",brand:"初始品牌",serial:"私人",notes:"保留"})).json()).item;
+    const path="/api/items/"+created.id,url=path+"/passes",body={fields:["brand"],expires_days:7};
+    const key="a".repeat(32),old={"If-Match":'"'+created.updated_at+'"',"Idempotency-Key":key};
+    const updated=(await(await editor("PATCH",path,{name:"另一窗口名称",brand:"另一窗口品牌"})).json()).item;
+    assert.equal((await other("POST",url,body,old)).status,404);
+    assert.equal((await a("POST",url,body,old)).status,412);
+    assert.equal((await a("POST",url,body,{"If-Match":old["If-Match"]})).status,412);
+    assert.deepEqual((await(await a("GET",url)).json()).passes,[]);
+    assert.equal(native.prepare("SELECT count(*) n FROM item_import_batches WHERE batch_id=?").get("pass:"+created.id+":"+key).n,0);
+    const reviewed=(await(await a("GET",path)).json()).item;
+    const headers={...old,"If-Match":'"'+reviewed.updated_at+'"'};
+    const response=await a("POST",url,body,headers);assert.equal(response.status,201);
+    const first=await response.json();assert.equal(first.replayed,false);
+    const publicURL=first.pass.url.replace("/p/","/api/public/");
+    assert.deepEqual((await(await visitor("GET",publicURL)).json()).item,{name:reviewed.name,brand:reviewed.brand});
+    assert.equal((await editor("PATCH",path,{name:"此后再次修改"})).status,200);
+    assert.deepEqual(await(await a("POST",url,body,headers)).json(),{pass:first.pass,replayed:true});
+    assert.equal((await a("POST",url,{...body,fields:[]},headers)).status,409);
+    assert.equal((await a("DELETE",url+"/"+first.pass.id)).status,204);
+    assert.equal((await a("POST",url,body,headers)).status,410);
+    assert.equal((await visitor("GET",publicURL)).status,404);
+    assert.deepEqual((await(await a("GET",url)).json()).passes,[]);
+    assert.equal((await a("POST",url,body)).status,201);
+  }finally{native.close();}
+});
+
+test("a competing edit after the D1 share read creates neither a card nor a receipt",async()=>{
+  const {client,native,env}=fixture(),a=client(),editor=client();
+  try{
+    const password="Synthetic portable file 2035!";
+    const identity={name:"合成物主",email:"race-share@example.test",password};
+    assert.equal((await a("POST","/api/auth/register",identity)).status,201);
+    assert.equal((await editor("POST","/api/auth/login",{email:identity.email,password})).status,200);
+    const created=(await(await a("POST","/api/items",{name:"初始物品",brand:"初始品牌"})).json()).item;
+    const path="/api/items/"+created.id,url=path+"/passes",body={fields:["brand"],expires_days:7};
+    // Simulate a second real account session changing the item after the
+    // request's initial SELECT but before its conditional D1 transaction.
+    const batch=env.DB.batch.bind(env.DB);
+    for(const guarded of [true,false]){
+      const prior=(await(await a("GET",path)).json()).item;
+      let edited=false;
+      env.DB.batch=async statements=>{
+        if(!edited){edited=true;assert.equal((await editor("PATCH",path,{name:"读取后再次更新"+String(guarded)})).status,200);}
+        return batch(statements);
+      };
+      try{
+        const hdr=guarded?{"If-Match":'"'+prior.updated_at+'"',"Idempotency-Key":"b".repeat(32)}:{};
+        assert.equal((await a("POST",url,body,hdr)).status,412);
+        assert(edited);
+      }finally{env.DB.batch=batch;}
+      assert.deepEqual((await(await a("GET",url)).json()).passes,[]);
+      assert.equal(native.prepare("SELECT count(*) n FROM item_import_batches WHERE batch_id=?").get("pass:"+created.id+":"+"b".repeat(32)).n,0);
+    }
+  }finally{native.close();}
+});
+
 test("calendar subscriptions follow their creation region across seasonal time changes",async()=>{
   const {client,native,env}=fixture(),account=client(),visitor=client(),manage="/api/calendar/subscription";
   const realNow=Date.now;

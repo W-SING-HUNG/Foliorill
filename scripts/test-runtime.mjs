@@ -78,6 +78,37 @@ assert.notEqual(edited.updated_at,savedRecord.updated_at);
 assert.deepEqual(edited.events.map(e=>e.id),[eventID]);
 const late=await a("POST",path+"/events",eventData,201,false,eventHeader);
 assert.deepEqual(late,{item:edited,replayed:true});
+const removeDraft={title:"待核对的保养",kind:"保养",date:"2026-12-15",notes:"旧说明"};
+const removeKey={"Idempotency-Key":"2".repeat(32)};
+const removeBase=(await a("POST",path+"/events",removeDraft,201,false,removeKey)).item;
+const removeID=removeBase.events.find(e=>e.title===removeDraft.title).id;
+const removePath=path+"/events/"+removeID,oldDeleteVersion={"If-Match":'"'+removeBase.updated_at+'"'};
+const removeEdited=(await a("PATCH",removePath,{title:"核对后的保养记录"},200,false,oldDeleteVersion)).item;
+const reviewedDelete={"If-Match":'"'+removeEdited.updated_at+'"'};
+await b("DELETE",removePath,undefined,404,true,reviewedDelete);
+await a("DELETE",removePath,undefined,412,true,oldDeleteVersion);
+assert.deepEqual((await a("GET",path)).item,removeEdited);
+assert.deepEqual(await a("POST",path+"/events",removeDraft,201,false,removeKey),{item:removeEdited,replayed:true});
+const removeDone=(await a("DELETE",removePath,undefined,200,false,reviewedDelete)).item;
+assert.deepEqual(removeDone.events.map(e=>e.id),[eventID]);
+assert.notEqual(removeDone.updated_at,removeEdited.updated_at);
+await a("POST",path+"/events",removeDraft,410,true,removeKey);
+await a("DELETE",removePath,undefined,404,true,reviewedDelete);
+const removalRaceBase=(await a("POST",path+"/events",removeDraft,201)).item;
+const removalRacePath=path+"/events/"+removalRaceBase.events.find(e=>e.title===removeDraft.title).id;
+const removalRaceStamp={"If-Match":'"'+removalRaceBase.updated_at+'"'};
+const removalRace=await Promise.all([
+  a("PATCH",removalRacePath,{title:"并发保养核对"},[200,404],true,removalRaceStamp),
+  a("DELETE",removalRacePath,undefined,[200,412],true,removalRaceStamp),
+]);
+assert(removalRace[0].status===200&&removalRace[1].status===412||removalRace[0].status===404&&removalRace[1].status===200);
+const removalRaceDetail=(await a("GET",path)).item;
+if(removalRace[0].status===200){
+  assert(removalRaceDetail.events.some(e=>e.title==="并发保养核对"));
+  await a("DELETE",removalRacePath,undefined,200,false,{"If-Match":'"'+removalRaceDetail.updated_at+'"'});
+}else assert.deepEqual(removalRaceDetail.events.map(e=>e.id),[eventID]);
+
+
 
 const pdf=new TextEncoder().encode('%PDF-1.4\n1 0 obj\n<< >>\nendobj\n%%EOF\n');const f=new FormData();f.append('file',new Blob([pdf],{type:'application/pdf'}),'receipt.pdf');
 const uploadHeaders={'Idempotency-Key':'f'.repeat(32)};
@@ -105,6 +136,25 @@ await a("DELETE",path+"/passes/"+shareRetries[0].pass.id,undefined,204);
 await a("POST",path+"/passes",passDraft,410,true,passHeader);
 await v("GET",shareRetries[0].pass.url.replace("/p/","/api/public/"),undefined,404,true);
 assert.deepEqual((await a("GET",path+"/passes")).passes,[]);
+const guardedItem=(await a("POST","/api/items",{name:"旧版待分享",brand:"旧品牌",notes:"仅本人"},201)).item;
+const guardedPath="/api/items/"+guardedItem.id,guardedURL=guardedPath+"/passes";
+const guardKey={"Idempotency-Key":"a".repeat(32),"If-Match":'"'+guardedItem.updated_at+'"'};
+const guardBody={fields:["brand"],expires_days:7};
+const revised=(await a("PATCH",guardedPath,{name:"新名称",brand:"新品牌"})).item;
+await a("POST",guardedURL,guardBody,412,true,guardKey);
+assert.deepEqual((await a("GET",guardedURL)).passes,[]);
+assert.equal((await db.prepare("SELECT count(*) n FROM item_import_batches WHERE batch_id=?").bind("pass:"+guardedItem.id+":"+"a".repeat(32)).first()).n,0);
+const reviewKey={...guardKey,"If-Match":'"'+revised.updated_at+'"'};
+const guarded=(await a("POST",guardedURL,guardBody,201,false,reviewKey)).pass;
+const guardedPub=guarded.url.replace("/p/","/api/public/");
+assert.deepEqual((await v("GET",guardedPub)).item,{name:"新名称",brand:"新品牌"});
+await a("PATCH",guardedPath,{name:"再更新"});
+assert.deepEqual(await a("POST",guardedURL,guardBody,201,false,reviewKey),{pass:guarded,replayed:true});
+await a("DELETE",guardedURL+"/"+guarded.id,undefined,204);
+await a("POST",guardedURL,guardBody,410,true,reviewKey);
+await v("GET",guardedPub,undefined,404,true);
+await a("DELETE",guardedPath);
+
 
 assert.match(await(await a('GET','/api/calendar.ics',undefined,200,true)).text(),/20320214/);
 const z=new Uint8Array(await(await a('GET',path+'/export.zip',undefined,200,true)).arrayBuffer());assert.equal(z[0],80);assert.equal(z[1],75);

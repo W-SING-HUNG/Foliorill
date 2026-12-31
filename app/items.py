@@ -769,10 +769,15 @@ def update_event(item_id:str,event_id:str,body:EventChanges,user=Depends(require
 
 
 @router.delete("/{item_id}/events/{event_id}")
-def remove_event(item_id:str,event_id:str,user=Depends(require_user)):
+def remove_event(item_id:str,event_id:str,user=Depends(require_user),
+                 if_match:str|None=Header(None)):
     _require_id(event_id)
     with closing(connection()) as db,db:
-        db.execute("BEGIN IMMEDIATE"); _select_item(db,user["id"],item_id)
+        db.execute("BEGIN IMMEDIATE"); parent=_select_item(db,user["id"],item_id)
+        if not db.execute("SELECT 1 FROM item_events WHERE item_id=? AND id=?",(item_id,event_id)).fetchone():
+            _error(404,"没有找到这条售后记录。")
+        if if_match is not None and if_match!='"'+parent["updated_at"]+'"':
+            _error(412,"这份档案已更新，请核对最新内容后再删除记录。")
         if db.execute("DELETE FROM item_events WHERE item_id=? AND id=?",(item_id,event_id)).rowcount!=1:
             _error(404,"没有找到这条售后记录。")
         db.execute("""UPDATE item_import_batches SET digest='',result_json='{}' WHERE owner_id=?

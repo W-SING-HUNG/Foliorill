@@ -10,6 +10,7 @@ import { mountReceiptReader } from "./receipt-reader.js";
 import { intakeContent, mountReceiptIntake } from "./receipt-intake.js";
 import { itemEditorFields, mountItemEditor, readItemEditor } from "./item-editor.js";
 import { mountRecordSearch, recordSearchState } from "./event-search.js";
+import { captureRecordView, restoreRecordView, recordFingerprint } from "./record-view.js";
 mountWorkspaceRail("app");
 let releaseServiceSheet = null;
 let historyBrowse = null;
@@ -55,6 +56,12 @@ const S = {
   stale: false,
 };
 let listRevision=0, listRequest=null, refreshAfterDialog=false;
+let recordRequest=null, recordRefreshAfterDialog=false, historyControls=null;
+function retireRecordRead(){
+  recordRequest?.controller.abort();
+  recordRequest=null;
+  recordRefreshAfterDialog=false;
+}
 // Small, interruptible native animations. DOM remains the authority for content and focus.
 const motionOK = () => !reduced() && typeof HTMLElement.prototype.animate === "function";
 const motionCurve = "cubic-bezier(.2,.8,.2,1)";
@@ -92,6 +99,7 @@ function rememberCollectionLink(link) {
   const rect = link.getBoundingClientRect();
   collectionPlace = {
     href: link.getAttribute("href"), type: sourceType(link), term: link.dataset.term || "",
+    index:[...main.querySelectorAll(sourceLinks)].filter(n=>sourceType(n)===sourceType(link)).indexOf(link),
     at: (rect.top + rect.height / 2) / Math.max(1, innerHeight), scope: S.scope,
   };
 }
@@ -105,9 +113,10 @@ function restoreCollectionLink() {
   const mark = collectionPlace;
   collectionPlace = null;
   if (!mark) return false;
-  const link = mark.scope === S.scope && [...main.querySelectorAll(sourceLinks)].find(el =>
-    el.getAttribute("href") === mark.href && sourceType(el) === mark.type &&
-    (el.dataset.term || "") === mark.term);
+  const peers = mark.scope===S.scope ? [...main.querySelectorAll(sourceLinks)].filter(el=>sourceType(el)===mark.type):[];
+  let link = peers.find(el=>el.getAttribute("href") === mark.href && (el.dataset.term || "") === mark.term);
+  // A record removed by another session still has a meaningful reading place.
+  if(!link&&mark.index>=0)link=peers[Math.min(mark.index,peers.length-1)];
   if (!link) {
     // The item may have been archived, deleted or filtered out during the visit.
     main.focus({preventScroll:true});
@@ -313,6 +322,8 @@ function stopOldAccount(message = "当前登录账户已更换，请重新打开
   if (S.stale) return;
   S.stale = true;
   listRevision++; listRequest=null; refreshAfterDialog=false;
+  retireRecordRead();
+  historyControls=null;
   collectionPlace = null;
   clearTimeout(toastTimer);
   const oldToast=document.querySelector("#toast");
@@ -348,7 +359,7 @@ function stopOldAccount(message = "当前登录账户已更换，请重新打开
 }
 async function api(url, opt = {}) {
   if (S.stale) throw Error("请重新打开物品库。");
-  const { download = false, readOnly = false, ...request } = opt;
+  const { download = false, readOnly = false, signal: externalSignal, ...request } = opt;
   const o = {
     credentials: "same-origin",
     ...request,
@@ -363,6 +374,9 @@ async function api(url, opt = {}) {
     o.body = JSON.stringify(o.body);
   }
   const controller = new AbortController();
+  const cancel=()=>controller.abort();
+  if(externalSignal?.aborted)cancel();
+  else externalSignal?.addEventListener("abort",cancel,{once:true});
   const timeout=o.body instanceof FormData || download==="zip" ? 120000 : 25000;
   let waiting;
   function progress(){
@@ -375,6 +389,7 @@ async function api(url, opt = {}) {
     return await readApiResponse(res,download,controller.signal,progress);
   } catch(error) {
     if(S.stale) throw Error("请重新打开物品库。");
+    if(externalSignal?.aborted)throw new DOMException("Read superseded","AbortError");
     if(controller.signal.aborted || error.name==="AbortError"){
       throw Error(download ? "连接超时，请重试。" : o.method && o.method!=="GET" && !readOnly
         ? "暂未收到保存结果。请刷新核对后再试。" : "连接超时，请重新加载。");
@@ -382,6 +397,7 @@ async function api(url, opt = {}) {
     throw error;
   } finally {
     clearTimeout(waiting);
+    externalSignal?.removeEventListener("abort",cancel);
   }
 }
 async function readDownload(res,progress){
@@ -406,6 +422,7 @@ async function readDownload(res,progress){
   }
 }
 async function readApiResponse(res,download,signal,progress){
+  if(signal.aborted)throw new DOMException("Read superseded","AbortError");
   if (S.stale) throw Error("请重新打开物品库。");
   if (res.status === 401) {
     if (S.viewer) stopOldAccount("当前登录已失效，请重新打开此页面。");
@@ -444,6 +461,7 @@ async function readApiResponse(res,download,signal,progress){
     if (res.ok) throw Error("未收到完整结果，请重新核对。");
     j = {};
   }
+  if(signal.aborted)throw new DOMException("Read superseded","AbortError");
   if (S.stale) throw Error("请重新打开物品库。");
   if (!res.ok) {
     if (res.status === 409 && j.code === "ACCOUNT_CHANGED") {
@@ -484,9 +502,16 @@ function notify(msg, bad = false) {
   t.hidden = false;
   toastTimer = setTimeout(() => (t.hidden = true), bad ? 6500 : 3300);
 }
-const upsert = (i) => {
+function recordChangedLocally(id){
+  if(recordRequest?.id!==id)return;
+  recordRequest.controller.abort();recordRequest=null;
+  if(dialog.open||dirty||pending)recordRefreshAfterDialog=true;
+  else queueMicrotask(refreshRecord);
+}
+const upsert = (i,{observed=false}={}) => {
   if (!i?.id) return;
   listRevision++;
+  if(!observed)recordChangedLocally(i.id);
   const n = S.items.findIndex(x => x.id === i.id);
   if (n === -1) S.items = [i, ...S.items];
   else S.items[n] = i;
@@ -999,8 +1024,79 @@ async function refreshCollection() {
       notify("暂未同步，当前显示上次读取的清单。",true);
   }finally{if(listRequest===ticket)listRequest=null;}
 }
+function recordPage() {
+  if(!S.ready||S.stale||!S.item?.id)return "";
+  const encoded=encodeURIComponent(S.item.id);
+  if(location.hash==="#item/"+encoded&&main.querySelector(".detail-hero"))return "detail";
+  if(location.hash==="#case/"+encoded&&releaseServiceSheet?.refresh)return "case";
+  return "";
+}
+function refreshDetailView(item,passes) {
+  const old=S.item, previous=S.passes;
+  if(recordFingerprint(old)===recordFingerprint(item)&&recordFingerprint(previous)===recordFingerprint(passes))return false;
+  const view=captureRecordView(main), before=document.createElement("template"), after=document.createElement("template");
+  before.innerHTML=detailMarkup(old,previous);
+  after.innerHTML=detailMarkup(item,passes);
+  upsert(item,{observed:true});S.passes=passes;
+  // Preserve unchanged controls (especially search and its IME/caret) and
+  // replace only sections changed by the retrieved record.
+  for(const selector of [".record-topline",".detail-hero","#record-dates","#record-facts","#files","#passes","#record-lifecycle"]){
+    const oldPart=before.content.querySelector(selector), nextPart=after.content.querySelector(selector);
+    if(oldPart?.outerHTML===nextPart?.outerHTML)continue;
+    const current=main.querySelector(selector);
+    if(current&&nextPart){cancelWithin(current);current.replaceWith(nextPart);}
+  }
+  if(recordFingerprint(old.events||[])!==recordFingerprint(item.events||[]))historyControls?.updateRecords(orderedHistory(item));
+  document.title=item.name+" · 物续笺 Foliorill";
+  queueRecordNavigation();restoreRecordView(main,view);
+  return true;
+}
+async function refreshRecord() {
+  const page=recordPage();
+  if(document.hidden||!page)return;
+  if(dialog.open||dirty||pending){recordRefreshAfterDialog=true;return;}
+  if(recordRequest?.route===S.route)return;
+  recordRefreshAfterDialog=false;
+  const ticket={route:S.route,owner:S.viewer,id:S.item.id,page,revision:listRevision,
+    caseRevision:page==="case"?releaseServiceSheet?.revision?.():null,controller:new AbortController()};
+  recordRequest=ticket;
+  const current=()=>recordRequest===ticket&&!ticket.controller.signal.aborted&&!S.stale&&!document.hidden&&
+    S.route===ticket.route&&S.viewer===ticket.owner&&S.item?.id===ticket.id&&recordPage()===ticket.page;
+  const valid=()=>current()&&listRevision===ticket.revision&&
+    (page!=="case"||ticket.caseRevision===releaseServiceSheet?.revision?.());
+  const options={cache:"no-store",readOnly:true,signal:ticket.controller.signal};
+  try{
+    const [reply,shared]=await Promise.all([api(path(ticket.id),options),page==="detail"?api(path(ticket.id)+"/passes",options):null]);
+    if(!valid()){
+      if(current()){
+        if(dialog.open||dirty||pending)recordRefreshAfterDialog=true;
+        else setTimeout(()=>{if(S.route===ticket.route)void refreshRecord();},0);
+      }
+      return;
+    }
+    if(dialog.open||dirty||pending){recordRefreshAfterDialog=true;return;}
+    if(reply.item?.id!==ticket.id||page==="detail"&&!Array.isArray(shared?.passes))throw Error("未收到完整档案，请重试。");
+    if(page==="case")releaseServiceSheet?.refresh(reply.item);
+    else if(refreshDetailView(reply.item,shared.passes))notify("物品档案已更新");
+  }catch(error){
+    if(!valid())return;
+    if(dialog.open||dirty||pending){recordRefreshAfterDialog=true;return;}
+    if(error.status===404){
+      if(page==="case"){releaseServiceSheet?.missing?.();return;}
+      listRevision++;S.items=S.items.filter(i=>i.id!==ticket.id);
+      location.hash="items";
+      notify("这件物品已不在当前档案中，已返回物品库。",true);
+    }else if(page==="case")releaseServiceSheet?.unavailable?.();
+    else notify("暂未同步，当前显示上次读取的档案。",true);
+  }finally{
+    ticket.controller.abort();
+    if(recordRequest===ticket)recordRequest=null;
+  }
+}
 async function route() {
   if (S.stale) return;
+  retireRecordRead();
+  historyControls=null;
   const tick = ++S.route;
   finishRecordTransition();
   cancelWithin(main);
@@ -1261,21 +1357,56 @@ function eventNotes(record) {
   const preview=Array.from(value.split("\n").slice(0,3).join("\n")).slice(0,120).join("").trimEnd();
   return '<details class="event-note-details"><summary><span class="event-note-snippet" aria-hidden="true">'+
     esc(preview)+'…</span><span class="event-note-command"><span class="event-note-expand">展开完整说明</span>'+
-    '<span class="event-note-fold">收起说明</span></span></summary><p class="event-note">'+esc(value)+'</p></details>';
+    '<span class="event-note-fold">收起说明</span><span class="event-note-chevron" aria-hidden="true"></span></span></summary>'+
+    '<div class="event-note-body"><p class="event-note">'+esc(value)+'</p>'+
+    '<button class="btn btn-quiet event-note-close" data-event-note-close type="button">收起完整说明<span class="event-note-chevron" aria-hidden="true"></span></button></div></details>';
 }
+const historyNoteIntent = new WeakSet();
+main.addEventListener("click", event => {
+  const summary=event.target.closest("#events .event-note-details > summary");
+  if(summary){
+    const details=summary.parentElement;
+    if(!details.open)historyNoteIntent.add(details);
+    else {historyNoteIntent.delete(details);cancelWithin(details);}
+    return;
+  }
+  const close=event.target.closest("#events [data-event-note-close]");
+  if(!close)return;
+  const details=close.closest("details"), opener=details.querySelector("summary");
+  historyNoteIntent.delete(details);
+  cancelWithin(details);
+  details.open=false;
+  opener.focus({preventScroll:true});
+  const rect=opener.getBoundingClientRect(), top=Math.max(0,
+    document.querySelector(".top")?.getBoundingClientRect().bottom||0,
+    main.querySelector(".record-nav")?.getBoundingClientRect().bottom||0);
+  if(rect.top<top+5||rect.bottom>innerHeight-5)opener.scrollIntoView({block:"center"});
+});
+main.addEventListener("toggle", event => {
+  const details=event.target;
+  if(!details.matches?.("#events .event-note-details"))return;
+  if(details.open && historyNoteIntent.has(details)){
+    play(details.querySelector(".event-note-body"),[{opacity:.84,transform:"translateY(4px)"},{opacity:1,transform:"translateY(0)"}],
+      {duration:230,easing:"spring",spring:{visualDuration:.21,bounce:0}});
+  }else if(!details.open)cancelWithin(details);
+  historyNoteIntent.delete(details);
+  queueRecordNavigation();
+},true);
+
+const eventTones = new Map([["购入","purchase"],["保养","care"],["维修","repair"],["售后","service"],["转手","transfer"]]);
 function eventRows(a) {
   return a.length
     ? '<ol class="events">' +
         a
           .map(
             (e) =>
-              '<li class="event-row"><span class="event-mark">' +
+              '<li class="event-row" data-record-entry="'+esc(e.id)+'" data-record-entry-type="event" data-event-tone="'+(eventTones.get(e.kind)||'neutral')+'"><span class="event-mark">' +
               icon("history") +
-              '</span><div class="event-info"><div class="event-top"><time>' +
+              '</span><div class="event-top"><time datetime="'+esc(e.date)+'">' +
               esc(fmtDate(e.date)) +
               '</time><span class="badge">' +
               esc(e.kind || "记录") +
-              "</span></div><strong>" +
+              '</span></div><div class="event-info"><strong>' +
               esc(e.title) +
               "</strong>" +
               eventNotes(e) +
@@ -1295,7 +1426,7 @@ function fileList(i) {
         a
           .map(
             (f) =>
-              '<li class="file-row"><span class="file-mark">' +
+              '<li class="file-row" data-record-entry-type="file" data-record-entry="'+esc(f.id)+'"><span class="file-mark">' +
               icon("doc") +
               '</span><div class="file-info"><strong class="file-name"><a href="' +
               path(i.id) +
@@ -1322,8 +1453,7 @@ function fileList(i) {
         "</ul>"
     : '<p class="muted-empty">在这里保存发票、收据和保修单。</p>';
 }
-function passList() {
-  const a = S.passes;
+function passList(a = S.passes) {
   return a.length
     ? '<ul class="passes">' +
         a
@@ -1332,7 +1462,7 @@ function passList() {
               ended =
                 p.expires_at && new Date(p.expires_at).getTime() <= Date.now();
             return (
-              '<li class="pass-row"><div class="pass-info"><strong>' +
+              '<li class="pass-row" data-record-entry-type="pass" data-record-entry="'+esc(p.id)+'"><div class="pass-info"><strong>' +
               (ended ? "已到期的交接卡" : "交接卡") +
               '</strong><p class="pass-meta">有效至 ' +
               esc(fmtDate(p.expires_at)) +
@@ -1378,6 +1508,30 @@ function syncRecordNavigation() {
   });
   const active = document.activeElement;
   let current = visible.find(entry => entry.section.contains(active));
+  if(!current&&visible.length){
+    // A large facts panel may extend alongside a scrolled file or history
+    // list. Choose the real reading content rather than that panel's bounds
+    // when its heading is no longer around the reading line.
+    const line=top+12;
+    const distance=r=>Math.max(r.top-line,line-r.bottom,0);
+    const area=r=>Math.max(0,Math.min(r.bottom,bottom)-Math.max(r.top,top))*Math.max(0,Math.min(r.right,innerWidth)-Math.max(r.left,0));
+    const side=main.querySelector('.detail-side')?.getBoundingClientRect(),stripe=main.querySelector('.detail-main')?.getBoundingClientRect();
+    if(side&&stripe&&stripe.left>=side.right){
+      const coverage=visible.map(entry=>({entry,rows:Array.from(entry.section.querySelectorAll('[data-record-entry]')).reduce((sum,node)=>sum+area(node.getBoundingClientRect()),0),area:area(entry.rect)})).sort((a,b)=>b.rows-a.rows);
+      const primary=coverage[0],other=Math.max(0,...coverage.filter(entry=>entry!==primary).map(entry=>entry.area));
+      // In parallel columns a clearly dominant timeline remains the current
+      // section even if a short neighboring heading intersects the reading line.
+      if(primary&&primary.rows>=primary.entry.rect.width*88&&primary.rows>other*2)current=primary.entry;
+    }
+    const headings=visible.flatMap(entry=>{
+      const r=entry.section.querySelector('.panel-heading')?.getBoundingClientRect();
+      return r&&r.bottom>top&&r.top<bottom?[{entry,d:distance(r)}]:[];
+    }).sort((a,b)=>a.d-b.d);
+    const rows=visible.flatMap(entry=>Array.from(entry.section.querySelectorAll('[data-record-entry]')).flatMap(node=>{
+      const r=node.getBoundingClientRect();return r.bottom>top&&r.top<bottom?[{entry,d:distance(r)}]:[];
+    })).sort((a,b)=>a.d-b.d);
+    if(!current&&rows[0]?.d<=64&&(!headings[0]||headings[0].entry===rows[0].entry||headings[0].d>rows[0].d+16))current=rows[0].entry;
+  }
   if (!current && visible.length) {
     const line = top + 12;
     const ahead = visible.filter(entry => entry.rect.top <= line + 1);
@@ -1405,13 +1559,8 @@ window.addEventListener("scroll", queueRecordNavigation, {passive:true});
 window.addEventListener("resize", queueRecordNavigation, {passive:true});
 main.addEventListener("focusin", queueRecordNavigation);
 main.addEventListener("focusout", queueRecordNavigation);
-function detail() {
-  const i = S.item;
-  if (!i) return;
-  document.title = i.name + " · 物续笺 Foliorill";
-  document.querySelector("#workspace-location-text").textContent = "物品档案";
-  main.innerHTML =
-    '<div class="record-topline"><a class="back" href="#items">' +
+function detailMarkup(i,passes) {
+  return '<div class="record-topline"><a class="back" href="#items">' +
     icon("back") +
     '我的物品</a>' +
     (S.archiveAvailable
@@ -1496,7 +1645,7 @@ function detail() {
     "交接卡</h2>" +
     btn("share", "制作交接卡", "share") +
     '</div><p class="section-sub">向下一位使用者提供选定资料的独立快照；原始档案和附件仍保存在你的账户中。</p>' +
-    passList() +
+    passList(passes) +
     '</section><section class="panel quick-export" id="record-export" tabindex="-1" aria-labelledby="record-export-heading"><div class="panel-heading"><h2 id="record-export-heading">' +
     icon("down") +
     '导出档案</h2></div><p class="section-sub">将完整的物品资料、使用记录与原始凭证保存到本机。</p><div class="panel-actions"><a class="btn" href="' +
@@ -1524,11 +1673,18 @@ function detail() {
         "</section>"
       : "") +
     '<div class="data-destructive"><button type="button" data-act="delete-item">永久删除这件物品</button></div>';
+}
+const orderedHistory=i=>(i.events||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+function detail() {
+  const i = S.item;
+  if (!i) return;
+  document.title = i.name + " · 物续笺 Foliorill";
+  document.querySelector("#workspace-location-text").textContent = "物品档案";
+  main.innerHTML=detailMarkup(i,S.passes);
   if (!historyBrowse || historyBrowse.id!==i.id || historyBrowse.account!==S.viewer)
     historyBrowse={id:i.id,account:S.viewer,state:recordSearchState()};
-  const records=(i.events || []).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-  mountRecordSearch(main.querySelector("#events [data-record-search]"),{
-    records,state:historyBrowse.state,renderRows:eventRows,onLayout:queueRecordNavigation,
+  historyControls=mountRecordSearch(main.querySelector("#events [data-record-search]"),{
+    records:orderedHistory(i),state:historyBrowse.state,renderRows:eventRows,onLayout:queueRecordNavigation,
     locked:()=>S.stale,
   });
   queueRecordNavigation();
@@ -1955,16 +2111,16 @@ function eventForm(id = null) {
   const kinds = eventKinds.includes(kind) ? eventKinds : [...eventKinds,kind];
   const content =
     label(
-      "记录名称",
+      '记录名称 <span aria-hidden="true">*</span>',
       fi("title",event?.title || "",'required maxlength="160" autofocus placeholder="例如：完成第一次滤芯更换"'),
     ) +
     '<div class="field-grid">' +
     label("类型",'<select name="kind">'+opts(kinds,kind)+"</select>") +
-    label("日期",fi("date",event?.date || localDay(),'type="date" required')) +
+    label('日期 <span aria-hidden="true">*</span>',fi("date",event?.date || localDay(),'type="date" required')) +
     "</div>" +
-    label("详细说明",'<textarea name="notes" maxlength="4000" rows="3" placeholder="服务商、处理结果或后续安排（选填）">'+esc(event?.notes || "")+"</textarea>");
+    label("详细说明（选填）",'<textarea name="notes" maxlength="4000" rows="4" placeholder="服务商、处理结果或后续安排">'+esc(event?.notes || "")+"</textarea>");
   openModal(
-    dialogFrame(event ? "编辑使用记录" : "添加使用记录",i.name,content,event ? "保存修改" : "保存记录"),
+    dialogFrame(event ? "编辑使用记录" : "添加使用记录",i.name,content,event ? "保存修改" : "保存记录","btn-primary","event"),
     async (f) => {
       const prepare = () => {
         const b=Object.fromEntries(new FormData(f));
@@ -2017,48 +2173,71 @@ function uploadForm() {
     },
   });
 }
+function shareChoices(i,selected=new Set()){
+  const options=Object.keys(fields).filter(key=>i[key]);
+  return options.length?options.map(key=>
+    '<label class="choice share-choice"><input name="fields" value="'+key+'" type="checkbox"'+(selected.has(key)?' checked':'')+'>'+
+    '<span><strong>'+esc(fields[key])+'</strong><small>'+esc(key.endsWith('_on')||key.endsWith('_until')?fmtDate(i[key]):i[key])+'</small></span></label>').join(""):
+    '<p class="hint">这件物品暂时只有名称可供分享。</p>';
+}
 function shareForm() {
-  const i = S.item;
+  let i = S.item;
   const entry=manualEntry(S.passIdempotency,{action:"生成交接卡",noun:"生成交接卡",destination:"这份物品档案的交接卡"});
-  const options = Object.keys(fields).filter((k) => i[k]);
   const content =
-    '<p class="help">物品名称始终显示，其他资料由你选择。接收人可以把卡片存入自己的物续笺。</p><div class="choices">' +
-    options
-      .map(
-        (k) =>
-          '<label class="choice"><input name="fields" value="' +
-          k +
-          '" type="checkbox">' +
-          fields[k] +
-          "</label>",
-      )
-      .join("") +
-    "</div>" +
-    (!options.length
-      ? '<p class="hint">这件物品暂时只有名称可供分享。</p>'
-      : "") +
+    '<p class="help">物品名称始终显示，其他资料由你选择。接收人可以把卡片存入自己的物续笺。</p>'+
+    '<div class="share-visible-name"><span>始终显示的名称</span><strong data-share-name>'+esc(i.name)+'</strong></div>'+
+    '<p id="share-review" class="share-review" role="status" tabindex="-1" hidden></p>'+
+    '<div class="choices" data-share-choices>'+shareChoices(i)+'</div>' +
     label(
       "链接有效期",
       '<select name="days"><option value="7">7 天</option><option value="1">1 天</option><option value="30">30 天</option><option value="90">90 天</option></select>',
     ) +
     '<p class="hint">价格、序列号、商家、私人备注和文件保持私有。撤销链接不会收回接收人已保存的副本。</p>';
   openModal(
-    dialogFrame("制作交接卡", i.name, content, "生成交接卡"),
+    dialogFrame("制作交接卡", i.name, content, "生成交接卡","btn-primary","share"),
     async (f) => {
-      const pass=await entry.save(f,()=>{
-        const fd=new FormData(f);
-        return {fields:fd.getAll("fields"),expires_days:Number(fd.get("days"))};
-      },async(body,headers)=>{
-        const value=await api(path(i.id)+"/passes",{method:"POST",body,headers});
-        if(!value?.pass?.id || !shareURL(value.pass.url)) throw Error("暂未收到完整交接卡链接。");
-        return value.pass;
-      });
+      const prepare=()=>{const fd=new FormData(f);return {fields:fd.getAll("fields"),expires_days:Number(fd.get("days"))};};
+      let pass,replayed=false;
+      try{
+        pass=await entry.save(f,prepare,async(body,headers)=>{
+          const value=await api(path(i.id)+"/passes",{method:"POST",body,headers:{...headers,"If-Match":'"'+i.updated_at+'"'}});
+          if(!value?.pass?.id || !shareURL(value.pass.url))throw Error("暂未收到完整交接卡链接。");
+          replayed=value.replayed===true;
+          return value.pass;
+        });
+      }catch(error){
+        if(error.status!==412||S.stale)throw error;
+        const selected=new Set(prepare().fields), latest=(await api(path(i.id))).item;
+        if(!dialog.open||!dialogBody.contains(f)||S.item?.id!==i.id||latest?.id!==i.id)return false;
+        const removed=[...selected].filter(key=>!latest[key]);
+        i=latest;refreshDetailView(i,S.passes);
+        f.querySelector('.eyebrow').textContent=i.name;
+        f.querySelector('[data-share-name]').textContent=i.name;
+        f.querySelector('[data-share-choices]').innerHTML=shareChoices(i,selected);
+        const review=f.querySelector('#share-review');
+        review.textContent="档案已更新。请重新核对下方将公开的名称和资料，再生成交接卡。"+
+          (removed.length?"已移除不再存在的资料："+removed.map(key=>fields[key]).join("、")+"。":"");
+        review.hidden=false;setDirty(true);review.focus({preventScroll:true});review.scrollIntoView({block:'nearest'});
+        return false;
+      }
+      if(replayed){
+        // The recovered link is the original confirmed snapshot. A subsequent
+        // new card should nevertheless start with the current private record.
+        // Never delay delivery of that valid link on an unavailable read.
+        const read=new AbortController(), deadline=setTimeout(()=>read.abort(),1500);
+        try{
+          const latest=(await api(path(i.id),{readOnly:true,cache:"no-store",signal:read.signal})).item;
+          if(!S.stale&&S.item?.id===i.id&&latest?.id===i.id)refreshDetailView(latest,S.passes);
+        }catch{if(!S.stale)recordRefreshAfterDialog=true;}
+        finally{clearTimeout(deadline);}
+        if(S.stale||S.item?.id!==i.id||!dialogBody.contains(f))return false;
+      }
+      listRevision++;recordChangedLocally(i.id);
       S.passes = [pass, ...S.passes.filter(p=>p.id!==pass.id)];
       detail();
       const u = shareURL(pass.url);
-      if (u) {
-        setTimeout(() => displayLink(u), 0);
-      } else notify("交接卡已生成");
+      if (u) setTimeout(() => displayLink(u), 0);
+      else notify("交接卡已生成");
     },
   );
 }
@@ -2319,14 +2498,14 @@ function calendarChange(kind) {
     },
   );
 }
-function confirmAction(title, description, action, fn) {
+function confirmAction(title, description, action, fn, editor="") {
   openModal(
     dialogFrame(
       title,
       "确认操作",
       "<p>" + esc(description) + "</p>",
       action,
-      "btn-danger",
+      "btn-danger",editor,
     ),
     fn,
   );
@@ -2416,6 +2595,7 @@ function destructive(act, id) {
         await api(path(i.id) + "/passes/" + encodeURIComponent(id), {
           method: "DELETE",
         });
+        listRevision++;recordChangedLocally(i.id);
         S.passes = S.passes.filter((p) => p.id !== id);
         detail();
         notify("交接卡已撤销");
@@ -2425,20 +2605,42 @@ function destructive(act, id) {
     key = file ? "attachments" : "events",
     record = (i[key] || []).find((x) => x.id === id);
   if (!record) return;
+  let revision=i.updated_at;
   confirmAction(
     file ? "删除这份文件？" : "删除这条记录？",
-    "「" + (file ? record.name : record.title) + "」将从这份物品档案移除。",
+    "「" + (file ? record.name : record.title) + "」"+
+      (file?"":"（"+[fmtDate(record.date),record.kind||"记录"].join(" · ")+"）")+"将从这份物品档案移除。",
     file ? "删除文件" : "删除记录",
-    async () => {
-      const j = await api(
-        path(i.id) + "/" + key + "/" + encodeURIComponent(id),
-        { method: "DELETE" },
-      );
+    async (form) => {
+      let j;
+      try{
+        j=await api(path(i.id)+"/"+key+"/"+encodeURIComponent(id),{
+          method:"DELETE",...(!file?{headers:{"If-Match":'"'+revision+'"'}}:{}),
+        });
+      }catch(error){
+        if(file||error.status!==412||S.stale)throw error;
+        const latest=(await api(path(i.id))).item;
+        if(!dialog.open||!dialogBody.contains(form)||latest?.id!==i.id||S.item?.id!==i.id)return false;
+        refreshDetailView(latest,S.passes);
+        const current=(latest.events||[]).find(event=>event.id===id);
+        if(!current){notify("这条记录已移除。",true);return;}
+        revision=latest.updated_at;
+        let review=form.querySelector('[data-delete-review]');
+        if(!review){review=document.createElement('section');review.className='delete-review';review.dataset.deleteReview='';review.tabIndex=-1;
+          form.querySelector('#form-error').before(review);}
+        // A fresh explicit decision, not an automatic retry of a destructive action.
+        review.innerHTML='<h3>档案已更新，请核对后再删除</h3><dl><dt>当前记录</dt><dd>'+esc(current.title)+'</dd><dt>日期</dt><dd>'+esc(fmtDate(current.date))+'</dd><dt>类型</dt><dd>'+esc(current.kind||'记录')+'</dd>'+
+          (current.notes?'<dt>当前说明</dt><dd>'+esc(current.notes)+'</dd>':'')+'</dl>';
+        form.querySelector('.dbody > p').textContent='将从档案中移除下方当前记录。';
+        form.querySelector('[type=submit]').textContent='确认删除更新后的记录';
+        review.focus({preventScroll:true});review.scrollIntoView({block:'nearest'});
+        return false;
+      }
       const newItem = j.item || (await api(path(i.id))).item;
       upsert(newItem);
       detail();
       notify(file ? "文件已删除" : "记录已删除");
-    },
+    },file?"":"delete-record",
   );
   if (act==="delete-event") dialogOpener={act,id,item:i.id};
 }
@@ -2701,6 +2903,13 @@ dialog.addEventListener("close", () => {
   if (!dialog.open && dialog.querySelector("[data-calendar-secret]"))
     dialogBody.replaceChildren();
   if(refreshAfterDialog&&!dialog.open){refreshAfterDialog=false;void refreshCollection();}
+  if(recordRefreshAfterDialog&&!dialog.open){
+    const route=S.route;
+    recordRefreshAfterDialog=false;
+    // First let the native modal restore focus. Capture its final control at
+    // refresh commit time rather than interrupting the close sequence.
+    setTimeout(()=>{if(S.route===route)void refreshRecord();},160);
+  }
   const closedOpener=dialogOpener, closedRoute=S.route;
   const recordSection=!S.stale && closedOpener?.item && closedOpener.item===S.item?.id &&
     ["edit-event","delete-event"].includes(closedOpener.act) && main.querySelector("#events");
@@ -2871,9 +3080,12 @@ document.addEventListener("visibilitychange",()=>{
   if(document.hidden)finishRecordTransition();
 });
 function resumeWorkspace(){
+  if(document.hidden){retireRecordRead();return;}
   void recheckAccount();
   void refreshCollection();
+  void refreshRecord();
 }
+window.addEventListener("blur",()=>retireRecordRead());
 document.addEventListener("visibilitychange", resumeWorkspace);
 window.addEventListener("focus", resumeWorkspace);
 window.addEventListener("pageshow", event=>{if(event.persisted)resumeWorkspace();});

@@ -14,6 +14,10 @@ from browser_serial_lookup import run_device_checks as check_serial_lookup
 from browser_event_edit import run as check_event_edit
 from browser_event_search import run as check_event_search
 from browser_item_editor import check as check_item_editor
+from browser_event_history_layout import check_history_layout
+from browser_record_freshness import run as check_record_freshness
+from browser_service_refresh import run as check_service_refresh
+from browser_review_guards import run as check_review_guards
 
 
 DEVICES = (
@@ -309,6 +313,17 @@ if __name__=="__main__":
                 for width in (390,820,1440):
                     check_event_edit(browser,origin,width)
                     check_event_search(browser,origin,width)
+                # Independent customer journeys start with independent
+                # datasets. Running every journey through one localhost IP
+                # would exceed the real hourly registration limit (30),
+                # rather than test the feature. Each still uses normal auth,
+                # the original cross-session cases, and the full production rate limit.
+                for check in (check_record_freshness,check_service_refresh,check_review_guards):
+                    with isolated_server() as journey_origin:
+                        for width in (390,820,1440):
+                            check(browser,journey_origin,width)
+                with isolated_server() as history_origin:
+                    check_history_layout(browser,history_origin)
                 with isolated_server() as editor_origin:
                     check_item_editor(browser,editor_origin)
         finally:

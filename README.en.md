@@ -6,7 +6,7 @@
 
 **Keep receipts, warranty dates and repairs together, item by item.** When a camera needs a repair, find the original receipt and assemble the documents the shop needs. When you sell it, pass on only the information you choose.
 
-[Download the release](https://github.com/W-SING-HUNG/Foliorill/releases/latest) · [Run locally](#run-locally) · [Self-hosting guide](docs/deployment.md) · [1.8.0 release notes](docs/releases/v1.8.0.md) · [MIT license](LICENSE)
+[Download the release](https://github.com/W-SING-HUNG/Foliorill/releases/latest) · [Run locally](#run-locally) · [Self-hosting guide](docs/deployment.md) · [1.9.0 release notes](docs/releases/v1.9.0.md) · [MIT license](LICENSE)
 
 ![The private inventory on desktop, with items, upcoming deadlines and supporting documents](docs/media/workspace.jpg)
 
@@ -18,12 +18,12 @@
 | Check an original | Open an image receipt, fit it to the window or zoom in on a model number. Download the original file at any time. |
 | Identify a device | In the inventory, choose **查序列号** (Find by serial). Enter the full serial or its last four characters to locate the matching active or archived item and its records. |
 | Catch a deadline | Find upcoming returns or warranties and export an ICS calendar. Installations that enable subscriptions also offer a private calendar feed. |
-| Arrange a repair or return | Prepare a service packet. Download a PDF to check it before making a selection. Copy or print the summary, or export a ZIP containing just the selected originals. |
+| Arrange a repair or return | Prepare a service packet. Download a PDF to check it before making a selection. Copy or print the summary, or export a ZIP containing just the selected originals. If the record changes, review the affected selections before continuing. |
 | Correct a service record | Find the original entry by title, date, repair number, or type. Edit its details in place, and expand long notes for reading. |
-| Pass an item on | Choose fields for a time-limited handoff. The recipient can save an independent copy; original receipts, purchase prices and personal notes stay in your archive. |
+| Pass an item on | Review the actual item name and selected values for a time-limited handoff. The recipient can save an independent copy; original receipts, purchase prices and personal notes stay in your archive. |
 | Retire an item or move your library | Archive items while keeping their records, or export your full personal library and restore it to an empty account on another installation. |
 
-[See the phone item editor](docs/media/item-editor-mobile.jpg). Categories can be reused or created, currencies can be searched by code or name, and the **无凭证** filter finds items without documents. Returning to the collection checks for changes made from another session.
+[See the phone item editor](docs/media/item-editor-mobile.jpg). Categories can be reused or created, currencies can be searched by code or name, and the **无凭证** filter finds items without documents. Returning to the collection or an open item checks for changes made from another session while retaining the reading position and in-progress edits. A service packet with changed materials pauses output for review. [See the update notice on a phone](docs/media/service-update-mobile.png) and [the service record editor](docs/media/event-editor-mobile.png).
 
 ### From a device label to its record
 

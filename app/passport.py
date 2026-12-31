@@ -66,7 +66,8 @@ def owner_or_404(c,user_id,item_id):
 
 @router.post("/api/items/{item_id}/passes",status_code=201)
 def create_pass(item_id:str,payload:PassInput,user=Depends(require_user),
-                request_key:str|None=Header(default=None,alias="Idempotency-Key")):
+                request_key:str|None=Header(default=None,alias="Idempotency-Key"),
+                if_match:str|None=Header(default=None,alias="If-Match")):
     if any(x not in FIELDS for x in payload.fields):
         raise HTTPException(422,"所选公开字段无效。")
     if request_key is not None and not items._ID.fullmatch(request_key):
@@ -92,6 +93,10 @@ def create_pass(item_id:str,payload:PassInput,user=Depends(require_user),
                 if receipt["digest"]!=digest:
                     raise HTTPException(409,"本次交接卡已采用其他分享选项，请回到原档案核对。")
                 return {"pass":private_record(prior),"replayed":True}
+        # The item displayed for confirmation must still be current. A replay
+        # above confirms the original immutable snapshot, not a new disclosure.
+        if if_match is not None and if_match!='"'+row["updated_at"]+'"':
+            raise HTTPException(412,"这份档案已更新，请核对最新内容后再生成交接卡。")
         if c.execute("SELECT COUNT(*) FROM passports WHERE item_id=?",(item_id,)).fetchone()[0]>=20:
             raise HTTPException(409,"这件物品已有 20 个有效链接，请先撤销旧链接。")
         snap={"name":row["name"],**{key:row[key] for key in names if row[key] not in (None,"")}}

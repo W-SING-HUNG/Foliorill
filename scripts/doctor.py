@@ -14,9 +14,11 @@ import re
 import shutil
 import stat
 import sys
-from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+# This preflight runs before dependencies have been installed.
+sys.path.insert(0, str(ROOT))
+from app.public_origin import normalize as normalize_origin
 KEYS = frozenset(('FOLIORILL_PORT', 'FOLIORILL_PUBLIC_ORIGIN', 'FOLIORILL_SECURE_COOKIES',
                   'FOLIORILL_TRUSTED_PROXY_IPS', 'FORWARDED_ALLOW_IPS', 'FOLIORILL_VERIFY_EMAIL',
                   'FOLIORILL_SMTP_HOST', 'FOLIORILL_SMTP_PORT', 'FOLIORILL_SMTP_MODE',
@@ -108,21 +110,19 @@ def check_config(values, production=False, compose=False, data_dir=None):
     scheme = ''
     if origin:
         try:
-            parts = urlsplit(origin)
-            good_origin = (parts.scheme in ('http', 'https') and bool(parts.hostname) and parts.username is None
-                           and parts.password is None and not parts.query and not parts.fragment and parts.path in ('', '/')
-                           and not any(c.isspace() for c in origin) and parts.port != 0)
-            scheme = parts.scheme
+            normalized = normalize_origin(origin)
+            good_origin = bool(normalized)
+            scheme = normalized.partition("://")[0]
         except ValueError:
             good_origin = False
         if not good_origin:
-            result('origin', 'error', 'Use a complete HTTP or HTTPS origin without a path, query, fragment or credentials.')
+            result('origin', 'error', 'Use a complete HTTP or HTTPS origin, with an ASCII hostname (xn-- form for international domains), optional port and no path except /. No query, fragment or credentials.')
     if production and (not good_origin or scheme != 'https'):
         result('https', 'error', 'Production requires an explicit HTTPS origin.')
     elif not production and not origin:
         result('origin', 'pass', 'Default local origin; local launcher binds to loopback.')
     elif good_origin:
-        result('origin', 'pass', 'Configured origin has a valid format.')
+        result('origin', 'pass', 'Configured origin has a valid format and will use the browser-compatible canonical form.')
     if production and not secure and scheme == 'https':
         result('cookies', 'warning', 'HTTPS origin enables secure cookies; explicitly set FOLIORILL_SECURE_COOKIES=1 for clarity.')
     elif secure and scheme != 'https':

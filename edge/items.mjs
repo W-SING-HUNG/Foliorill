@@ -408,6 +408,41 @@ export async function itemsRoute(req,env,path,user){
       }
       return json({item:await itemDetail(env,uid,iid)},201);
     }
+    if(method==="PATCH"&&child){
+      if(!validID(child))miss();
+      const base=await itemDetail(env,uid,iid), saved=base.events.find(e=>e.id===child);
+      if(!saved)fail(404,"这条使用记录已移除。");
+      const expected=req.headers.get("If-Match");
+      if(expected===null)fail(428,"请先读取最新物品档案。");
+      if(expected!=='"'+base.updated_at+'"')fail(412,"这份档案已更新，请核对最新内容后再保存。");
+      const input=await jsonBody(req), data={};
+      for(const [key,value] of Object.entries(input)){
+        switch(key){
+          case "title": data.title=clean(value,"记录标题",160,true); break;
+          case "kind": data.kind=clean(value,"记录类型",40)||"记录"; break;
+          case "notes": data.notes=clean(value,"记录说明",4000,false,true); break;
+          case "date": data.date=calendarDate(value);if(!data.date)fail(422,"请填写记录日期。");break;
+          default: fail(422,"包含无法识别的服务记录信息。");
+        }
+      }
+      const changedFields=Object.keys(data).filter(k=>data[k]!==saved[k]);
+      if(changedFields.length){
+        // The parent stamp gates both statements in one D1 transaction.
+        // A competing change or deletion cannot apply part of the edit.
+        const result=await env.DB.batch([
+          sql(env,"UPDATE item_events SET "+changedFields.map(k=>k+"=?").join(",")+" WHERE id=? AND item_id IN (SELECT id FROM items WHERE id=? AND owner_id=? AND updated_at=?)",
+            ...changedFields.map(k=>data[k]),child,iid,uid,base.updated_at),
+          sql(env,"UPDATE items SET updated_at=? WHERE id=? AND owner_id=? AND updated_at=? AND EXISTS(SELECT 1 FROM item_events WHERE id=? AND item_id=?)",
+            nextStamp(base.updated_at),iid,uid,base.updated_at,child,iid),
+        ]);
+        if(!changed(result[0])){
+          const current=await itemDetail(env,uid,iid);
+          if(!current.events.some(e=>e.id===child))fail(404,"这条使用记录已移除。");
+          fail(412,"这份档案已更新，请核对最新内容后再保存。");
+        }
+      }
+      return json({item:await itemDetail(env,uid,iid)});
+    }
     if(method==="DELETE"&&child){
       if(!validID(child))miss();
       const result=await env.DB.batch([

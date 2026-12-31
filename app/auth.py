@@ -16,7 +16,7 @@ import unicodedata
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import account_mail, db
+from . import account_mail, db, public_origin
 
 router = APIRouter(prefix="/api/auth", tags=["Accounts"])
 ABSOLUTE_AGE = 30 * 86400
@@ -71,7 +71,7 @@ def _digest(value): return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 def _secure():
     configured = os.getenv("FOLIORILL_SECURE_COOKIES", "").strip().lower()
-    return configured in {"1","true","yes","on"} or os.getenv("FOLIORILL_PUBLIC_ORIGIN", "").lower().startswith("https://")
+    return configured in {"1","true","yes","on"} or public_origin.configured().startswith("https://")
 
 def _cookie_name(): return "__Host-foliorill_session" if _secure() else "foliorill_session"
 
@@ -438,17 +438,14 @@ def close_account(body: CloseAccount, request: Request, response: Response):
         _fail(422, "请确认删除账户及关联档案。")
     user, old = _reauth(request, body.password)
     with _transaction() as conn:
+        original_ids=[r[0] for r in conn.execute("""SELECT a.id FROM item_attachments a
+            JOIN items i ON i.id=a.item_id WHERE i.owner_id=?""",(user["id"],))]
         changed = conn.execute("DELETE FROM users WHERE id=? AND password_hash=?", (user["id"], old)).rowcount
         if changed != 1:
             _fail(409, "账户信息已变化，请重新登录。")
-    # Child records and shared access are already revoked by committed foreign keys.
-    # Stored binary reclamation is retryable; init() reconciles again on restart.
-    from .items import reconcile_files
-    try:
-        reconcile_files()
-    except OSError:
-        import logging
-        logging.getLogger(__name__).warning("Attachment storage cleanup deferred until restart")
+    # Revocation and original cleanup entries committed together.
+    from .items import try_drain_deleted_attachments
+    try_drain_deleted_attachments(original_ids)
     response.delete_cookie(_cookie_name(), **_cookie_settings())
     return {"ok": True}
 

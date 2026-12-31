@@ -405,6 +405,118 @@ def check(browser,origin,temp,slow_gate=None):
 
 
 
+def verify_reconnect_status_generation(browser,origin):
+    ctx,page=account(browser,origin,"reconnect-generation@example.test")
+    endpoint=origin+"/api/items";retry=page.locator("#retry-inventory")
+    picker=page.locator("#backup-file")
+    reads=[];writes=[];errors=[]
+    def observed(r):
+        if "/api/items" in r.url:
+            (reads if r.method=="GET" else writes).append(r.url)
+    page.on("request",observed);page.on("pageerror",lambda e:errors.append(str(e)))
+    # Count the actual fetch calls synchronously in the page. Automation
+    # transport events for cancelled requests can be delivered independently
+    # of the application's state and are useful for diagnostics, not as the
+    # count of requests it initiated.
+    page.evaluate("""endpoint=>{
+      const send=window.fetch.bind(window);
+      window.inventoryCalls=[];window.inventoryMutations=[];
+      window.fetch=(input,init)=>{
+        const url=new URL(typeof input==="string"?input:input.url,location.href);
+        const method=init?.method||"GET";
+        if(url.pathname.startsWith("/api/items")&&method!=="GET")window.inventoryMutations.push([url.href,method]);
+        if(url.href!==endpoint||method!=="GET")return send(input,init);
+        const call={status:null,error:null,aborted:!!init?.signal?.aborted};
+        window.inventoryCalls.push(call);
+        const onAbort=()=>{call.aborted=true;};
+        init?.signal?.addEventListener("abort",onAbort,{once:true});
+        return send(input,init).then(response=>{call.status=response.status;return response;},
+          error=>{call.error=error.name;throw error;}).finally(()=>init?.signal?.removeEventListener("abort",onAbort));
+      };
+    }""",endpoint)
+    def calls():return page.evaluate("() => window.inventoryCalls")
+    def reset_calls():
+        reads.clear();page.evaluate("() => {window.inventoryCalls=[];}")
+    from playwright.sync_api import Error
+    try:
+        # Model notification delivery while a manually restarted status read is
+        # still pending. Its error may arrive after the network is already online.
+        # The actual CDP/WebKit disconnect is independently exercised in check().
+        held=[]
+        page.evaluate("() => window.dispatchEvent(new Event('offline'))")
+        expect(retry).to_be_visible()
+        page.route(endpoint,lambda route:held.append(route),times=1)
+        retry.click()
+        deadline=time.monotonic()+5
+        while not held:
+            assert time.monotonic()<deadline,"status request was not held"
+            page.wait_for_timeout(25)
+        assert picker.is_disabled()
+        page.evaluate("() => window.dispatchEvent(new Event('online'))")
+        try:held[0].abort("connectionreset")
+        except Error:pass # Superseded browser request may already be cancelled.
+        expect(picker).to_be_enabled(timeout=15000)
+        expect(page.locator("#active-count")).to_have_text("0")
+        started=calls()
+        assert len(held)==1 and held[0].request.method=="GET"
+        assert len(started)==2 and started[0]["aborted"] and started[1]["status"]==200,(started,reads)
+
+        # A real short network outage can recover before the first GET is able
+        # to reach the server. A bounded follow-up must finish without a click.
+        reset_calls();failed=[]
+        ctx.set_offline(True);expect(retry).to_be_visible()
+        def first_reconnect(route):
+            failed.append(route.request.method);route.abort("connectionreset")
+        page.route(endpoint,first_reconnect,times=1)
+        ctx.set_offline(False)
+        expect(picker).to_be_enabled(timeout=15000)
+        expect(retry).to_be_hidden()
+        started=calls()
+        assert failed==["GET"] and len(started)==2 and started[0]["error"] and started[1]["status"]==200,(failed,started,reads)
+
+        # An obsolete request can complete even after cancellation. Deliver
+        # its actual old inventory only after a new read has observed a write
+        # from another session; it must not replace the fresh count.
+        reset_calls()
+        page.evaluate("""endpoint=>{
+          const send=window.fetch.bind(window);let once=true;
+          window.fetch=async(input,init)=>{
+            if(once&&new URL(input,location.href).href===endpoint&&init?.method==='GET'){
+              once=false;
+              const response=await send(input,{...init,signal:undefined});
+              window.previousInventory=await response.clone().json();
+              await new Promise(resolve=>{window.releasePrevious=resolve;});
+              window.previousDelivered=true;
+              return response;
+            }
+            return send(input,init);
+          };
+        }""",endpoint)
+        page.evaluate("() => window.dispatchEvent(new Event('offline'))");expect(retry).to_be_visible()
+        retry.click()
+        page.wait_for_function("() => typeof window.releasePrevious==='function'")
+        assert page.evaluate("() => window.previousInventory.items.length")==0
+        assert picker.is_disabled()
+        separate=personal.Client(origin);separate.login("reconnect-generation@example.test",PASSWORD)
+        created=separate.request("POST","/api/items",{"name":"另一个会话新建的档案"},expected=(201,))["item"]
+        try:
+            page.evaluate("() => window.dispatchEvent(new Event('online'))")
+            expect(picker).to_be_enabled(timeout=15000)
+            expect(page.locator("#active-count")).to_have_text("1")
+            page.evaluate("() => window.releasePrevious()")
+            page.wait_for_function("() => window.previousDelivered===true")
+            # Flush promise continuation from the released fetch before asserting.
+            page.evaluate("() => new Promise(resolve=>setTimeout(resolve,0))")
+            expect(page.locator("#active-count")).to_have_text("1")
+            started=calls()
+            assert len(started)==2 and [c["status"] for c in started]==[200,200],(started,reads)
+        finally:separate.logout()
+        assert ctx.request.get(endpoint).json()["items"][0]["id"]==created["id"]
+        mutations=page.evaluate("() => window.inventoryMutations")
+        assert not mutations and not writes and not errors,(mutations,writes,errors)
+    finally:ctx.close()
+    print("PASS · reconnect replaces pending reads, retries a transient switch failure once, and ignores stale data without mutations")
+
 def verify_late_recovery_requests(browser,origin,root,delay_root):
     source=personal.Client(origin)
     source.request("POST","/api/auth/register",{"email":"late-source@example.test","name":"合成资料","password":PASSWORD},expected=(201,))
@@ -537,5 +649,6 @@ if __name__=="__main__":
             try:
                 check(browser,base,Path(root),slow_gate=gate)
                 verify_final_snapshot(browser,base,Path(root))
+                verify_reconnect_status_generation(browser,base)
                 verify_late_recovery_requests(browser,base,Path(root),delay_root)
             finally:browser.close()

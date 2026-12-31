@@ -6,7 +6,7 @@
 
 **Keep receipts, warranty dates and repairs together, item by item.** When a camera needs a repair, find the original receipt and assemble the documents the shop needs. When you sell it, pass on only the information you choose.
 
-[Download the release](https://github.com/W-SING-HUNG/Foliorill/releases/latest) · [Run locally](#run-locally) · [Self-hosting guide](docs/deployment.md) · [1.7.2 release notes](docs/releases/v1.7.2.md) · [MIT license](LICENSE)
+[Download the release](https://github.com/W-SING-HUNG/Foliorill/releases/latest) · [Run locally](#run-locally) · [Self-hosting guide](docs/deployment.md) · [1.8.0 release notes](docs/releases/v1.8.0.md) · [MIT license](LICENSE)
 
 ![The private inventory on desktop, with items, upcoming deadlines and supporting documents](docs/media/workspace.jpg)
 
@@ -19,8 +19,11 @@
 | Identify a device | In the inventory, choose **查序列号** (Find by serial). Enter the full serial or its last four characters to locate the matching active or archived item and its records. |
 | Catch a deadline | Find upcoming returns or warranties and export an ICS calendar. Installations that enable subscriptions also offer a private calendar feed. |
 | Arrange a repair or return | Prepare a service packet. Download a PDF to check it before making a selection. Copy or print the summary, or export a ZIP containing just the selected originals. |
+| Correct a service record | Find the original entry by title, date, repair number, or type. Edit its details in place, and expand long notes for reading. |
 | Pass an item on | Choose fields for a time-limited handoff. The recipient can save an independent copy; original receipts, purchase prices and personal notes stay in your archive. |
 | Retire an item or move your library | Archive items while keeping their records, or export your full personal library and restore it to an empty account on another installation. |
+
+[See the phone item editor](docs/media/item-editor-mobile.jpg). Categories can be reused or created, currencies can be searched by code or name, and the **无凭证** filter finds items without documents. Returning to the collection checks for changes made from another session.
 
 ### From a device label to its record
 
@@ -36,6 +39,8 @@ For a camera repair, include the model, a description of the fault and the invoi
 
 Two originals named `invoice.pdf`? Choose **下载核对** to download each one for review. Matching numbers in the list and download names help you select the right invoice for the merchant. [See the phone view](docs/media/service-pdf-check-mobile.png)
 
+[See search and correction in a long mobile history](docs/media/history-search-mobile.png)
+
 ### Read the fine print
 
 Open an image receipt from an item or service packet. Fit it to the window, zoom and scroll to the detail you need. Downloads preserve the original file.
@@ -48,7 +53,7 @@ The application interface is in Simplified Chinese. The [English quickstart](doc
 
 ### Collect the documents from one purchase
 
-Open an item and choose **保存购买凭证** (Save purchase documents), or **凭证与文件 → 添加文件** (Documents → Add files). Select your receipt, warranty card and delivery photo together, then save. Each file shows its own result. Pause after the current file, or retry unfinished files without re-uploading the saved ones. On a phone, use the system file picker; on a computer, you can also drop files into the collector.
+Open an item and choose **保存购买凭证** (Save purchase documents), or **凭证与文件 → 添加文件** (Documents → Add files). Select your receipt, warranty card and delivery photo together, then save. Each file shows its own result; the progress counts only server-confirmed originals. Pause after the current file, or retry unfinished files without re-uploading the saved ones. On a phone, use the system file picker; on a computer, you can also drop files into the collector.
 
 ![Three documents selected for the same item, ready to save](docs/media/receipt-collector.jpg)
 

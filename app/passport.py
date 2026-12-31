@@ -14,14 +14,13 @@ from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
-from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import db, items
+from . import db, items, public_origin
 from .auth import require_user
 
 router=APIRouter()
@@ -196,11 +195,9 @@ def calendar(tz_offset: int = Query(default=0, ge=-840, le=840), user=Depends(re
     return calendar_for_owner(user["id"],tz_offset)
 
 def subscription_origin():
-    origin=os.getenv("FOLIORILL_PUBLIC_ORIGIN","").rstrip("/")
+    origin=public_origin.configured()
     enabled=os.getenv("FOLIORILL_CALENDAR_SUBSCRIPTIONS","0").strip()=="1"
-    if not enabled or not origin: return ""
-    u=urlsplit(origin)
-    return origin if u.scheme=="https" and u.hostname and u.path=="" and not u.query and not u.fragment and u.username is None and u.password is None else ""
+    return origin if enabled and origin.startswith("https://") else ""
 
 class CalendarLinkInput(BaseModel):
     model_config=ConfigDict(extra="forbid")

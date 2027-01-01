@@ -73,7 +73,7 @@ def run(browser, origin, width):
                 hits.append(response.status)
                 route.abort()
             else: route.continue_()
-        masked="**"+path+"/events/"+event_id
+        masked=origin+path+"/events/"+event_id+"?include=relationships,actions"
         page.route(masked,lost)
         form.locator('[type=submit]').click()
         expect(form.locator("#form-error")).to_be_visible()

@@ -168,11 +168,11 @@ def run(browser,origin,width):
         def no_read(route):
             if route.request.method=="GET":route.abort()
             else:route.continue_()
-        page.route("**"+path,no_read)
+        page.route(origin+path+"?include=relationships,actions",no_read)
         page.evaluate("window.dispatchEvent(new Event('focus'))")
         expect(notice).to_contain_text("暂未同步档案")
         expect(page.locator("#case-description")).to_have_value("取景器起雾，常温静置后仍未消散。")
-        page.unroute("**"+path,no_read)
+        page.unroute(origin+path+"?include=relationships,actions",no_read)
         notice.get_by_role("button",name="重新读取").click()
         expect(notice).not_to_contain_text("暂未同步档案")
         # A revision discovered while a valid old download is pending must

@@ -56,7 +56,7 @@ def run(browser,origin,width):
         expect(form).to_contain_text("尚未改正的维修记录");footer_targets(form)
         latest=call("get",path)["item"]
         call("patch",path+'/events/'+event['id'],data={"title":"已核实的维修记录","notes":"另一处补录的维修说明"},headers={"If-Match":'"'+latest["updated_at"]+'"'})
-        with page.expect_response(lambda r:r.url==origin+path+'/events/'+event['id'] and r.request.method=='DELETE') as reply:
+        with page.expect_response(lambda r:r.url==origin+path+'/events/'+event['id']+'?include=relationships,actions' and r.request.method=='DELETE') as reply:
             form.locator('[type=submit]').click()
         assert reply.value.status==412,reply.value.status
         expect(form.locator('[data-delete-review]')).to_contain_text("已核实的维修记录")

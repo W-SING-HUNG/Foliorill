@@ -46,10 +46,10 @@ def check(browser, origin):
     page.goto(origin + "/import")
     # Import ordinary CSVs, including a manually entered archive date. Heading
     # contains the English field alias and a private serial to be round-tripped.
-    cols = ["物品名称", "购买日期", "保修截止日", "序列号", "品牌", "archived_at"]
+    cols = ["物品名称", "购买日期", "保修截止日", "序列号", "品牌", "型号", "archived_at"]
     until = (date.today() + timedelta(days=14)).isoformat()
-    row_active = ["在用台灯", "2024-01-02", until, "00042", "青叶", ""]
-    row_archive = ["已退货显示器", "2024-01-02", until, "00023", "=品牌", STAMP]
+    row_active = ["在用台灯", "2024-01-02", until, "00042", "青叶", "L1", ""]
+    row_archive = ["已退货显示器", "2024-01-02", until, "00023", "=品牌", "'=型号", STAMP]
     source = io.StringIO()
     csv.writer(source).writerows([cols, row_active, row_archive])
     preview(page, source.getvalue())
@@ -88,7 +88,7 @@ def check(browser, origin):
     expect(page.locator(".facts")).to_contain_text("00023")
     path=page.url.split("#item/")[-1]
     item=owner.request.get(origin+"/api/items/"+path).json()["item"]
-    assert item["archived_at"]==STAMP and item["brand"]=="=品牌"
+    assert item["archived_at"]==STAMP and item["brand"]=="=品牌" and item["model"]=="'=型号"
     # The same CSV includes both historical and active records. Re-importing to
     # the same account flags both as duplicates instead of silently resurrecting them.
     page.goto(origin + "/import")
@@ -98,7 +98,7 @@ def check(browser, origin):
     exported=list(csv.DictReader(io.StringIO(contents.decode("utf-8-sig"))))
     assert len(exported)==2
     old=next(r for r in exported if r["物品名称"]=="已退货显示器")
-    assert old["归档时间"]==STAMP and old["序列号"]=="00023" and old["品牌"]=="'=品牌"
+    assert old["归档时间"]==STAMP and old["序列号"]=="00023" and old["品牌"]=="'=品牌" and old["型号"]=="''=型号"
     page.locator("#file").set_input_files({"name":"物品清单.csv","mimeType":"text/csv","buffer":contents})
     expect(page.locator("#summary")).to_contain_text("2 行相似")
     expect(page.locator("#save")).to_be_disabled()
@@ -119,7 +119,7 @@ def check(browser, origin):
     other.locator('#results a[href^="#item/"]').first.click()
     expect(other.locator(".facts")).to_contain_text("00023")
     item2=receiver.request.get(origin+"/api/items/"+other.url.split("#item/")[-1]).json()["item"]
-    assert item2["archived_at"]==STAMP and item2["brand"]=="=品牌" and item2["serial"]=="00023"
+    assert item2["archived_at"]==STAMP and item2["brand"]=="=品牌" and item2["serial"]=="00023" and item2["model"]=="'=型号"
     # v1.2 official schema: removing only the new field preserves version semantics.
     legacy=io.StringIO()
     old_fields=[f for f in exported[0] if f!="归档时间"]
@@ -135,7 +135,7 @@ def check(browser, origin):
     legacy_row=next(i for i in data if i["name"]=="旧版本物品")
     legacy_detail=receiver.request.get(origin+"/api/items/"+legacy_row["id"]).json()["item"]
     assert legacy_detail["archived_at"] is None
-    assert legacy_detail["brand"]=="=品牌" and legacy_detail["serial"]=="00023"
+    assert legacy_detail["brand"]=="=品牌" and legacy_detail["serial"]=="00023" and legacy_detail["model"]=="'=型号"
     assert not errors, errors
     receiver.close()
     owner.close()

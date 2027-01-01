@@ -634,5 +634,121 @@
   "api.error.EVENT_NOT_FOUND_RECORD": {
     "zh-CN": "没有找到这条记录。",
     "en": "Service record not found."
+  },
+  "api.error.EVENT_ATTACHMENTS_INVALID": {
+    "zh-CN": "关联凭证无效。请核对该物品的已保存原件。",
+    "en": "Choose valid originals already saved for this item."
+  },
+  "api.error.RESTORE_ARCHIVE_NAME_REQUIRED": {
+    "zh-CN": "缺少归档原件的原始名称。请使用支持原值恢复的工具。",
+    "en": "The original archive filename is missing. Use a tool that preserves archive values."
+  },
+  "api.error.RESTORE_ARCHIVE_NAME_INVALID": {
+    "zh-CN": "归档原件名称无效。请核对原始归档。",
+    "en": "The original archive filename is invalid. Check the archive."
+  },
+  "api.error.RESTORE_ARCHIVE_MODE_INVALID": {
+    "zh-CN": "归档恢复模式无效。请使用支持原值恢复的工具。",
+    "en": "Unsupported archive recovery mode. Use a tool that preserves archive values."
+  },
+  "api.error.RESTORE_IDENTITY_KEY_REQUIRED": {
+    "zh-CN": "恢复标记不完整。请使用原恢复进度继续。",
+    "en": "The restore key is incomplete. Resume using the original restore progress."
+  },
+  "api.error.RESTORE_REVISION_REQUIRED": {
+    "zh-CN": "需要核对原恢复版本后继续。",
+    "en": "The original restore revision is required."
+  },
+  "api.error.RESTORE_REVISION_CONFLICT": {
+    "zh-CN": "恢复期间档案已变化。请核对原恢复进度。",
+    "en": "The record changed during restoration. Review the original restore progress."
+  },
+  "api.error.RESTORE_IDENTITY_UNAVAILABLE": {
+    "zh-CN": "未收到完整的恢复身份确认。请核对原恢复进度。",
+    "en": "The exact restore acknowledgement is unavailable. Review the original restore progress."
+  },
+  "api.error.RESTORE_BATCH_RECEIPT_MISSING": {
+    "zh-CN": "尚无该批次保存回执。",
+    "en": "No saved acknowledgement exists for this batch."
+  },
+  "api.error.RESTORE_COLLECTION_INVALID": {
+    "zh-CN": "恢复清单格式无效。",
+    "en": "The restore collection is invalid."
+  },
+  "api.error.RESTORE_COLLECTION_CONFLICT": {
+    "zh-CN": "恢复目标的物品清单已变化。请核对后继续。",
+    "en": "The destination item collection changed. Review it before continuing."
+  },
+  "api.error.ATTACHMENT_DELETE_REVISION_CONFLICT": {
+    "zh-CN": "档案已变化。请核对关联凭证后重新确认删除。",
+    "en": "The record changed. Review the linked originals before confirming deletion again."
+  },
+  "api.error.ACTION_DATE_INVALID": {
+    "zh-CN": "请选择有效日期。",
+    "en": "Enter a valid date."
+  },
+  "api.error.ACTION_LINK_INVALID": {
+    "zh-CN": "所选记录不属于这件物品，请重新选择。",
+    "en": "Choose a record belonging to this item."
+  },
+  "api.error.ACTION_RESOLVED_DATE_FUTURE": {
+    "zh-CN": "完成或取消日期不能是将来的日期。",
+    "en": "The completion or cancellation date cannot be in the future."
+  },
+  "api.error.ACTION_STATE_INVALID": {
+    "zh-CN": "行动状态和日期不一致，请核对后保存。",
+    "en": "The action status and dates must agree."
+  },
+  "api.error.ACTION_REVISION_REQUIRED": {
+    "zh-CN": "请重新打开档案核对行动后继续。",
+    "en": "Review the current item before changing this action."
+  },
+  "api.error.ACTION_REVISION_CONFLICT": {
+    "zh-CN": "档案已更新，请核对当前行动后重新确认。",
+    "en": "The item has changed. Review the action again."
+  },
+  "api.error.ACTION_KEY_REQUIRED": {
+    "zh-CN": "缺少本次操作的保存标记，请重新确认。",
+    "en": "A save key is required. Confirm the action again."
+  },
+  "api.error.ACTION_KEY_INVALID": {
+    "zh-CN": "本次操作的保存标记无效，请重新确认。",
+    "en": "The action save key is invalid. Confirm the action again."
+  },
+  "api.error.ACTION_NOT_FOUND": {
+    "zh-CN": "该后续行动已不存在。",
+    "en": "This follow-up action is no longer available."
+  },
+  "api.error.ACTION_REMOVED_INTENT": {
+    "zh-CN": "原操作对应的行动已删除。",
+    "en": "The action from this request has been removed."
+  },
+  "api.error.ACTION_INTENT_CONFLICT": {
+    "zh-CN": "本次操作与先前确认的内容不同，请重新核对。",
+    "en": "This request differs from the previously confirmed action."
+  },
+  "api.error.ACTION_QUERY_INVALID": {
+    "zh-CN": "请检查行动查找的日期或分页条件。",
+    "en": "Check the action date or pagination options."
+  },
+  "api.error.ACTION_FIELDS_INVALID": {
+    "zh-CN": "包含无法识别的行动信息。",
+    "en": "The action contains unsupported fields."
+  },
+  "api.error.ACTION_CAPACITY": {
+    "zh-CN": "每件物品最多保留 {limit} 条后续行动。",
+    "en": "Each item can contain up to {limit} follow-up actions."
+  },
+  "api.error.ACCOUNT_ACTION_CAPACITY": {
+    "zh-CN": "账户最多保留 {limit} 条后续行动。",
+    "en": "An account can contain up to {limit} follow-up actions."
+  },
+  "api.error.ACTION_TRANSITION_INVALID": {
+    "zh-CN": "当前行动状态不支持此操作。",
+    "en": "This action cannot be changed in its current state."
+  },
+  "api.error.ACTION_RESULT_INVALID": {
+    "zh-CN": "请从已有记录中选择一项，或明确新增一条真实结果记录。",
+    "en": "Choose an existing result record or explicitly add a new one."
   }
 }

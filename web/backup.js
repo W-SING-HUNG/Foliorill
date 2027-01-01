@@ -1,4 +1,4 @@
-import {exportAccount,inspectArchive,restoreAccount,checkpoint} from "./backup-core.js";
+import {exportAccount,inspectArchive,restoreAccount,checkpoint,supportsArchive,supportsExactValues} from "./backup-core.js";
 import {mountWorkspaceRail} from "./workspace-shell.js";
 import {onAccountChange} from "./account-sync.js";
 import {t,tn,locale,localeHeaders,onLocaleChange,guardLocaleChange} from "./locale.js";
@@ -9,8 +9,10 @@ let owner=null,store=null,archive=null,downloadURL=null,controller=null,busy=fal
 let exportStatus=null,selectedName=null,messageState=null,gateMode=null;
 const ui=(key,args={})=>t("backup."+key,args), count=(key,n)=>tn("backup."+key,n),
   notice=(key,args={})=>({key,args}), problem=(key,args={})=>Object.assign(new Error(ui(key,args)),{localizedNotice:notice(key,args)});
-let inventoryState="unknown",inventoryController=null,inventoryRetry=0,inventoryRetryTimer=null,inventoryRetryEpoch=0;
+let inventoryState="unknown",inventoryCapabilities=null,inventoryController=null,inventoryRetry=0,inventoryRetryTimer=null,inventoryRetryEpoch=0;
 const loginReturn="/login?next=%2Fbackup";
+const isV4=s=>s.format==="foliorill.personal/4";
+const actionArgs=s=>({actions:s.actions??0,open:s.open_actions??0,completed:s.completed_actions??0,cancelled:s.cancelled_actions??0});
 const bytes=n=>n>=MiB?(n/MiB).toFixed(1)+" MB":Math.ceil(n/1024)+" KB";
 function info(value,error=false,openLibrary=false){
   messageState=value?{value:typeof value==="object"?value:{plain:value,language:locale()},error,openLibrary}:null;
@@ -31,7 +33,10 @@ function renderExport(){
   const {summary,size,date}=exportStatus,anchor=$("save-backup");
   anchor.download=ui("export.filename",{date});
   $("export-summary").textContent=[count("export.items",summary.items),count("export.events",summary.events),
-    count("export.docs",summary.attachments),bytes(size)].join(" · ");
+    count("export.docs",summary.attachments),bytes(size),isV4(summary)?ui("format.links",{count:summary.links}):
+    summary.format==="foliorill.personal/3"?ui("format.linksLegacy",{count:summary.links}):ui("format.legacy"),
+    ...(isV4(summary)?[ui("format.actions",actionArgs(summary))]:[]),
+    ...(summary.requires_exact_legacy?[ui("format.exactValues")]:[])].join(" · ");
 }
 function renderGate(){
   if(!gateMode)return;
@@ -52,7 +57,7 @@ function invalidate(){
   if(invalid)return;invalid=true;controller?.abort();abandonInventoryRead();cancelInventoryRetry();clearDownload();clearPreview();
   $("backup-page").hidden=true;$("operation").hidden=true;$("loading").hidden=false;
   for(const id of ["owner-name","owner-email","target-info","active-count","archive-count","event-count","doc-count","preview-items","preview-archived","preview-events","preview-docs","export-summary","resume-note","inventory-note","operation-label","operation-count","backup-message"])$(id).replaceChildren();
-  inventory=[];inventoryState="unknown";owner=null;store=null;
+  inventory=[];inventoryState="unknown";inventoryCapabilities=null;owner=null;store=null;
   gateMode="invalid";messageState=null;renderGate();
 }
 async function readBounded(response,limit){
@@ -71,7 +76,19 @@ async function api(method,path,body,opts={}){
   const headers={...localeHeaders(),Accept:opts.binary?"application/octet-stream":"application/json"};
   if(owner)headers["X-Foliorill-Account-ID"]=owner.id;
   if(opts.retryKey)headers["Idempotency-Key"]=opts.retryKey;
-  if(opts.receipt)headers["X-Foliorill-Response"]="receipt";
+  if(opts.identity)headers["X-Foliorill-Response"]="identity";
+  else if(opts.receipt)headers["X-Foliorill-Response"]="receipt";
+  if(opts.ifMatch)headers["If-Match"]=opts.ifMatch;
+  if(opts.exactValues){
+    headers["X-Foliorill-Archive-Values"]="exact";
+    // Native multipart filename serialization may normalize Unicode before
+    // the request is sent (including WebKit). Transport the archived name
+    // independently as ASCII; the original bytes remain the File payload.
+    if(typeof opts.exactName==="string"){
+      const raw=new TextEncoder().encode(opts.exactName);
+      headers["X-Foliorill-Archive-Name"]=btoa(String.fromCharCode(...raw)).replace(/=+$/,"").replaceAll("+","-").replaceAll("/","_");
+    }
+  }
   let payload;if(body!==undefined){if(body instanceof FormData)payload=body;else{headers["Content-Type"]="application/json";payload=JSON.stringify(body);}}
   const parent=opts.signal??(opts.noSignal?undefined:controller?.signal);
   const limit=opts.timeout?new AbortController():null,signal=limit?.signal??parent;
@@ -96,13 +113,14 @@ async function api(method,path,body,opts={}){
       if(signal?.aborted)throw signal.reason??new DOMException("Paused","AbortError");
       if(invalid)throw new DOMException("Paused","AbortError");
       if(response.status===401||response.status===409&&d?.code==="ACCOUNT_CHANGED"){invalidate();throw problem("account.changedShort");}
-      throw Error(typeof d?.detail==="string"?d.detail:ui("request.failed"));
+      const error=Error(typeof d?.detail==="string"?d.detail:ui("request.failed"));
+      error.status=response.status;if(typeof d?.code==="string"&&d.code.length<=96)error.code=d.code;throw error;
     }
-    if(opts.receipt){
+    if(opts.receipt||opts.identity){
       if(response.status!==201){await response.body?.cancel().catch(()=>{});throw problem("request.invalid");}
       if(Number(response.headers.get("content-length")||0)>1024){await response.body?.cancel().catch(()=>{});throw problem("read.serverLimit");}
     }
-    const data=await readBounded(response,opts.receipt?1024:opts.limit??12*MiB);
+    const data=await readBounded(response,opts.receipt||opts.identity?1024:opts.limit??12*MiB);
     if(invalid)throw new DOMException("Paused","AbortError");
     if(signal?.aborted)throw signal.reason??new DOMException("Paused","AbortError");
     if(opts.binary)return data;
@@ -130,9 +148,11 @@ function controls(){
   if(archive&&store){
     try{
       const state=store.read(),matches=state?.fingerprint===archive.summary.fingerprint;
-      allowed=fresh&&archive.summary.items>0&&(inventory.length===0&&!state||matches)&&!!navigator.locks;
+      const supported=supportsArchive(archive.summary.format,inventoryCapabilities),archiveSupported=!archive.summary.archived||inventoryCapabilities?.archive_status===true;
+      const exactSupported=supportsExactValues(archive.summary,inventoryCapabilities);
+      allowed=fresh&&supported&&archiveSupported&&exactSupported&&archive.summary.items>0&&(inventory.length===0&&!state||matches)&&!!navigator.locks;
       $("target-info").textContent=ui("restore.target",{email:owner.email,status:(
-        !fresh?ui("restore.targetUnknown"):matches?ui("restore.targetResume"):state?ui("restore.targetOther"):inventory.length?count("restore.targetNotEmpty",inventory.length):!navigator.locks?ui("restore.targetBrowser"):ui("restore.targetEmpty"))});
+        !fresh?ui("restore.targetUnknown"):!supported?ui(isV4(archive.summary)?"restore.targetActionUpgrade":"restore.targetUpgrade"):!archiveSupported?ui("restore.targetArchiveUpgrade"):!exactSupported?ui("restore.targetExactUpgrade"):matches?ui("restore.targetResume"):state?ui("restore.targetOther"):inventory.length?count("restore.targetNotEmpty",inventory.length):!navigator.locks?ui("restore.targetBrowser"):ui("restore.targetEmpty"))});
     }catch(err){$("target-info").textContent=err.message;}
   }
   $("discard-checkpoint").disabled=blocked;
@@ -149,7 +169,7 @@ function reportResume(){
   }catch(err){$("resume-note").hidden=false;$("resume-note").textContent=err.message;$("discard-checkpoint").hidden=true;}
 }
 function unknownInventory(){
-  inventory=[];inventoryState="unknown";
+  inventory=[];inventoryCapabilities=null;inventoryState="unknown";
   for(const id of ["active-count","archive-count","event-count","doc-count"])$(id).textContent="—";
 }
 async function loadInventory(){
@@ -161,7 +181,7 @@ async function loadInventory(){
     const data=await api("GET","/api/items",undefined,{signal:request.signal,timeout:STATUS_TIMEOUT});
     if(invalid||owner?.id!==account||inventoryController!==request||request.signal.aborted)return;
     if(!Array.isArray(data.items))throw problem("inventory.invalid");
-    inventory=data.items;inventoryState="fresh";
+    inventory=data.items;inventoryCapabilities=data.capabilities??null;inventoryState="fresh";
     const archived=inventory.filter(x=>x.archived_at!=null).length;
     $("active-count").textContent=String(inventory.length-archived);$("archive-count").textContent=String(archived);
     $("event-count").textContent=String(inventory.reduce((s,x)=>s+Number(x.event_count||0),0));$("doc-count").textContent=String(inventory.reduce((s,x)=>s+Number(x.attachment_count||0),0));
@@ -229,7 +249,7 @@ $("backup-file").addEventListener("change",()=>{
     archive=checked;const s=checked.summary;
     $("preview-items").textContent=String(s.items);$("preview-archived").textContent=String(s.archived);
     $("preview-events").textContent=String(s.events);$("preview-docs").textContent=String(s.attachments);
-    $("restore-preview").hidden=false;info(notice("restore.integrity",{docs:{countKey:"export.docs",n:s.attachments},size:bytes(s.attachment_bytes)}));
+    $("restore-preview").hidden=false;info(notice(isV4(s)?"restore.integrityActions":s.format==="foliorill.personal/3"?"restore.integrityLinks":"restore.integrityLegacy",{docs:{countKey:"export.docs",n:s.attachments},size:bytes(s.attachment_bytes),count:s.links,...actionArgs(s)}));
   }).then(()=>{$("backup-file").value="";});
 });
 $("discard-checkpoint").addEventListener("click",()=>action(async()=>{
@@ -256,7 +276,7 @@ $("restore-button").addEventListener("click",()=>{
       if(!await sameAccount())return;
       if(invalid)return;
       clearPreview();
-      info(notice("restore.completed",{items:{countKey:"export.items",n:summary.items},events:{countKey:"export.events",n:summary.events},docs:{countKey:"export.docs",n:summary.attachments}}),false,true);
+      info(notice(isV4(summary)?"restore.completedActions":summary.format==="foliorill.personal/3"?"restore.completedLinks":"restore.completed",{items:{countKey:"export.items",n:summary.items},events:{countKey:"export.events",n:summary.events},docs:{countKey:"export.docs",n:summary.attachments},count:summary.links,...actionArgs(summary)}),false,true);
     });
   });
 });

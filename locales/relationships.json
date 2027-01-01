@@ -1,0 +1,166 @@
+{
+  "relationships.files.one": {
+    "zh-CN": "关联原件 · {count} 份",
+    "en": "{count} linked original"
+  },
+  "relationships.files": {
+    "zh-CN": "关联原件 · {count} 份",
+    "en": "{count} linked originals"
+  },
+  "relationships.records.one": {
+    "zh-CN": "关联记录 · {count} 条",
+    "en": "{count} linked record"
+  },
+  "relationships.records": {
+    "zh-CN": "关联记录 · {count} 条",
+    "en": "{count} linked records"
+  },
+  "relationships.view": {
+    "zh-CN": "查看原件",
+    "en": "View original"
+  },
+  "relationships.checkPdf": {
+    "zh-CN": "核对 PDF",
+    "en": "Check PDF"
+  },
+  "relationships.edit": {
+    "zh-CN": "编辑关联",
+    "en": "Edit links"
+  },
+  "relationships.recordView": {
+    "zh-CN": "查看记录",
+    "en": "View record"
+  },
+  "relationships.range": {
+    "zh-CN": "第 {start}–{end} 条，共 {total} 条",
+    "en": "{start}–{end} of {total} records"
+  },
+  "relationships.previous": {
+    "zh-CN": "上一组",
+    "en": "Previous"
+  },
+  "relationships.next": {
+    "zh-CN": "下一组",
+    "en": "Next"
+  },
+  "relationships.label": {
+    "zh-CN": "关联原件",
+    "en": "Link originals"
+  },
+  "relationships.optional": {
+    "zh-CN": "（可选）",
+    "en": "(optional)"
+  },
+  "relationships.selected": {
+    "zh-CN": "已选 {count} / {total} 份原件",
+    "en": "{count} of {total} originals selected"
+  },
+  "relationships.help": {
+    "zh-CN": "从这件物品已保存的原件中多选。同名编号表示当前原件组；先核对原件，再选择。取消勾选只解除关联，保存后生效，不删除原件。",
+    "en": "Choose existing originals from this item. Same-name numbers identify the current group; check the file before selecting. Unchecking removes only the link when saved, not the original."
+  },
+  "relationships.noFiles": {
+    "zh-CN": "尚无原件。可以先保存记录，再添加原件并编辑关联。",
+    "en": "No originals yet. Save the record first, then add and link files."
+  },
+  "relationships.missingOriginal": {
+    "zh-CN": "原件已不存在",
+    "en": "Original no longer available"
+  },
+  "relationships.reviewMissing": {
+    "zh-CN": "有已选原件已不存在，请取消这些原件的勾选后再保存。其他输入和选择仍保留。",
+    "en": "Some chosen originals no longer exist. Uncheck them before saving. Your other entries and choices are preserved."
+  },
+  "relationships.closePreview": {
+    "zh-CN": "收起预览",
+    "en": "Close preview"
+  },
+  "relationships.openingPdf": {
+    "zh-CN": "正在读取所选原件…",
+    "en": "Opening the selected original…"
+  },
+  "relationships.pdfReady": {
+    "zh-CN": "原件已提供核对。",
+    "en": "Original ready to review."
+  },
+  "relationships.deleteFileTitle": {
+    "zh-CN": "同时解除关联",
+    "en": "Links will also be removed"
+  },
+  "relationships.deleteEventTitle": {
+    "zh-CN": "原件仍会保留",
+    "en": "Originals will be kept"
+  },
+  "relationships.deleteFileBody.one": {
+    "zh-CN": "此原件关联 {count} 条使用记录。删除原件会解除关联，记录本身仍保留。",
+    "en": "This original is linked to {count} record. Deleting it removes the link; the record remains."
+  },
+  "relationships.deleteFileBody": {
+    "zh-CN": "此原件关联 {count} 条使用记录。删除原件会解除这些关联，记录本身仍保留。",
+    "en": "This original is linked to {count} records. Deleting it removes the links; the records remain."
+  },
+  "relationships.deleteEventBody.one": {
+    "zh-CN": "删除记录将解除 {count} 份原件的关联，不会删除原件。",
+    "en": "Deleting the record removes {count} original link but does not delete the original."
+  },
+  "relationships.deleteEventBody": {
+    "zh-CN": "删除记录将解除 {count} 份原件的关联，不会删除原件。",
+    "en": "Deleting the record removes {count} original links but does not delete the originals."
+  },
+  "relationships.changed": {
+    "zh-CN": "档案已更新，请核对原件及关联后再次保存。你的输入仍保留。",
+    "en": "The item has changed. Review the originals and links, then save again. Your entries are preserved."
+  },
+  "relationships.deleteChanged": {
+    "zh-CN": "档案已修改，请核对原件及最新关联影响后再确认删除。",
+    "en": "The item has changed. Review the original and its current links before confirming deletion."
+  },
+  "relationships.currentFile": {
+    "zh-CN": "当前原件",
+    "en": "Current original"
+  },
+  "relationships.restoreHistory": {
+    "zh-CN": "返回查看原件",
+    "en": "Return to original"
+  },
+  "relationships.temporaryHistory": {
+    "zh-CN": "正在查看这份原件关联的记录。原历史筛选已保留。",
+    "en": "Viewing a record linked to this original. Your previous history filters are preserved."
+  },
+  "relationships.recordMissing": {
+    "zh-CN": "关联记录已不存在。",
+    "en": "The linked record is no longer available."
+  },
+  "relationships.caseHint": {
+    "zh-CN": "关联 {count} 份原件，已选择 {selected} 份。资料单仅包含明确勾选的原件。",
+    "en": "{count} linked originals; {selected} selected. Only explicitly selected originals are included in the packet."
+  },
+  "relationships.caseReview": {
+    "zh-CN": "核对关联原件",
+    "en": "Review linked originals"
+  },
+  "relationships.caseChanged": {
+    "zh-CN": "记录「{title}」的已选关联原件发生变化，请核对资料单。",
+    "en": "Selected originals linked to “{title}” have changed. Review the packet."
+  },
+  "relationships.search": {
+    "zh-CN": "查找关联记录",
+    "en": "Find linked records"
+  },
+  "relationships.searchPlaceholder": {
+    "zh-CN": "标题、日期、类型或说明",
+    "en": "Title, date, type or notes"
+  },
+  "relationships.noMatches": {
+    "zh-CN": "没有匹配的关联记录",
+    "en": "No matching linked records"
+  },
+  "relationships.allRecords": {
+    "zh-CN": "全部 {total} 条",
+    "en": "{total} linked in total"
+  },
+  "relationships.readFailed": {
+    "zh-CN": "尚未保存。暂时无法读取最新档案，请再次保存以重新核对。",
+    "en": "Not saved. The latest item could not be read. Select Save again to review it."
+  }
+}

@@ -1,4 +1,5 @@
 import {locale,t as translate} from "./locale.js";
+import {spreadsheetFormulaRisk} from "./portable-values.js";
 /** Spreadsheet migration helpers. No network or persistent storage. */
 import currencyCodes from "./currencies.json" with {type:"json"};
 const supportedCurrencies=new Set(currencyCodes);
@@ -66,7 +67,7 @@ export function parseSheet(raw,language=locale()){
     const unescape=v=>{
       if(!v.startsWith("'"))return v;
       const rest=v.slice(1);
-      return rest.startsWith("'")||/^[=+@-]/.test(rest.trimStart())||/^[\r\n\t]/.test(rest)?rest:v;
+      return rest.startsWith("'")||spreadsheetFormulaRisk(rest)?rest:v;
     };
     return {positions:positions.slice(1),headers:head.slice(0,-1).map(x=>x.trim()),data:list.map(r=>r.slice(0,-1).map(unescape)),exported:true};
   }

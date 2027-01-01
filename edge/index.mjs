@@ -26,10 +26,14 @@ async function route(request,env){
   if(p==="/api/health"&&m==="GET"){
     if(!env.DB||!env.BUCKET||typeof env.BUCKET.get!=="function")return fail(503,"SERVICE_NOT_READY");
     try{
-      const r=await env.DB.prepare("SELECT COUNT(*) AS n FROM sqlite_schema WHERE (type='table' AND name IN ('users','auth_sessions','items','item_events','item_attachments','item_import_batches','passports','pass_receipts','calendar_links','item_receipt_uploads','calendar_timezones','calendar_locales')) OR (type='trigger' AND name IN ('item_remember_removed_upload','item_forget_unfinished_upload')) OR (type='index' AND name IN ('item_receipt_upload_attachment','item_receipt_upload_expiry'))").first();
+      const r=await env.DB.prepare("SELECT COUNT(*) AS n FROM sqlite_schema WHERE (type='table' AND name IN ('users','auth_sessions','items','item_events','item_attachments','item_import_batches','passports','pass_receipts','calendar_links','item_receipt_uploads','calendar_timezones','calendar_locales','item_event_attachments','item_actions','item_action_receipts')) OR (type='trigger' AND name IN ('item_remember_removed_upload','item_forget_unfinished_upload','item_event_attachments_ready','item_event_attachments_ready_update','item_linked_attachment_ready','item_actions_event_parent_insert','item_actions_event_parent_update','item_actions_event_parent_fixed','item_action_receipts_removed')) OR (type='index' AND name IN ('item_receipt_upload_attachment','item_receipt_upload_expiry','item_events_parent_id','item_attachments_parent_id','item_event_attachments_reverse','item_actions_by_item','item_actions_source','item_actions_completion','item_action_receipts_expiry','item_action_receipts_action','item_action_receipts_identity'))").first();
       await env.DB.prepare("SELECT i.archived_at,u.upload_key,u.upload_digest,u.expires_at,a.content_sha256 FROM items i JOIN item_receipt_uploads u ON u.item_id=i.id JOIN item_attachments a ON a.id=u.attachment_id LIMIT 0").all();
       await env.DB.prepare("SELECT owner_id,locale,changed_at FROM calendar_locales LIMIT 0").all();
-      return r?.n===16?Response.json({status:"ok"}):fail(503,"SERVICE_NOT_READY");
+      await env.DB.prepare("SELECT item_id,event_id,attachment_id FROM item_event_attachments LIMIT 0").all();
+      await env.DB.prepare("SELECT identity_token,identity_abandoned,identity_committed_revision FROM item_receipt_uploads LIMIT 0").all();
+      await env.DB.prepare("SELECT id,item_id,title,due_on,status,source_event_id,completion_event_id,completed_on,cancelled_on FROM item_actions LIMIT 0").all();
+      await env.DB.prepare("SELECT item_id,request_key,action_id,digest,committed_revision,expires_at,result_event_id FROM item_action_receipts LIMIT 0").all();
+      return r?.n===35?Response.json({status:"ok"}):fail(503,"SERVICE_NOT_READY");
     }catch{return fail(503,"SERVICE_UNAVAILABLE");}
   }
   if(p.startsWith("/api/auth/"))return await authRoute(request,env,p) || fail(404,"API_NOT_FOUND");

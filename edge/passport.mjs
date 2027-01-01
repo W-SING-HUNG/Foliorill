@@ -2,6 +2,8 @@ import {problem,apiLanguage,message,exportLanguage,recordKindLabel} from "./i18n
 import layout from "../app/item_report_layout.json" with {type:"json"};
 import {itemDetail,readOriginal,checkOriginalHead} from "./items.mjs";
 import {zipStream} from "./archive.mjs";
+import {spreadsheetFormulaRisk} from "../web/portable-values.js";
+import {documentRefs,documentLink,linkedBlock,selectedLinks,relationshipIndex} from "./document-refs.mjs";
 import {serviceKit} from "./service-kit.mjs";
 const fieldLabels={category:"类别",brand:"品牌",model:"型号",purchased_on:"购入日期",warranty_until:"保修截止日"};
 const metaLabels={...fieldLabels,return_until:"退换截止日",merchant:"购买渠道",serial:"序列号",price:"购入金额",currency:"币种",notes:"备注",archived_at:"归档时间"};
@@ -17,16 +19,16 @@ function fileName(value){
   for(const ch of stem){const bytes=enc.encode(ch).length;if(used+bytes>limit)break;used+=bytes;result+=ch;}
   return (result.replace(/[. ]+$/g,"")||"attachment")+ext;
 }
-const cell=s=>{s=String(s??"");return /^[=+@-]/.test(s.trimStart())||/^[\r\n\t]/.test(s)?"'"+s:s;};
+const cell=s=>{s=String(s??"");return spreadsheetFormulaRisk(s)?"'"+s:s;};
 const csv=rows=>"\uFEFF"+rows.map(row=>row.map(val=>'"'+cell(val).replaceAll('"','""')+'"').join(",")).join("\r\n")+"\r\n";
 const icSafe=s=>String(s||"").replaceAll("\\","\\\\").replace(/\r\n|\r|\n/g,"\\n").replaceAll(",","\\,").replaceAll(";","\\;");
 const enc=new TextEncoder();
 function fold(s){let bytes=0,chunk="",out=[];for(const ch of s){let n=enc.encode(ch).length;if(bytes+n>75){out.push(chunk);chunk=" ";bytes=1;}chunk+=ch;bytes+=n;}return out.concat(chunk).join("\r\n");}
-function report(i,entries,lang){
+function report(i,entries,links,lang){
   const t=key=>message("documents.report."+key,lang);
   const m=Object.entries(metaLabels).filter(([k])=>i[k]!==null&&i[k]!==undefined&&i[k]!=="").map(([k])=>"<div><dt>"+esc(t(k))+"</dt><dd>"+esc(i[k])+"</dd></div>").join("");
-  const events=i.events.map(e=>"<li><time>"+esc(e.date)+"</time> · "+esc(recordKindLabel(e.kind,lang))+"<b>"+esc(e.title)+"</b><p>"+esc(e.notes)+"</p></li>").join("")||"<li>"+esc(t("no_events"))+"</li>";
-  const files=entries.map(x=>'<li><a href="'+esc(x.path.split("/").map(encodeURIComponent).join("/"))+'">'+esc(x.name)+'</a></li>').join("")||"<li>"+esc(t("no_documents"))+"</li>";
+  const events=i.events.map(e=>"<li><time>"+esc(e.date)+"</time> · "+esc(recordKindLabel(e.kind,lang))+"<b>"+esc(e.title)+"</b><p>"+esc(e.notes)+"</p>"+linkedBlock(links.get(e.id),lang)+"</li>").join("")||"<li>"+esc(t("no_events"))+"</li>";
+  const files=entries.map(f=>"<li>"+documentLink(f,links.size>0)+"</li>").join("")||"<li>"+esc(t("no_documents"))+"</li>";
   const parts={name:esc(i.name),date:new Date().toISOString().slice(0,10),style:layout.css.join("\n"),metadata:m,events,attachments:files,lang:esc(lang),titleSuffix:esc(t("title_suffix")),brandline:esc(t("brandline")),prepared:esc(t("prepared")),facts:esc(t("facts")),history:esc(t("events")),documents:esc(t("documents"))};
   return layout.document.join("\n").replace(/\{\{(name|date|style|metadata|events|attachments|lang|titleSuffix|brandline|prepared|facts|history|documents)\}\}/g,(_,key)=>parts[key]);
 }
@@ -126,10 +128,14 @@ export async function shareRoute(req,env,path,user){
   const [,id,kind,pid]=match;
   if(kind==="export.zip"){
     if(m!=="GET")method();
-    const originals=new Map(),i=await itemDetail(env,user.id,id,originals),entries=(i.attachments||[]).map((f,j)=>({...f,path:"files/"+String(j+1).padStart(2,"0")+"-"+fileName(f.name)}));
+    const originals=new Map(),i=await itemDetail(env,user.id,id,originals,true),entries=(i.attachments||[]).map((f,j)=>({...f,path:"files/"+String(j+1).padStart(2,"0")+"-"+fileName(f.name)}));
     for(const f of originals.values())await checkOriginalHead(env,f);
     const lang=exportLanguage(req),t=key=>message("documents.report."+key,lang);
-    const files=[{name:"index.html",read:()=>report(i,entries,lang)},{name:"inventory.json",read:()=>JSON.stringify({format:"foliorill.inventory.v1",exported_at:now,item:i},null,2)},{name:"item.csv",read:()=>csv([[t("csv_item"),t("csv_content")],[t("name"),i.name],...Object.keys(metaLabels).map(k=>[t(k),i[k]])])},{name:"timeline.csv",read:()=>csv([[t("csv_date"),t("csv_kind"),t("csv_title"),t("csv_notes")],...i.events.map(e=>[e.date,e.kind,e.title,e.notes])])},...entries.map(f=>({name:f.path,expectedSize:f.size,read:()=>readOriginal(env,originals.get(f.id))}))];
+    const refs=documentRefs(entries,lang),links=selectedLinks(i.events.flatMap(e=>e.attachment_ids.map(attachment_id=>({event_id:e.id,attachment_id}))),refs);
+    // inventory.v1 remains unchanged; the optional sidecar references its IDs and the actual ZIP members.
+    const inventory={...i,events:i.events.map(({attachment_ids,...record})=>record)};
+    const files=[{name:"index.html",read:()=>report(i,refs,links,lang)},{name:"inventory.json",read:()=>JSON.stringify({format:"foliorill.inventory.v1",exported_at:now,item:inventory},null,2)},{name:"item.csv",read:()=>csv([[t("csv_item"),t("csv_content")],[t("name"),i.name],...Object.keys(metaLabels).map(k=>[t(k),i[k]])])},{name:"timeline.csv",read:()=>csv([[t("csv_date"),t("csv_kind"),t("csv_title"),t("csv_notes")],...i.events.map(e=>[e.date,e.kind,e.title,e.notes])])},...entries.map(f=>({name:f.path,expectedSize:f.size,read:()=>readOriginal(env,originals.get(f.id))}))];
+    if(links.size)files.push({name:"relationships.json",read:()=>JSON.stringify(relationshipIndex(links,refs),null,2)});
     return new Response(zipStream(files),{headers:{"Content-Type":"application/zip","Content-Language":lang,"Cache-Control":"private, no-store","Content-Disposition":'attachment; filename="Foliorill-'+id.slice(0,8)+'.zip"'}});
   }
   const item=await db.prepare("SELECT * FROM items WHERE id=? AND owner_id=?").bind(id,user.id).first();

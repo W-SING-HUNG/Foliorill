@@ -264,12 +264,40 @@ def original_viewers(page,stored,selected_before):
         short_peek=page.locator(f'#case-editor [data-file="{short_id}"]')
         short_checkbox=page.locator(f'#case-editor input[name="attachment_ids"][value="{short_id}"]')
         expect(short_checkbox).not_to_be_checked()
-        with page.expect_response(lambda r:urlsplit(r.url).path==stored["path"]+"/attachments/"+short_id and r.request.method=="GET") as read:
-            press(page,short_peek,44)
-        assert read.value.ok and read.value.body()==short["bytes"]
-        case_initial_position(page,short=True)
-        expect(page.locator("#case-lightbox-title")).to_have_text(short["name"])
-        expect(page.locator("#case-lightbox-title .file-duplicate")).to_have_count(0)
+        # Inspect the exact Blob used by the actual decoded reader image.
+        # A browser inspector may evict its network buffer even though the
+        # application received every byte. Observe the native URL creation
+        # without replacing the response or issuing a second HTTP request.
+        page.evaluate("""()=>{
+          const original=URL.createObjectURL,blobs=new Map();
+          window.__foliorillShortReaderBlob={original,blobs};
+          URL.createObjectURL=function(value){
+            const url=original.call(this,value);
+            if(value instanceof Blob)blobs.set(url,value);
+            return url;
+          };
+        }""")
+        try:
+            with page.expect_response(lambda r:urlsplit(r.url).path==stored["path"]+"/attachments/"+short_id and r.request.method=="GET") as read:
+                press(page,short_peek,44)
+            assert read.value.ok
+            case_initial_position(page,short=True)
+            expect(page.locator("#case-lightbox-title")).to_have_text(short["name"])
+            expect(page.locator("#case-lightbox-title .file-duplicate")).to_have_count(0)
+            image=page.locator("#case-lightbox .case-image-frame img")
+            shown=image.evaluate("""async e=>{
+              const url=e.currentSrc,blob=window.__foliorillShortReaderBlob.blobs.get(url);
+              if(!blob)throw Error("Reader image did not use a newly created original blob");
+              return {url,width:e.naturalWidth,height:e.naturalHeight,alt:e.alt,
+                type:blob.type,bytes:Array.from(new Uint8Array(await blob.arrayBuffer()))};
+            }""")
+            assert shown["url"].startswith("blob:") and shown["width"]==540 and shown["height"]>0 and shown["alt"]==short["name"],shown
+            assert shown["type"]=="image/png" and bytes(shown["bytes"])==short["bytes"]
+        finally:
+            page.evaluate("""()=>{
+              const observed=window.__foliorillShortReaderBlob;
+              if(observed){URL.createObjectURL=observed.original;observed.blobs.clear();delete window.__foliorillShortReaderBlob;}
+            }""")
         reader(page,"#case-lightbox",".case-image-frame",short["name"])
         press(page,page.locator('#case-lightbox [data-case="close-image"]'))
         expect(page.locator("#case-lightbox")).to_be_hidden();expect(short_peek).to_be_focused()
@@ -417,7 +445,7 @@ def confirm_delete(page,context,peer,origin,stored,index,language,*,verify_reope
             corrected=text_value(language,"核实后记录" if language=="zh-CN" else "VerifiedCorrection",160)
             notes=text_value(language,"复核说明" if language=="zh-CN" else "VerifiedExtendedRepairNotes",240)
             call(peer,origin,"PATCH",endpoint,headers={"If-Match":'"'+live["updated_at"]+'"'},data={"title":corrected,"notes":notes})
-            with page.expect_response(lambda r:r.url==origin+endpoint and r.request.method=="DELETE") as stale:
+            with page.expect_response(lambda r:r.url==origin+endpoint+"?include=relationships,actions" and r.request.method=="DELETE") as stale:
                 press(page,dialog.locator('.dfoot [type="submit"]'))
             assert stale.value.status==412,stale.value.status
             review=dialog.locator("[data-delete-review]");expect(review).to_be_visible()
@@ -442,7 +470,7 @@ def confirm_delete(page,context,peer,origin,stored,index,language,*,verify_reope
             else:
                 press(page,trigger)
                 expect(dialog.locator(".dbody p")).to_contain_text(corrected)
-        with page.expect_response(lambda r:r.url==origin+endpoint and r.request.method=="DELETE") as reply:
+        with page.expect_response(lambda r:r.url==origin+endpoint+"?include=relationships,actions" and r.request.method=="DELETE") as reply:
             press(page,dialog.locator('.dfoot [type="submit"]'))
         assert reply.value.ok,reply.value.text()
         expect(dialog).to_be_hidden();expect(trigger).to_have_count(0)

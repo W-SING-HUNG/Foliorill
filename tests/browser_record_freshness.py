@@ -120,7 +120,7 @@ def run(browser,origin,width):
         held=[]
         def hold(route):
             held.append((route,route.fetch()))
-        page.route(origin+path,hold,times=1)
+        page.route(origin+path+"?include=relationships,actions",hold,times=1)
         focus()
         for _ in range(100):
             if held:break

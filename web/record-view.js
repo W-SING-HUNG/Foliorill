@@ -16,11 +16,16 @@ function elementKey(node){
   if(node===section)return {...key,sectionItself:true};
   if(node.matches('.panel-heading'))return {...key,heading:true};
   if(node.id)return {...key,id:node.id};
+  if(node.hasAttribute("data-rel-edit"))return {...key,relationEdit:true};
   if(node.dataset.act)return {...key,act:node.dataset.act,actId:node.dataset.id||''};
   if(node.dataset.recordPage)return {...key,page:node.dataset.recordPage};
   if(node.matches('.record-search-clear'))return {...key,clear:true};
   if(node.matches('.record-search-status'))return {...key,status:true};
   if(node.hasAttribute('data-event-note-close'))return {...key,noteClose:true};
+  if(node.hasAttribute("data-rel-filter"))return {...key,relationFilter:true};
+  if(node.hasAttribute("data-action-view-event"))return {...key,actionEvent:node.dataset.actionViewEvent,actionRole:node.dataset.actionSourceRole};
+  if(node.hasAttribute("data-rel-jump-event"))return {...key,relationTarget:node.dataset.relJumpEvent};
+  if(node.tagName==='SUMMARY'&&node.parentElement?.matches("[data-rel-reverse],[data-rel-event]"))return {...key,relationSummary:true};
   if(node.tagName==='SUMMARY')return {...key,summary:true};
   if(node.matches('input,select,textarea'))return {...key,field:node.tagName,label:node.getAttribute('aria-label')||node.name};
   if(node.hasAttribute('href'))return {...key,href:node.getAttribute('href')};
@@ -43,6 +48,11 @@ function resolve(root,key,{replacement}={}){
   if(key.clear)return scope.querySelector('.record-search-clear:not([hidden])');
   if(key.status)return scope.querySelector('.record-search-status');
   if(key.noteClose)return scope.querySelector('[data-event-note-close]')||scope.querySelector('details summary')||scope.querySelector('[data-act=edit-event]');
+  if(key.relationFilter)return scope.querySelector("[data-rel-filter]");
+  if(key.actionEvent)return match(n=>n.dataset.actionViewEvent===key.actionEvent&&n.dataset.actionSourceRole===key.actionRole)||scope.querySelector("summary");
+  if(key.relationTarget)return match(n=>n.dataset.relJumpEvent===key.relationTarget)||scope.querySelector(".rel-disclosure summary");
+  if(key.relationEdit)return scope.querySelector("[data-rel-edit]")||scope.querySelector("[data-act=edit-event]");
+  if(key.relationSummary)return scope.querySelector(".rel-disclosure summary")||scope.querySelector("[data-act=edit-event],a");
   if(key.summary)return scope.querySelector('details summary')||scope.querySelector('[data-act=edit-event]');
   if(key.field)return match(n=>n.tagName===key.field&&(n.getAttribute('aria-label')||n.name)===key.label);
   if(key.href)return match(n=>n.getAttribute('href')===key.href)||(replacement&&replacement.querySelector('a[href]'));

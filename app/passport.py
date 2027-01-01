@@ -10,7 +10,7 @@ import tempfile
 import threading
 import uuid
 import zipfile
-from contextlib import closing
+from contextlib import ExitStack, closing
 from datetime import date, datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
@@ -23,6 +23,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from . import db, items, public_origin
 from .auth import require_user
+from .portable_values import spreadsheet_formula_risk
+from .document_refs import document_link, document_refs, linked_block, relationship_index, selected_links
 
 from .i18n import Problem,api_language,translate,export_language,record_kind_label
 
@@ -299,7 +301,7 @@ def safe_leaf(name):
 
 def cell(x):
     s=str(x if x is not None else "")
-    return "'"+s if s.lstrip().startswith(("=","+","-","@")) or s.startswith(("\r","\n","\t")) else s
+    return "'"+s if spreadsheet_formula_risk(s) else s
 def csvstr(rows):
     f=io.StringIO(newline=""); w=csv.writer(f)
     for row in rows: w.writerow([cell(val) for val in row])
@@ -310,13 +312,13 @@ _REPORT = json.loads(Path(__file__).with_name("item_report_layout.json").read_te
 _REPORT_HTML = "\n".join(_REPORT["document"])
 _REPORT_FIELDS = re.compile(r"\{\{(name|date|style|metadata|events|attachments|lang|titleSuffix|brandline|prepared|facts|history|documents)\}\}")
 
-def report_html(item,files,lang="zh-CN"):
+def report_html(item,files,links,lang="zh-CN"):
     t=lambda key:translate("documents.report."+key,lang)
     def dl(pairs):
         return "".join("<div><dt>"+text(key)+"</dt><dd>"+text(value)+"</dd></div>" for key,value in pairs if value is not None and value!="")
     metadata=dl((t(key),item.get(key)) for key in META)
-    events="".join("<li><time>"+text(e.get("date"))+"</time> · "+text(record_kind_label(e.get("kind"),lang))+"<b>"+text(e.get("title"))+"</b><p>"+text(e.get("notes"))+"</p></li>" for e in item.get("events",[])) or "<li>"+text(t("no_events"))+"</li>"
-    attachments="".join('<li><a href="'+text(url)+'">'+text(label)+'</a></li>' for url,label in files) or "<li>"+text(t("no_documents"))+"</li>"
+    events="".join("<li><time>"+text(e.get("date"))+"</time> · "+text(record_kind_label(e.get("kind"),lang))+"<b>"+text(e.get("title"))+"</b><p>"+text(e.get("notes"))+"</p>"+linked_block(links.get(e["id"]),lang)+"</li>" for e in item.get("events",[])) or "<li>"+text(t("no_events"))+"</li>"
+    attachments="".join("<li>"+document_link(f,bool(links))+"</li>" for f in files) or "<li>"+text(t("no_documents"))+"</li>"
     parts = {"name":text(item["name"]),"date":text(now().date()),"style":"\n".join(_REPORT["css"]),
              "metadata":metadata,"events":events,"attachments":attachments,"lang":text(lang),"titleSuffix":text(t("title_suffix")),"brandline":text(t("brandline")),"prepared":text(t("prepared")),"facts":text(t("facts")),"history":text(t("events")),"documents":text(t("documents"))}
     return _REPORT_FIELDS.sub(lambda m: parts[m.group(1)], _REPORT_HTML)
@@ -356,31 +358,42 @@ class _ExportResponse(StreamingResponse):
 
 @router.get("/api/items/{item_id}/export.zip")
 def export_pack(item_id:str,request:Request,user=Depends(require_user)):
-    from urllib.parse import quote
     lang=export_language(request);t=lambda key:translate("documents.report."+key,lang)
     owner=user["id"];_reserve_export(owner);handle=None
     try:
-        item=items.detail_for_owner(owner,item_id)
-        handle=tempfile.TemporaryFile(mode="w+b")
-        with zipfile.ZipFile(handle,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=2) as z:
-            list_files=[]
-            for number,file in enumerate(item.get("attachments",[]),1):
-                p,meta=items.attachment_path(user["id"],item_id,file["id"])
-                arc=f"files/{number:02d}-"+safe_leaf(meta["name"])
-                with items.open_original(p,meta["size"]) as source:
-                    # Keep the original's filesystem modification date, read from
-                    # the same open file that supplies the verified archive entry.
+        # Get the complete private graph, digests and open handles from one owner revision.
+        # Immutable bytes are copied outside the read transaction; later edits cannot mix revisions.
+        with ExitStack() as opened:
+            with closing(db.connection()) as c, c:
+                c.execute("BEGIN")
+                item=items._detail(c,owner,item_id,relationships=True)
+                digests={r["id"]:r["content_sha256"] for r in c.execute(
+                    "SELECT id,content_sha256 FROM item_attachments WHERE item_id=?",(item_id,))}
+                root=items._storage_root(c)
+                docs=[]
+                for i,f in enumerate(item["attachments"],1):
+                    source=opened.enter_context(items.open_original(root/(f["id"]+".bin"),f["size"]))
+                    docs.append((f"files/{i:02d}-"+safe_leaf(f["name"]),f,source))
+            files=document_refs([(f["id"],f["name"],arc) for arc,f,_ in docs],lang)
+            # Keep the original inventory.v1 schema. Relationship-aware readers use the optional sidecar.
+            links=selected_links(({"event_id":e["id"],"attachment_id":fid}
+                                for e in item["events"] for fid in e["attachment_ids"]),files)
+            inventory={**item,"events":[{k:v for k,v in e.items() if k!="attachment_ids"} for e in item["events"]]}
+            handle=tempfile.TemporaryFile(mode="w+b")
+            with zipfile.ZipFile(handle,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=2) as z:
+                for arc,f,source in docs:
                     stamp=datetime.fromtimestamp(os.fstat(source.fileno()).st_mtime)
                     stamp=max(datetime(1980,1,1),min(stamp,datetime(2107,12,31,23,59,58)))
                     member=zipfile.ZipInfo(arc,date_time=stamp.timetuple()[:6])
                     member.compress_type=zipfile.ZIP_STORED
                     with z.open(member,"w") as out:
-                        items.copy_original(source,out,meta["size"],meta["content_sha256"])
-                list_files.append((quote(arc,safe="/"),meta["name"]))
-            z.writestr("index.html",report_html(item,list_files,lang))
-            z.writestr("inventory.json",json.dumps({"format":"foliorill.inventory.v1","exported_at":now().isoformat(),"item":item},ensure_ascii=False,indent=2))
-            z.writestr("item.csv",csvstr([[t("csv_item"),t("csv_content")],[t("name"),item["name"]],*[[t(key),item.get(key)] for key in META]]))
-            z.writestr("timeline.csv",csvstr([[t("csv_date"),t("csv_kind"),t("csv_title"),t("csv_notes")],*[[e.get(k,"") for k in ("date","kind","title","notes")] for e in item.get("events",[])]]))
+                        items.copy_original(source,out,f["size"],digests[f["id"]])
+                z.writestr("index.html",report_html(item,files,links,lang))
+                z.writestr("inventory.json",json.dumps({"format":"foliorill.inventory.v1","exported_at":now().isoformat(),"item":inventory},ensure_ascii=False,indent=2))
+                z.writestr("item.csv",csvstr([[t("csv_item"),t("csv_content")],[t("name"),item["name"]],*[[t(key),item.get(key)] for key in META]]))
+                z.writestr("timeline.csv",csvstr([[t("csv_date"),t("csv_kind"),t("csv_title"),t("csv_notes")],*[[e.get(k,"") for k in ("date","kind","title","notes")] for e in item.get("events",[])]]))
+                if links:
+                    z.writestr("relationships.json",json.dumps(relationship_index(links,files),ensure_ascii=False,indent=2))
         return _ExportResponse(handle,owner,filename=f"Foliorill-{item_id[:8]}.zip",language=lang)
     except BaseException:
         _finish_export(owner,handle);raise

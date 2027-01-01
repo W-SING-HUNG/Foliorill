@@ -324,7 +324,7 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(self.client.delete(path+"/events/"+event["id"]).json()["item"]["events"],[])
         self.assertEqual(self.client.delete(path).status_code,200)
         self.assertEqual(self.client.get(path).status_code,404)
-        self.assertEqual(self.client.get("/api/items").json(),{"items":[],"capabilities":{"archive_status":True,"restore_empty":True,"attachment_idempotency":True,"creation_idempotency":True,"event_idempotency":True,"pass_idempotency":True,"serial_lookup":True,"material_lookup":True,"compact_restore_receipts":True}})
+        self.assertEqual(self.client.get("/api/items").json(),{"items":[],"capabilities":{"archive_status":True,"restore_empty":True,"attachment_idempotency":True,"creation_idempotency":True,"event_idempotency":True,"pass_idempotency":True,"serial_lookup":True,"material_lookup":True,"compact_restore_receipts":True,"event_attachment_links":True,"restore_identity_receipts":True,"item_actions":True,"restore_action_identities":True,"archive_value_preservation":True}})
 
     def test_dates_prices_and_partial_validation(self):
         for patch_values in [

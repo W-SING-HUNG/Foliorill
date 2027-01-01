@@ -34,7 +34,7 @@ def files():
 
 def drop_one_reply(page, browser, target, nth):
     """Commit the real multipart POST but hide its acknowledgement from the form."""
-    endpoint=target+"/attachments"
+    endpoint=target+"/attachments?include=relationships,actions"
     if browser.browser_type.name=="webkit":
         # WebKit automation cannot replay multipart FormData bodies via route.fetch().
         # Let the original fetch send the selected Files and wait for the actual server reply.
@@ -197,7 +197,7 @@ def run(browser, origin):
         }
         return res;
       };
-    }""",pause_url+"/attachments")
+    }""",pause_url+"/attachments?include=relationships,actions")
     page.get_by_role("button",name="保存 3 份文件").click()
     expect(page.locator("html")).to_have_attribute("data-original-received","true");confirmed(0,3)
     expect(page.get_by_role("button",name="正在保存 1 / 3")).to_be_disabled()

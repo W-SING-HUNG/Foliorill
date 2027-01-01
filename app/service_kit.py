@@ -10,13 +10,13 @@ from datetime import datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
 from typing import Annotated, Literal
-from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from . import db, items
 from .auth import require_user
+from .document_refs import document_link, document_refs, linked_block, selected_links
 from .passport import _ExportResponse, _finish_export, _reserve_export, safe_leaf
 
 from .i18n import Problem,translate,record_kind_label
@@ -41,6 +41,7 @@ class Selection(BaseModel):
     expected_updated_at: str = Field(min_length=1, max_length=64)
     tz_offset: int = Field(default=0, ge=-840, le=840)
     lang: Literal["zh-CN","en"] = "zh-CN"
+    include_relationships: bool = False
 
     @field_validator("description", "request")
     @classmethod
@@ -71,7 +72,16 @@ def _rows(c, table, cols, selected, iid, uid):
     return [found[k] for k in selected]
 
 
-def _documents(name, selection, pairs, events, entries):
+def _selected_edges(c, iid, uid, selection):
+    if not selection.include_relationships or not selection.event_ids or not selection.attachment_ids:
+        return []
+    return c.execute("""SELECT event_id,attachment_id FROM item_event_attachments
+        WHERE item_id IN (SELECT id FROM items WHERE id=? AND owner_id=?)
+          AND event_id IN (SELECT value FROM json_each(?)) AND attachment_id IN (SELECT value FROM json_each(?))""",
+        (iid, uid, json.dumps(selection.event_ids), json.dumps(selection.attachment_ids))).fetchall()
+
+
+def _documents(name, selection, pairs, events, entries, links):
     e = lambda value: escape(str(value), quote=True)
     stamp = (datetime.now(timezone.utc) + timedelta(minutes=selection.tz_offset)).date().isoformat()
     purpose = translate("service.purpose."+selection.purpose,selection.lang)
@@ -88,13 +98,23 @@ def _documents(name, selection, pairs, events, entries):
         section(t("facts"), "<dl>" + "".join("<div><dt>"+e(k)+"</dt><dd>"+e(v)+"</dd></div>" for k,v in pairs) + "</dl>",
                 [t("fact",label=k,value=v) for k,v in pairs])
     if events:
-        event_lines = [" · ".join([r["date"], record_kind_label(r["kind"],selection.lang), r["title"]]) for r in events]
-        section(t("records"), "<ol>" + "".join("<li>"+e(s)+"</li>" for s in event_lines) + "</ol>", event_lines)
+        event_text, event_html = [], []
+        for r in events:
+            line = " · ".join([r["date"], record_kind_label(r["kind"],selection.lang), r["title"]])
+            related = links.get(r["id"], [])
+            event_text.append(line)
+            if related:
+                event_text.append("  " + translate("documents.report.linked",selection.lang))
+                event_text.extend("    " + f["label"] for f in related)
+            event_html.append("<li>"+e(line)+linked_block(related,selection.lang)+"</li>")
+        section(t("records"), "<ol>" + "".join(event_html) + "</ol>", event_text)
     if entries:
-        section(t("files"), "<ul>" + "".join('<li><a href="'+e(quote(p,safe="/"))+'">'+e(n)+'</a></li>' for p,n in entries) + "</ul>",
-                [n for _,n in entries])
+        section(t("files"), ('<ul class="packet-files">' if links else "<ul>") + "".join("<li>"+document_link(f,bool(links))+"</li>" for f in entries) + "</ul>",
+                [f["label"] if links else f["name"] for f in entries])
     replacements={"date":e(stamp),"name":e(name),"purpose":e(purpose),"sections":"".join(sections),"lang":e(selection.lang),"pageTitle":e(t("pageTitle")),"brand":"" if selection.lang=="en" else e(t("brand")),"packetTitle":e(t("title"))}
     html = re.sub(r"\{\{(date|name|purpose|sections|lang|pageTitle|brand|packetTitle)\}\}", lambda m: replacements[m[1]], LAYOUT["html"])
+    if links:
+        html=html.replace("</style>",LAYOUT["linked_css"]+"</style>",1)
     return html, "\n".join(lines)+"\n"
 
 
@@ -118,6 +138,7 @@ def service_kit(item_id: str, selection: Selection, user=Depends(require_user)):
                 pairs = [(translate("service.field."+k,selection.lang), str(row[k]) + (" " + row["currency"] if k=="price" else "")) for k in selection.fields if row[k] not in ("", None)]
                 events = _rows(c,"item_events","id,date,kind,title",selection.event_ids,item_id,uid)
                 files = _rows(c,"item_attachments","id,name,size,content_sha256",selection.attachment_ids,item_id,uid)
+                edges = _selected_edges(c,item_id,uid,selection)
                 root = items._storage_root(c)
                 # Pin immutable originals before producing the archive. A concurrent removal
                 # either fails the request here or leaves an already-opened file intact.
@@ -130,7 +151,8 @@ def service_kit(item_id: str, selection: Selection, user=Depends(require_user)):
                     if os.fstat(source.fileno()).st_size != f["size"]:
                         raise Problem(410,_MISSING)
                     docs.append((f"files/{i:02d}-"+safe_leaf(f["name"]), f["name"], source, f))
-            html, plain = _documents(row["name"],selection,pairs,events,[(p,n) for p,n,_,_ in docs])
+            entries = document_refs([(f["id"],n,p) for p,n,_,f in docs],selection.lang)
+            html, plain = _documents(row["name"],selection,pairs,events,entries,selected_links(edges,entries))
             handle = tempfile.TemporaryFile(mode="w+b")
             with zipfile.ZipFile(handle,"w",compression=zipfile.ZIP_STORED) as archive:
                 archive.writestr("index.html",html)

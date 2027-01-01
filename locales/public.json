@@ -1088,16 +1088,16 @@
     "en": "Start the restore after reviewing everything. If connectivity is interrupted, verify the account when back online, sign in to the same target account in the same browser, and select the original backup file to continue."
   },
   "public.guide.terms.backup": {
-    "zh-CN": "备份 备份迁移 导出 导入 zip 完整档案 全部原件 恢复 新账户 更换服务器 迁移个人资料",
-    "en": "backup migration export import zip full records originals restore new account switch server transfer personal data"
+    "zh-CN": "备份 备份迁移 导出 导入 zip 完整档案 全部原件 恢复 新账户 更换服务器 迁移个人资料 关联 关系 恢复关系 V4 后续行动 复查 完成计划",
+    "en": "backup migration export import zip full records originals restore new account switch server transfer personal data links relationships preserve association V4 follow-up action maintenance plan"
   },
   "public.guide.terms.care": {
-    "zh-CN": "图片 PDF 保修 凭证 收据 发票 维修 保养 更正 编辑 维修编号 工单 查找 筛选 长记录 分页 报修 商家 客服 办售后 退货 换货 带去门店 材料清单 售后资料单 原件 复制 导出 下载 打印 zip 档案资料 文件名 发票编号 全部档案",
-    "en": "image PDF warranty receipt invoice proof repair maintenance correct edit repair number service ticket work order search filter long records pagination merchant support service return exchange store materials document original copy export download print zip archive materials file name invoice number all records"
+    "zh-CN": "图片 PDF 保修 凭证 收据 发票 维修 保养 更正 编辑 维修编号 工单 查找 筛选 长记录 分页 报修 商家 客服 办售后 退货 换货 带去门店 材料清单 售后资料单 原件 复制 导出 下载 打印 zip 档案资料 文件名 发票编号 全部档案 关联 关联原件 维修凭证 反查",
+    "en": "image PDF warranty receipt invoice proof repair maintenance correct edit repair number service ticket work order search filter long records pagination merchant support service return exchange store materials document original copy export download print zip archive materials file name invoice number all records link linked originals relationship service evidence"
   },
   "public.guide.terms.dates": {
-    "zh-CN": "日历 提醒 期限 退换 退货 保修 截止 即将到期 日程 ics 订阅 链接 更新 撤销 同步",
-    "en": "calendar reminder deadline return exchange warranty expiry due schedule ics subscribe link update revoke sync"
+    "zh-CN": "日历 提醒 期限 退换 退货 保修 截止 即将到期 日程 ics 订阅 链接 更新 撤销 同步 后续行动 复查 保养 下次检查 逾期 维修",
+    "en": "calendar reminder deadline return exchange warranty expiry due schedule ics subscribe link update revoke sync follow-up maintenance check overdue action repair"
   },
   "public.guide.terms.handoff": {
     "zh-CN": "公开 私人 隐私 信息 权限 分享 转手 交接卡 收到 复制 副本 撤销 过期 链接 快照 归档 历史 在用 卖出 已售 退货 退款 恢复 停用",
@@ -2034,5 +2034,49 @@
   "nav.workspace.caption": {
     "zh-CN": "工作区导航",
     "en": "Workspace navigation"
+  },
+  "public.guide.link.originals.question": {
+    "zh-CN": "如何把维修记录和对应原件放在一起？",
+    "en": "How do I link a service record to its originals?"
+  },
+  "public.guide.link.originals.answer": {
+    "zh-CN": "先将凭证原件保存到同一件物品。新建或编辑使用记录时，打开「关联原件」，核对同名文件的编号和真实内容，勾选对应原件再保存。一份原件可以关联多条记录，不会生成文件副本。展开记录下的关联原件即可核对，展开原件下的关联记录可返回具体记录。关联超过四条记录时可使用「查找关联记录」和分页，直接查到需要的条目。取消勾选并保存只解除关联；删除一端也不会删除另一端。旧资料不会自动推测关联。",
+    "en": "Save the originals in the same item first. When creating or editing a history entry, open Link originals, check the number and contents of any same-name files, select the relevant originals and save. One original can be linked to several records without creating file copies. Expand a record’s linked originals to review them, or expand an original’s linked records to open a specific entry. When an original has more than four linked records, use Find linked records and paging to locate the right one. Unchecking and saving removes only the link; deleting one end does not delete the other. Existing records are not assigned links automatically."
+  },
+  "public.guide.link.originals.packet": {
+    "zh-CN": "制作售后资料单时，可在已选记录下点击「核对关联原件」，再逐份勾选需要提交的原件。只会输出这次明确选择的记录与原件之间的关系，不会自动附上其他文件或显示未选文件的信息。",
+    "en": "In the service packet, choose Review linked originals below a selected record, then select the specific originals to submit. Only links between the records and originals explicitly selected for this packet are included; other originals and their information are not added automatically."
+  },
+  "public.guide.relationship.archive.question": {
+    "zh-CN": "个人备份会保留记录与原件的关联吗？",
+    "en": "Does a personal archive preserve record-to-original links?"
+  },
+  "public.guide.relationship.archive.answer": {
+    "zh-CN": "支持关联的新版站点会在个人归档中保存原件、记录及明确关系。关联归档需恢复到支持相同能力的站点，不会自动转换为丢失关系的旧格式。旧版个人归档仍可恢复，但没有保存过的关系不能推测。请使用新版备份工具，以免在旧格式中遗漏关联。",
+    "en": "Relationship-capable deployments preserve originals, records and explicit links in a personal archive. Restore it to a destination with the same capability; it is not silently converted to an older format that loses links. Previous archives still restore, but relationships they did not carry cannot be inferred. Use the updated backup tools to avoid omitting links."
+  },
+  "public.guide.followup.question": {
+    "zh-CN": "保养或送修后，怎样安排下次复查？",
+    "en": "How do I plan a follow-up after maintenance or repair?"
+  },
+  "public.guide.followup.answer": {
+    "zh-CN": "在物品详情的「重要日期」选择「设后续」，也可从一条使用记录安排下次检查。填写明确的标题和日期。在物品库的「日期」中切换到后续行动，可核对逾期、今天及未来的事项。退货或保修期限不受影响，旧备注也不会被自动转换为计划。",
+    "en": "Choose Plan follow-up in the item’s Important dates section, or start from a history entry. Enter an explicit title and date for the next check. In the inventory’s Dates view, switch to follow-ups to review overdue actions, those due today and future actions. Return and warranty deadlines are unchanged, and old notes are not automatically converted into plans."
+  },
+  "public.guide.followup.complete": {
+    "zh-CN": "实际复查完成后，可仅标记完成，选择已有结果记录，或同时记录真实发生的处理结果及所选原件。取消或重新开启行动不会删除已经保存的维修记录和原件。归档物品暂停提醒，恢复为在用后保留原日期及状态。",
+    "en": "After the check actually happens, you can mark it complete, select an existing result record, or record the actual work and chosen originals while completing it. Cancelling or reopening does not delete saved history or originals. Archiving pauses reminders; restoring the item retains its original dates and states."
+  },
+  "public.guide.followup.calendar": {
+    "zh-CN": "这些个人后续行动不会进入退货和保修的 ICS 文件或订阅，也不会自动出现在售后资料单、单件资料包和交接卡中。",
+    "en": "These private follow-ups are not included in return and warranty ICS files or subscriptions, nor are they automatically included in service packets, individual-item packages or handoff cards."
+  },
+  "public.guide.followup.archive.question": {
+    "zh-CN": "保养复查的后续行动会随备份迁移吗？",
+    "en": "Does a personal archive preserve maintenance follow-ups?"
+  },
+  "public.guide.followup.archive.answer": {
+    "zh-CN": "支持后续行动的站点以 V4 个人归档保存行动、日期、状态及明确的源记录或完成记录关系。请恢复到支持完整 V4 能力的目标站点；旧 V1–V3 归档不含行动，也不会从记录说明推测计划。旧工具生成的旧格式会遗漏新行动，请使用支持 V4 的备份工具。单件资料包不是完整个人备份。",
+    "en": "Deployments with follow-up support use V4 personal archives to preserve actions, dates, states and explicit references to source or completion records. Restore to a destination with complete V4 capability. Old V1–V3 archives do not contain actions, and no plans are inferred from history. Older backup tools omit new actions; use a V4-capable tool. An individual-item package is not a complete personal archive."
   }
 }

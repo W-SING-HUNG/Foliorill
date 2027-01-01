@@ -14,9 +14,16 @@ import { mountRecordSearch, recordSearchState, recordKindLabel } from "./event-s
 import { canonicalRecordKind, RECORD_PAGE_SIZE } from "./event-search-core.js";
 import { createMaterialLookup, localMaterialScope, materialEntry, attachmentDuplicates, attachmentDuplicateLabel } from "./material-lookup.js";
 import { captureRecordView, restoreRecordView, recordFingerprint } from "./record-view.js";
+import {exactKeys,validActionRevision,normalizeActionText,actionDetailResponse,actionPageResponse,actionEndpoint,actionSummaryMarkup,actionModeTabs,actionBrowseMarkup,
+  actionDetailState,actionDetailMarkup,actionDetailGroupMarkup,captureActionDisclosures,locateDetailAction,
+  actionFormMarkup,mountActionForm} from "./followups.js";
+import {relationshipResponse, normalizedLinks, eventRelationships, fileRelationships,
+  relationshipPicker, mountRelationshipPicker, deleteRelationshipImpact, checkLinkedPdf,
+  bindRelationshipPaging, recordPage as relationshipRecordPage} from "./relationship-view.js";
 mountWorkspaceRail("app");
 let releaseServiceSheet = null;
 let historyBrowse = null;
+let relationshipVisit=null, relationshipEditor=null;
 let activeRecordTransition = null;
 function finishRecordTransition() {
   if (activeRecordTransition) {
@@ -44,6 +51,8 @@ const S = {
   attachmentIdempotency: false,
   creationIdempotency: false,
   eventIdempotency: false,
+  eventAttachmentLinks: false,
+  itemActions:false,
   passIdempotency: false,
   serialLookup: false,
   materialLookup: false,
@@ -61,6 +70,60 @@ const S = {
 };
 let listRevision=0, listRequest=null, refreshAfterDialog=false;
 let recordRequest=null, recordRefreshAfterDialog=false, historyControls=null;
+const A={summary:null,summaryError:false,summaryPending:false,summaryRead:null,mode:false,window:"all",offset:0,snapshot:null,busy:false,error:false,
+  pageRead:null,visit:null,detail:null,normalPlace:null,postFocus:null};
+const actionsEnabled=item=>S.itemActions&&actionDetailResponse(item);
+const actionVisitMatches=item=>A.visit?.item===item?.id;
+function ensureActionDetail(item){
+  if(!A.detail||A.detail.item!==item.id||A.detail.owner!==S.viewer)
+    A.detail={item:item.id,owner:S.viewer,state:actionDetailState()};
+  return A.detail.state;
+}
+function captureActionState(){
+  const root=main.querySelector("#item-actions");
+  if(root&&A.detail?.item===S.item?.id)captureActionDisclosures(root,A.detail.state);
+}
+function historyActionButtons(event){
+  if(!actionsEnabled(S.item))return "";
+  const count=S.item.actions.filter(a=>a.source_event_id===event.id||a.completion_event_id===event.id).length;
+  return '<div class="fa-history-actions"><button type="button" class="btn btn-quiet fa-btn fa-source-plan" data-act="action-plan-source" data-id="'+esc(event.id)+'">'+esc(t("actions.planShort"))+'</button>'+
+    (count?'<button type="button" class="btn btn-quiet fa-btn fa-source-plan" data-act="action-from-record" data-id="'+esc(event.id)+'">'+esc(t("actions.viewFromRecord",{count}))+'</button>':"")+'</div>';
+}
+function actionNoticeKey(item){
+  if(!actionVisitMatches(item))return "";
+  return !item.actions?.some(a=>a.id===A.visit.action.id)?"actions.missing":item.updated_at!==A.visit.action.item.updated_at?"actions.changed":"actions.located";
+}
+function actionTarget(id){
+  return [...main.querySelectorAll("[data-action-entry]")].find(node=>node.dataset.actionEntry===id);
+}
+function refreshItemActions({capture=true}={}){
+  const item=S.item;if(!actionsEnabled(item))return;
+  if(capture)captureActionState();const mark=captureRecordView(main),state=ensureActionDetail(item);
+  main.querySelector("#item-actions")?.remove();
+  main.querySelector("#record-dates").insertAdjacentHTML("beforeend",actionDetailMarkup(item,state));
+  queueRecordNavigation();restoreRecordView(main,mark);
+}
+function pointActionEntry(){
+  const item=S.item;if(!actionVisitMatches(item)||A.visit.pointed)return false;
+  A.visit.pointed=true;
+  const state=ensureActionDetail(item);
+  if(actionsEnabled(item)&&locateDetailAction(item,state,A.visit.action.id)){
+    main.querySelector("#item-actions")?.remove();main.querySelector("#record-dates").insertAdjacentHTML("beforeend",actionDetailMarkup(item,state));
+  }
+  const target=actionTarget(A.visit.action.id)?.querySelector("summary")||main.querySelector("#record-dates");
+  target?.scrollIntoView({block:"center",behavior:"instant"});target?.focus({preventScroll:true});
+  queueRecordNavigation();return true;
+}
+
+const actionModeActive=()=>S.itemActions&&A.mode&&S.view==="dates"&&S.scope==="active"&&!material.active;
+function retireActionReads(){
+  A.summaryRead?.controller.abort();A.summaryRead=null;A.summaryPending=false;A.pageRead?.controller.abort();A.pageRead=null;A.busy=false;
+}
+function resetActions(){
+  retireActionReads();Object.assign(A,{summary:null,summaryError:false,summaryPending:false,mode:false,window:"all",offset:0,snapshot:null,error:false,visit:null,detail:null,normalPlace:null,postFocus:null});
+}
+function leaveActionMode(){A.pageRead?.controller.abort();A.pageRead=null;A.busy=false;A.mode=false;}
+
 function retireRecordRead(){
   recordRequest?.controller.abort();
   recordRequest=null;
@@ -97,8 +160,8 @@ const resultKey = (node) =>
 // Keep the reader's place in this tab only. Date rows can represent different
 // deadlines for the same object, so the record ID alone is not a row identity.
 let collectionPlace = null;
-const sourceLinks = ".item-card,.compact-row,.deadline-row,.priority";
-const sourceType = link => link.matches(".priority") ? "priority" : resultKind(link);
+const sourceLinks = ".item-card,.compact-row,.deadline-row,.priority,.fa-list-row";
+const sourceType = link => link.matches(".fa-list-row")?"followup":link.matches(".priority") ? "priority" : resultKind(link);
 function rememberCollectionLink(link) {
   const rect = link.getBoundingClientRect();
   collectionPlace = {
@@ -263,6 +326,7 @@ function focusCollectionSearch(){
 }
 function materialMode(next) {
   if(!isCollectionPage()||!S.materialLookup)return;
+  if(next==="materials"&&actionModeActive())leaveActionMode();
   if(next==="materials"&&!material.active){
     rememberMaterialCollection();
     const composing=materialComposing;materialComposing=false;
@@ -464,6 +528,17 @@ function itemChip(i) {
 }
 const itemUrl = (id) => "#item/" + encodeURIComponent(id);
 const path = (id) => "/api/items/" + encodeURIComponent(id);
+const detailRequest=(url,method="GET")=>{
+  const direct=/^\/api\/items\/[^/?]+$/;
+  const records=/^\/api\/items\/[^/?]+\/(events|attachments|actions)\/[^/?]+$/;
+  return method==="GET"&&direct.test(url)&&!url.endsWith("/next-actions")||method==="POST"&&
+    (/^\/api\/items\/[^/?]+\/(archive|events|attachments|actions)$/.test(url)||/^\/api\/items\/[^/?]+\/actions\/[^/?]+\/(complete|cancel|reopen)$/.test(url))||
+    method==="PATCH"&&(direct.test(url)||records.test(url))||method==="DELETE"&&records.test(url);
+};
+const relationshipsEnabled=item=>S.eventAttachmentLinks&&relationshipResponse(item);
+function closeRelationships(){
+  relationshipEditor?.dispose();relationshipEditor=null;
+}
 const safeError = (err) =>
   err instanceof TypeError
     ? t("app.foliorill-is-temporarily-unreachable-check-your-connection-and-try-a")
@@ -475,7 +550,8 @@ function stopOldAccount(message = t("app.the-signed-in-account-has-changed-reope
   retireRecordRead();
   historyControls=null;
   collectionPlace = null;
-  leaveMaterial();
+  leaveMaterial();resetActions();
+  relationshipVisit=null;closeRelationships();retireLinkDownload();
   clearTimeout(toastTimer);
   const oldToast=document.querySelector("#toast");
   oldToast.hidden=true;oldToast.textContent="";
@@ -511,6 +587,8 @@ function stopOldAccount(message = t("app.the-signed-in-account-has-changed-reope
 async function api(url, opt = {}) {
   if (S.stale) throw Error(t("app.reopen-your-collection-2"));
   const { download = false, readOnly = false, signal: externalSignal, ...request } = opt;
+  const detail=!download&&detailRequest(url,request.method||"GET"),relationships=detail&&S.eventAttachmentLinks,actions=detail&&S.itemActions;
+  if(relationships||actions)url+="?include="+[...(relationships?["relationships"]:[]),...(actions?["actions"]:[])].join(",");
   const o = {
     credentials: "same-origin",
     ...request,
@@ -538,7 +616,11 @@ async function api(url, opt = {}) {
   progress();
   try {
     const res = await fetch(url, { ...o, signal: controller.signal });
-    return await readApiResponse(res,download,controller.signal,progress);
+    const result=await readApiResponse(res,download,controller.signal,progress);
+    if(relationships&&result?.item&&!relationshipResponse(result.item))
+      throw Error(t("app.the-record-response-was-incomplete-try-again"));
+    if(actions&&result?.item&&!actionDetailResponse(result.item))throw Error(t("actions.invalid"));
+    return result;
   } catch(error) {
     if(S.stale) throw Error(t("app.reopen-your-collection-2"));
     if(externalSignal?.aborted)throw new DOMException("Read superseded","AbortError");
@@ -935,7 +1017,7 @@ function home() {
       t("app.documents-for-active-items"),
       "clip",
     ) +
-    "</section></div>" +
+    "</section>"+(S.itemActions?actionSummaryMarkup(A.summary,A.summaryError,A.summaryPending):"")+"</div>" +
     (full.length||material.active&&S.materialLookup
       ? ("<section class=\"collection\" aria-label=\""+t("app.find-items")+"\">") +
         (material.active&&S.materialLookup?material.markup():(S.archiveAvailable
@@ -959,7 +1041,8 @@ function home() {
             "</div>"
           : "") +
         (scopeItems().length
-          ? '<div class="workspace-toolbar">' +
+          ? (S.itemActions&&S.scope==="active"&&S.view==="dates"?actionModeTabs(actionModeActive()):"")+
+            (actionModeActive()?actionBrowseMarkup(A):'<div class="workspace-toolbar">' +
             ("<div class=\"filters\" role=\"group\" aria-label=\""+t("app.filter-items")+"\">") +
             (S.scope === "active"
               ? [
@@ -1042,7 +1125,7 @@ function home() {
             "</select></div></div>" +
             '<div id="results">' +
             resultSection() +
-            "</div>"
+            "</div>")
           : S.scope === "archived"
             ? '<section class="empty archive-empty">' +
               icon("archive") +
@@ -1062,7 +1145,7 @@ function home() {
 }
 const capabilityKeys = {
   serialLookup:"serial_lookup", materialLookup:"material_lookup",archiveAvailable:"archive_status", attachmentIdempotency:"attachment_idempotency",
-  creationIdempotency:"creation_idempotency",eventIdempotency:"event_idempotency",passIdempotency:"pass_idempotency",
+  creationIdempotency:"creation_idempotency",eventIdempotency:"event_idempotency",passIdempotency:"pass_idempotency",eventAttachmentLinks:"event_attachment_links",itemActions:"item_actions",
 };
 function applyInventory(reply) {
   if(!Array.isArray(reply.items))throw Error(t("app.the-collection-response-was-incomplete-try-again"));
@@ -1073,6 +1156,7 @@ function applyInventory(reply) {
   for(const [key,cap] of Object.entries(capabilityKeys)) S[key]=reply.capabilities?.[cap]===true;
   if(!S.archiveAvailable) S.scope="active";
   if(!S.materialLookup&&material.active)leaveMaterial();
+  if(!S.itemActions)resetActions();
   S.ready=true;
   return changed;
 }
@@ -1080,7 +1164,9 @@ async function ensureList() {
   const ticket={route:S.route,revision:listRevision,owner:S.viewer};
   const reply=await api("/api/items",{cache:"no-store",readOnly:true});
   if(S.stale||S.route!==ticket.route||listRevision!==ticket.revision||S.viewer!==ticket.owner)return false;
-  applyInventory(reply);return true;
+  applyInventory(reply);
+  if(S.itemActions&&!/^#(?:item|case)\//.test(location.hash))await refreshActionSummary(false);
+  return !S.stale&&S.route===ticket.route&&S.viewer===ticket.owner;
 }
 function isCollectionPage() {
   return S.ready&&!S.stale&&!S.item&&!/^#(?:item|case)\//.test(location.hash)&&!!main.querySelector(".intro");
@@ -1096,6 +1182,11 @@ function identity(node) {
   if(materialRow)return {material:materialRow.dataset.materialResult,type:materialRow.dataset.materialType};
   if(node.matches("[data-material-mode]"))return {materialMode:node.dataset.materialMode};
   if(node.matches("[data-material-submit]"))return {materialSubmit:true};
+  if(node.matches("[data-action-overview],[data-action-summary-retry]"))return {actionOverview:true};
+  if(node.matches("[data-action-mode]"))return {actionMode:node.dataset.actionMode};
+  if(node.matches("[data-action-window]"))return {actionWindow:node.dataset.actionWindow};
+  if(node.matches("[data-action-page]"))return {actionPage:node.dataset.actionPage};
+  if(node.matches("#action-results h2"))return {actionHeading:true};
   if(node.id)return {id:node.id};
   if(node.dataset.filter)return {filter:node.dataset.filter};
   if(node.dataset.act)return {act:node.dataset.act};
@@ -1107,6 +1198,11 @@ function resolveIdentity(mark) {
   if(mark.material)return [...main.querySelectorAll("[data-material-result]")].find(n=>n.dataset.materialResult===mark.material&&n.dataset.materialType===mark.type);
   if(mark.materialMode)return [...main.querySelectorAll(".material-scope [data-material-mode]")].find(n=>n.dataset.materialMode===mark.materialMode);
   if(mark.materialSubmit)return main.querySelector("[data-material-submit]");
+  if(mark.actionOverview)return main.querySelector("[data-action-overview],[data-action-summary-retry]");
+  if(mark.actionMode)return main.querySelector('[data-action-mode="'+mark.actionMode+'"]');
+  if(mark.actionWindow)return main.querySelector('[data-action-window="'+mark.actionWindow+'"]');
+  if(mark.actionPage)return main.querySelector('[data-action-page="'+mark.actionPage+'"]:not(:disabled)');
+  if(mark.actionHeading)return main.querySelector("#action-results h2");
   if(mark.link)return [...main.querySelectorAll(sourceLinks)].find(n=>n.getAttribute("href")===mark.link&&sourceType(n)===mark.kind&&(n.dataset.term||"")===mark.term);
   if(mark.id){const node=document.getElementById(mark.id);return node&&main.contains(node)?node:null;}
   if(mark.filter)return [...main.querySelectorAll("[data-filter]")].find(n=>n.dataset.filter===mark.filter);
@@ -1142,7 +1238,7 @@ function restoreCollectionView(mark) {
     node=peers[Math.min(mark.focusIndex,peers.length-1)];
     if(node&&Number.isFinite(mark.focusTop))window.scrollBy({top:node.getBoundingClientRect().top-mark.focusTop,behavior:"instant"});
   }
-  node ||= main.querySelector("#material-status,.group-heading h2")||main;
+  node ||= main.querySelector("#material-status,#action-results h2,.group-heading h2")||main;
   if(node.matches("h2"))node.tabIndex=-1;
   if(!original){
     const r=node.getBoundingClientRect(),top=Math.max(0,document.querySelector(".top")?.getBoundingClientRect().bottom||0);
@@ -1167,6 +1263,10 @@ async function refreshCollection() {
       home();restoreCollectionView(mark);
       notify(t("app.collection-updated"));
     }
+    if(S.itemActions){
+      void refreshActionSummary(true);
+      if(actionModeActive())void readActionPage(A.window,A.offset,{silent:true});
+    }
   }catch(error){
     // Keep the last complete collection on a temporary connection failure.
     // Account changes are handled centrally by the response guard instead.
@@ -1174,6 +1274,152 @@ async function refreshCollection() {
       notify(t("app.not-synced-yet-showing-the-last-loaded-collection"),true);
   }finally{if(listRequest===ticket)listRequest=null;}
 }
+function actionRequestValid(ticket,entry){
+  return ticket===entry&&!ticket.controller.signal.aborted&&!S.stale&&S.itemActions&&ticket.route===S.route&&ticket.owner===S.viewer&&ticket.day===localDay();
+}
+async function fetchActions(parameters,controller){
+  const reply=await api(actionEndpoint(parameters),{signal:controller.signal,readOnly:true,cache:"no-store"});
+  const parsed=actionPageResponse(reply,parameters);
+  if(!parsed)throw Error(t("actions.invalid"));
+  return parsed;
+}
+function updateActionPart(selector,markup,parent){
+  if(!isCollectionPage())return;
+  if(dialog.open||dirty||pending){refreshAfterDialog=true;return;}
+  const current=main.querySelector(selector),container=parent&&main.querySelector(parent);
+  if(!current&&!container)return;
+  const template=document.createElement("template");template.innerHTML=markup;
+  const next=template.content.firstElementChild;
+  if((current?.outerHTML||"")===(next?.outerHTML||""))return;
+  const mark=captureCollectionView(),replacingFocus=current?.contains(document.activeElement);
+  if(current){cancelWithin(current);if(next)current.replaceWith(next);else current.remove();}
+  else if(next)container.append(next);
+  // An independent summary or list refresh must not replace the active
+  // collection query/input or interrupt an IME composition in another area.
+  restoreCollectionView({...mark,within:mark.within&&Boolean(replacingFocus)});
+}
+function updateActionHome(){
+  if(!isCollectionPage())return;
+  if(dialog.open||dirty||pending){refreshAfterDialog=true;return;}
+  const root=main.querySelector("#action-results");if(!root)return;
+  const template=document.createElement("template");template.innerHTML=actionBrowseMarkup(A);
+  const next=template.content.firstElementChild;
+  if(root.outerHTML===next.outerHTML)return;
+  const mark=captureCollectionView(),active=document.activeElement,focused=root.contains(active);
+  root.setAttribute("aria-busy",next.getAttribute("aria-busy"));
+  for(const button of root.querySelectorAll("[data-action-window]")){
+    const value=[...next.querySelectorAll("[data-action-window]")].find(candidate=>candidate.dataset.actionWindow===button.dataset.actionWindow)?.getAttribute("aria-pressed");
+    if(value!==undefined&&button.getAttribute("aria-pressed")!==value)button.setAttribute("aria-pressed",value);
+  }
+  for(const selector of ["[data-action-status]","[data-action-page-controls]"]){
+    const old=root.querySelector(selector),fresh=next.querySelector(selector);
+    if(old.innerHTML!==fresh.innerHTML){cancelWithin(old);old.replaceChildren(...fresh.childNodes);}
+  }
+  const oldBody=root.querySelector("[data-action-list-content]"),newBody=next.querySelector("[data-action-list-content]");
+  const oldList=oldBody.querySelector(".fa-list"),newList=newBody.querySelector(".fa-list");
+  if(oldList&&newList){
+    // A background refresh or completed retry must not disconnect an
+    // unchanged visible row between the user's pointer-down and click.
+    const previous=new Map([...oldList.children].map(row=>[row.dataset.actionListRow,row]));
+    let before=oldList.firstElementChild;
+    for(const desired of [...newList.children]){
+      const id=desired.dataset.actionListRow,existing=previous.get(id);previous.delete(id);
+      let row=desired;
+      if(existing){
+        row=existing;
+        if(existing.getAttribute("href")!==desired.getAttribute("href"))existing.setAttribute("href",desired.getAttribute("href"));
+        if(existing.innerHTML!==desired.innerHTML){cancelWithin(existing);existing.replaceChildren(...desired.childNodes);}
+      }
+      if(row!==before)oldList.insertBefore(row,before);
+      before=row.nextElementSibling;
+    }
+    for(const row of previous.values()){cancelWithin(row);row.remove();}
+  }else if(oldBody.innerHTML!==newBody.innerHTML){cancelWithin(oldBody);oldBody.replaceChildren(...newBody.childNodes);}
+  restoreCollectionView({...mark,within:mark.within&&focused&&document.activeElement!==active});
+}
+function updateActionSummaryView(){
+  updateActionPart(".fa-summary",actionSummaryMarkup(A.summary,A.summaryError,A.summaryPending),".overview");
+}
+async function refreshActionSummary(render=true){
+  if(!S.itemActions||S.stale)return false;
+  A.summaryRead?.controller.abort();
+  const ticket={route:S.route,owner:S.viewer,day:localDay(),controller:new AbortController()};
+  A.summaryRead=ticket;
+  const timer=setTimeout(()=>ticket.controller.abort(),render?8000:1800);
+  const before=JSON.stringify([A.summary?.counts||null,A.summaryError]);
+  try{
+    const next=await fetchActions({today:ticket.day,window:"all",offset:0,limit:3},ticket.controller);
+    if(!actionRequestValid(ticket,A.summaryRead))return false;
+    A.summary=next;A.summaryError=false;
+  }catch(error){
+    if(A.summaryRead!==ticket||ticket.route!==S.route||ticket.owner!==S.viewer||S.stale||!S.itemActions)return false;
+    A.summaryError=true;
+  }finally{clearTimeout(timer);if(A.summaryRead===ticket){A.summaryRead=null;A.summaryPending=false;}}
+  const changed=before!==JSON.stringify([A.summary?.counts||null,A.summaryError]);
+  if(render)updateActionSummaryView();
+  return changed;
+}
+async function readActionPage(window=A.window,offset=A.offset,{silent=false,draw=true}={}){
+  if(!S.itemActions||S.stale)return false;
+  A.pageRead?.controller.abort();
+  const ticket={route:S.route,owner:S.viewer,day:localDay(),controller:new AbortController()};
+  A.pageRead=ticket;A.window=window;A.offset=Math.max(0,offset);
+  if(!silent){A.busy=true;A.error=false;if(draw&&actionModeActive())updateActionHome();}
+  try{
+    let next=await fetchActions({today:ticket.day,window,offset:A.offset,limit:50},ticket.controller);
+    if(!actionRequestValid(ticket,A.pageRead))return false;
+    if(next.total&&next.offset>=next.total){
+      const corrected=Math.floor((next.total-1)/50)*50;
+      next=await fetchActions({today:ticket.day,window,offset:corrected,limit:50},ticket.controller);
+      if(!actionRequestValid(ticket,A.pageRead))return false;
+    }
+    if(!next.total)next.offset=0;
+    A.offset=next.offset;A.snapshot=next;A.error=false;A.busy=false;
+    if(draw&&actionModeActive())updateActionHome();
+    return true;
+  }catch(error){
+    if(!actionRequestValid(ticket,A.pageRead))return false;
+    A.error=true;A.busy=false;
+    if(draw&&actionModeActive())updateActionHome();
+    return false;
+  }finally{if(A.pageRead===ticket)A.pageRead=null;}
+}
+function startFollowups(){
+  if(!isCollectionPage()||!S.itemActions)return;
+  if(material.active)leaveMaterial();
+  if(!A.mode)A.normalPlace={view:S.view,scope:S.scope,place:captureCollectionView()};
+  if(S.view!=="dates")S.previousView=S.view;
+  S.scope="active";S.view="dates";A.mode=true;
+  if(A.snapshot?.today!==localDay())A.snapshot=null;
+  A.busy=true;A.error=false;home();
+  const tab=main.querySelector('[data-action-mode="actions"]');tab?.focus({preventScroll:true});tab?.scrollIntoView({block:"nearest",behavior:"instant"});
+  void readActionPage(A.window,A.offset);
+}
+function stopFollowups(){
+  const prior=A.normalPlace;
+  leaveActionMode();home();
+  if(prior?.view==="dates"&&prior.scope===S.scope)restoreCollectionView({...prior.place,within:false});
+  const tab=main.querySelector('[data-action-mode="deadlines"]');tab?.focus({preventScroll:true});tab?.scrollIntoView({block:"nearest",behavior:"instant"});
+}
+main.addEventListener("click",event=>{
+  const button=event.target.closest("[data-action-overview],[data-action-summary-retry],[data-action-mode],[data-action-window],[data-action-page],[data-action-retry]");
+  if(S.stale||!button||!S.itemActions)return;
+  if(button.hasAttribute("data-action-summary-retry")){void refreshActionSummary(true);return;}
+  if(button.hasAttribute("data-action-overview")||button.dataset.actionMode==="actions")startFollowups();
+  else if(button.dataset.actionMode==="deadlines")stopFollowups();
+  else if(actionModeActive()&&button.hasAttribute("data-action-window"))void readActionPage(button.dataset.actionWindow,0);
+  else if(actionModeActive()&&button.hasAttribute("data-action-page")&&!button.disabled)void readActionPage(A.window,Number(button.dataset.actionPage));
+  else if(actionModeActive()&&button.hasAttribute("data-action-retry"))void readActionPage(A.window,A.offset);
+});
+main.addEventListener("click",event=>{
+  const row=event.target.closest("[data-action-list-row]");
+  if(!row||!actionModeActive()||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  const action=A.snapshot?.actions.find(a=>a.id===row.dataset.actionListRow);
+  if(!action)return;
+  row.focus({preventScroll:true});
+  A.visit={action,item:action.item.id,collection:Object.fromEntries(collectionKeys.map(key=>[key,S[key]])),place:captureCollectionView(),window:A.window,offset:A.offset,pointed:false};
+  collectionPlace=null;
+});
 function recordPage() {
   if(!S.ready||S.stale||!S.item?.id)return "";
   const encoded=encodeURIComponent(S.item.id);
@@ -1184,7 +1430,11 @@ function recordPage() {
 function refreshDetailView(item,passes) {
   const old=S.item, previous=S.passes;
   if(recordFingerprint(old)===recordFingerprint(item)&&recordFingerprint(previous)===recordFingerprint(passes))return false;
+  captureActionState();
   const view=captureRecordView(main), before=document.createElement("template"), after=document.createElement("template");
+  const reverseOpen=[...main.querySelectorAll("#files [data-rel-reverse][open]")].map(node=>({
+    id:node.dataset.relReverse,page:Number(node.querySelector("[data-rel-current]")?.dataset.relCurrent||0),query:node.querySelector("[data-rel-filter]")?.value||""
+  }));
   before.innerHTML=detailMarkup(old,previous);
   after.innerHTML=detailMarkup(item,passes);
   upsert(item,{observed:true});S.passes=passes;
@@ -1196,13 +1446,21 @@ function refreshDetailView(item,passes) {
     const current=main.querySelector(selector);
     if(current&&nextPart){cancelWithin(current);current.replaceWith(nextPart);}
   }
-  if(recordFingerprint(old.events||[])!==recordFingerprint(item.events||[]))historyControls?.updateRecords(orderedHistory(item));
+  if(recordFingerprint(old.events||[])!==recordFingerprint(item.events||[])||
+    relationshipsEnabled(item)&&recordFingerprint(old.attachments||[])!==recordFingerprint(item.attachments||[])||
+    actionsEnabled(item)&&recordFingerprint(old.actions||[])!==recordFingerprint(item.actions||[]))
+    historyControls?.updateRecords(orderedHistory(item));
+  for(const mark of reverseOpen){
+    const node=[...main.querySelectorAll("#files [data-rel-reverse]")].find(d=>d.dataset.relReverse===mark.id);
+    if(node){node.open=true;const page=node.querySelector("[data-rel-records]");if(page&&(mark.page||mark.query))page.outerHTML=relationshipRecordPage(item,mark.id,mark.page,true,mark.query);}
+  }
   if(visitMatchesRecord()){
     checkMaterialEntry(item);
     const warning=main.querySelector(".material-source-note");
     if(warning)warning.textContent=t(materialNoticeKey());
     if(materialVisit.missing)main.querySelector(".material-history-note")?.remove();
   }
+  const actionNotice=main.querySelector(".fa-visit-notice");if(actionNotice&&actionVisitMatches(item))actionNotice.textContent=t(actionNoticeKey(item));
   document.title=item.name+(" "+t("app.foliorill"));
   queueRecordNavigation();restoreRecordView(main,view);
   return true;
@@ -1257,6 +1515,7 @@ async function route() {
   materialComposing=false;
   historyControls=null;
   const tick = ++S.route;
+  relationshipVisit=null;closeRelationships();retireLinkDownload();retireActionReads();if(A.detail)A.detail.historyReturn=null;
   finishRecordTransition();
   cancelWithin(main);
   clearReceiptPreview();
@@ -1275,6 +1534,33 @@ async function route() {
       if(needsRead&&!await ensureList())return;
       if (tick === S.route) {
         const fromRecord = Boolean(S.item);
+        if(A.visit){
+          const visit=A.visit,current=S.item;A.visit=null;
+          Object.assign(S,visit.collection);A.mode=true;A.window=visit.window;A.offset=visit.offset;
+          const unchanged=current?.id===visit.item&&current.updated_at===visit.action.item.updated_at;
+          const cached=unchanged&&A.snapshot?.window===visit.window&&A.snapshot?.offset===visit.offset;
+          // If the user just completed, cancelled or edited this item, its
+          // previous result may no longer be open. Never show that stale row
+          // as current while waiting for a new account-wide read.
+          if(!cached)A.snapshot=null;
+          if(!unchanged){A.summary=null;A.summaryError=false;A.summaryPending=true;}
+          A.busy=true;A.error=false;home();
+          if(cached)restoreCollectionView(visit.place);
+          else{const heading=main.querySelector("#action-results h2");heading?.focus({preventScroll:true});heading?.scrollIntoView({block:"nearest",behavior:"instant"});}
+          if(!main.contains(document.activeElement)||document.activeElement===main)main.querySelector("#action-results h2")?.focus({preventScroll:true});
+          const guard=new AbortController(),stop=()=>guard.abort(),options={capture:true,signal:guard.signal};
+          for(const event of ["pointerdown","keydown","wheel","touchstart"])document.addEventListener(event,stop,options);
+          void refreshActionSummary(true);
+          void readActionPage(A.window,A.offset,{silent:true}).then(ok=>{
+            if(tick!==S.route||S.stale){stop();return;}
+            if(ok&&!cached&&!guard.signal.aborted&&actionModeActive())restoreCollectionView(visit.place);
+            const refresh=ok&&!guard.signal.aborted&&!needsRead&&tick>1&&isCollectionPage();
+            stop();
+            if(refresh)void refreshCollection();
+          });
+          return;
+        }
+        if(fromRecord&&S.itemActions&&!needsRead){await refreshActionSummary(false);if(tick!==S.route||S.stale)return;}
         const materialPlace=materialVisit?.place;
         if(materialVisit){Object.assign(S,materialVisit.collection);materialVisit=null;}
         home();
@@ -1303,6 +1589,7 @@ async function route() {
       throw Error(t("app.the-item-link-is-invalid"));
     }
     if(material.active&&(!materialVisit||materialVisit.row.item.id!==id))leaveMaterial();
+    if(A.visit&&A.visit.item!==id)A.visit=null;
     if (collectionPlace && collectionPlace.href !== itemUrl(id)) collectionPlace = null;
     const focusedLink = document.activeElement?.closest(sourceLinks);
     if (!collectionPlace && !S.item && focusedLink && main.contains(focusedLink) &&
@@ -1349,6 +1636,7 @@ async function route() {
         notify,
         refresh: upsert,
         stillCurrent: () => tick === S.route && !S.stale,
+        relationships:relationshipsEnabled(j.item),
       });
       main.focus({ preventScroll: true });
       window.scrollTo(0, 0);
@@ -1410,7 +1698,7 @@ async function route() {
       }
     }
     detail();
-    if(pointMaterialEntry())return;
+    if(pointActionEntry()||pointMaterialEntry())return;
     arrival(".detail-hero,.quick-dates,.quick-export,.detail-main>.panel");
     if(source&&motionOK()){
       const actual=main.querySelector(".detail-hero .item-art .object");
@@ -1573,6 +1861,7 @@ function eventRows(a) {
               esc(e.title) +
               "</strong>" +
               eventNotes(e) +
+              (relationshipsEnabled(S.item)?eventRelationships(S.item,e):"")+historyActionButtons(e)+
               '</div><span class="event-actions">' +
               ib("edit-event", e.id, t("app.editRecordTitle",{title:e.title}), "edit") +
               ib("delete-event", e.id, t("app.deleteRecordTitle",{title:e.title}), "trash") +
@@ -1600,7 +1889,8 @@ function fileList(i) {
               '</a></strong><p class="file-meta">'+
               (duplicate?'<span class="file-duplicate">'+esc(duplicate)+'</span>':"")+
               esc(size(f.size)) +
-              (" "+t("app.private-file")+"</p></div>") +
+              (" "+t("app.private-file")+"</p>") +
+              (relationshipsEnabled(i)?fileRelationships(i,f):"")+"</div>" +
               (["image/png", "image/jpeg", "image/webp"].includes(f.mime)
                 ? '<button type="button" class="btn receipt-peek" data-act="preview-file" data-id="' +
                   esc(f.id) +
@@ -1726,9 +2016,9 @@ window.addEventListener("resize", queueRecordNavigation, {passive:true});
 main.addEventListener("focusin", queueRecordNavigation);
 main.addEventListener("focusout", queueRecordNavigation);
 function detailMarkup(i,passes) {
-  return '<div class="record-topline"><a class="back" href="#items">' +
+  return '<div class="record-topline"><a class="back" href="#items"'+(actionVisitMatches(i)?' data-action-return':"")+'>' +
     icon("back") +
-    (t(visitMatchesRecord()?"materials.back":"app.my-items")+"</a>") +
+    (t(actionVisitMatches(i)?"actions.backToActions":visitMatchesRecord()?"materials.back":"app.my-items")+"</a>") +
     (S.archiveAvailable
       ? '<button type="button" class="record-life-link ' +
         (i.archived_at ? "is-archived" : "") +
@@ -1738,7 +2028,7 @@ function detailMarkup(i,passes) {
         (i.archived_at ? t("app.archived") : t("app.active-record")) +
         ("</span><small>"+t("app.manage")+"</small>") + icon("arrow") + '</button>'
       : "") +
-    "</div>"+materialNotice()+'<div class="detail-hero">' +
+    "</div>"+materialNotice()+(actionVisitMatches(i)?'<p role="status" class="fa-return-banner fa-visit-notice">'+esc(t(actionNoticeKey(i)))+'</p>':"")+'<div class="detail-hero">' +
     art(i) +
     ("<div class=\"detail-title\"><span class=\"eyebrow\">"+t("app.item-record-2")+"</span><h1>") +
     esc(i.name) +
@@ -1787,10 +2077,12 @@ function detailMarkup(i,passes) {
       .join("") +
     '</nav><div class="detail-layout"><aside class="detail-side"><section class="panel quick-dates" id="record-dates" tabindex="-1" aria-labelledby="record-dates-heading"><div class="panel-heading"><h2 id="record-dates-heading">' +
     icon("calendar") +
-    ('<span class="record-panel-label">'+t("app.dates-2")+"</span></h2></div><div class=\"deadline-stack\">") +
+    ('<span class="record-panel-label">'+t("app.dates-2")+'</span></h2>')+
+    (actionsEnabled(i)?'<button type="button" class="btn fa-btn" data-act="action-plan">'+esc(t("actions.planShort"))+'</button>':"")+
+    '</div><div class="deadline-stack">' +
     dateTile(t("app.return-deadline"), i.return_until) +
     dateTile(t("app.warranty-deadline-2"), i.warranty_until) +
-    '</div></section><section class="panel record-facts" id="record-facts" tabindex="-1" aria-labelledby="record-facts-heading"><div class="panel-heading"><h2 id="record-facts-heading">' +
+    "</div>"+(actionsEnabled(i)?actionDetailMarkup(i,ensureActionDetail(i)):"")+'</section><section class="panel record-facts" id="record-facts" tabindex="-1" aria-labelledby="record-facts-heading"><div class="panel-heading"><h2 id="record-facts-heading">' +
     icon("tag") +
     ('<span class="record-panel-label">'+t("app.item-details")+"</span></h2></div>") +
     facts(i) +
@@ -1843,21 +2135,108 @@ function detailMarkup(i,passes) {
     ("<div class=\"data-destructive\"><button type=\"button\" data-act=\"delete-item\">"+t("app.permanently-delete-this-item")+"</button></div>");
 }
 const orderedHistory=i=>(i.events||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-function detail() {
+function detail({capture=true}={}) {
   const i = S.item;
   if (!i) return;
+  if(capture)captureActionState();if(actionsEnabled(i))ensureActionDetail(i);
   checkMaterialEntry(i);
   document.title = i.name + (" "+t("app.foliorill"));
   document.querySelector("#workspace-location-text").textContent = t("app.item-record");
+  const openedEvents=[...main.querySelectorAll("[data-rel-event][open]")].map(n=>n.dataset.relEvent);
+  const openedFiles=[...main.querySelectorAll("[data-rel-reverse][open]")].map(n=>({id:n.dataset.relReverse,page:Number(n.querySelector("[data-rel-current]")?.dataset.relCurrent||0),query:n.querySelector("[data-rel-filter]")?.value||""}));
   main.innerHTML=detailMarkup(i,S.passes);
   if (!historyBrowse || historyBrowse.id!==i.id || historyBrowse.account!==S.viewer)
     historyBrowse={id:i.id,account:S.viewer,state:recordSearchState()};
-  historyControls=mountRecordSearch(main.querySelector("#events [data-record-search]"),{
-    records:orderedHistory(i),state:visitMatchesRecord()&&materialVisit.historyState&&!materialVisit.historyReset?materialVisit.historyState:historyBrowse.state,renderRows:eventRows,onLayout:queueRecordNavigation,
-    locked:()=>S.stale,
-  });
+  mountDetailHistory(i);
+  for(const id of openedEvents){const details=[...main.querySelectorAll("[data-rel-event]")].find(n=>n.dataset.relEvent===id);if(details)details.open=true;}
+  for(const mark of openedFiles){
+    const details=[...main.querySelectorAll("[data-rel-reverse]")].find(n=>n.dataset.relReverse===mark.id);
+    if(details){details.open=true;const page=details.querySelector("[data-rel-records]");if(page&&(mark.page||mark.query))page.outerHTML=relationshipRecordPage(i,mark.id,mark.page,true,mark.query);}
+  }
   queueRecordNavigation();
 }
+function mountDetailHistory(i){
+  const root=main.querySelector("#events [data-record-search]");
+  if(!root)return;
+  const temporary=relationshipVisit?.item===i.id;
+  main.querySelector(".rel-return")?.remove();
+  if(temporary){
+    root.insertAdjacentHTML("beforebegin",'<div class="rel-return"><p>'+esc(t(relationshipVisit.action?"actions.fromAction":"relationships.temporaryHistory"))+'</p><button type="button" class="btn rel-btn" data-rel-return>'+esc(t(relationshipVisit.action?"actions.returnToAction":"relationships.restoreHistory"))+'</button></div>');
+  }
+  const state=temporary?relationshipVisit.state:visitMatchesRecord()&&materialVisit.historyState&&!materialVisit.historyReset?materialVisit.historyState:historyBrowse.state;
+  historyControls=mountRecordSearch(root,{
+    records:orderedHistory(i),state,renderRows:eventRows,onLayout:queueRecordNavigation,locked:()=>S.stale,
+  });
+}
+function jumpRelationship(button){
+  const item=S.item,fromAction=button.hasAttribute("data-action-view-event"),id=fromAction?button.dataset.actionViewEvent:button.dataset.relJumpEvent;
+  if(fromAction?!actionsEnabled(item):!relationshipsEnabled(item))return;
+  const index=orderedHistory(item).findIndex(event=>event.id===id);
+  if(index<0){notify(t("relationships.recordMissing"),true);return;}
+  // A temporary reading location never replaces the user's previous history
+  // filters (including a lookup visit). Return restores the actual source row.
+  button.focus({preventScroll:true});
+  relationshipVisit={item:item.id,view:captureRecordView(main),file:button.closest("[data-record-entry]")?.dataset.recordEntry,event:id,state:recordSearchState(),
+    action:fromAction?button.dataset.actionOwner:null,role:fromAction?button.dataset.actionSourceRole:null};
+  relationshipVisit.state={...recordSearchState(),page:Math.floor(index/RECORD_PAGE_SIZE)};
+  mountDetailHistory(item);
+  const target=[...main.querySelectorAll('#events [data-record-entry]')].find(n=>n.dataset.recordEntry===id);
+  if(!target){notify(t("relationships.recordMissing"),true);return;}
+  target.tabIndex=-1;target.scrollIntoView({block:"center",behavior:"instant"});target.focus({preventScroll:true});
+  play(target,[{boxShadow:"inset 0 0 0 2px #719763"},{boxShadow:"inset 0 0 0 2px transparent"}],{duration:680});
+  queueRecordNavigation();
+}
+function returnRelationship(){
+  const visit=relationshipVisit,item=S.item;
+  if(!visit||visit.item!==item?.id)return;
+  relationshipVisit=null;mountDetailHistory(item);
+  restoreRecordView(main,visit.view);
+  // A refresh can replace the source disclosure. Restore the exact original
+  // rather than a similarly named attachment.
+  if(visit.action){
+    let source=actionTarget(visit.action);
+    if(!source&&actionsEnabled(item)&&locateDetailAction(item,ensureActionDetail(item),visit.action)){
+      main.querySelector("#item-actions")?.remove();main.querySelector("#record-dates").insertAdjacentHTML("beforeend",actionDetailMarkup(item,ensureActionDetail(item)));source=actionTarget(visit.action);
+    }
+    if(source)source.open=true;
+    const control=[...(source?.querySelectorAll("[data-action-view-event]")||[])].find(n=>n.dataset.actionViewEvent===visit.event&&n.dataset.actionSourceRole===visit.role)||source?.querySelector("summary")||main.querySelector("#record-dates");
+    if(control!==document.activeElement){control?.focus({preventScroll:true});control?.scrollIntoView({block:"nearest",behavior:"instant"});}
+    queueRecordNavigation();return;
+  }
+  const source=[...main.querySelectorAll('#files [data-record-entry]')].find(n=>n.dataset.recordEntry===visit.file);
+  if(source&&!source.contains(document.activeElement)){
+    const details=source.querySelector("[data-rel-reverse]");
+    if(details)details.open=true;
+    const control=[...(details?.querySelectorAll("[data-rel-jump-event]")||[])].find(n=>n.dataset.relJumpEvent===visit.event)||details?.querySelector("summary")||source.querySelector("a");
+    control?.focus({preventScroll:true});control?.scrollIntoView({block:"nearest",behavior:"instant"});
+  }
+  queueRecordNavigation();
+}
+bindRelationshipPaging(main,()=>S.item,queueRecordNavigation);
+bindRelationshipPaging(dialog,()=>S.item);
+main.addEventListener("click",event=>{
+  const button=event.target.closest("[data-rel-jump-event],[data-rel-return],[data-action-view-event]");
+  if(!button||S.stale)return;
+  if(button.hasAttribute("data-rel-return"))returnRelationship();
+  else jumpRelationship(button);
+});
+const linkDownloads=new Map();
+function retireLinkDownload(){for(const request of linkDownloads.values())request.abort();linkDownloads.clear();}
+main.addEventListener("click",async event=>{
+  const button=event.target.closest("[data-rel-download]");
+  if(!button||S.stale)return;
+  const item=S.item,tick=S.route,key=button.dataset.relOwner+":"+button.dataset.relDownload;
+  if(!relationshipsEnabled(item)||linkDownloads.has(key))return;
+  const controller=new AbortController();linkDownloads.set(key,controller);
+  button.setAttribute("aria-busy","true");
+  const active=()=>!S.stale&&S.route===tick&&S.item?.id===item.id&&linkDownloads.get(key)===controller;
+  try{await checkLinkedPdf(item,button.dataset.relDownload,api,active,controller.signal);}
+  catch(error){if(active())notify(safeError(error),true);}
+  finally{button.removeAttribute("aria-busy");if(linkDownloads.get(key)===controller)linkDownloads.delete(key);}
+});
+main.addEventListener("toggle",event=>{
+  if(event.target.matches?.(".rel-disclosure"))queueRecordNavigation();
+},true);
 function label(l, child, cl = "") {
   return (
     '<label class="field ' +
@@ -2036,6 +2415,7 @@ async function receiptPreview(id) {
   }
 }
 function openModal(html, fn) {
+  closeRelationships();
   clearReceiptPreview();
   releaseIntake();
   const before = document.activeElement;
@@ -2088,6 +2468,9 @@ function recordEditor(original, {
   project = item => item,
   missing = t("app.this-item-record-was-removed"),
   retryMessage = "",
+  normalizeField = (_key,value)=>fieldText(value),
+  showField = (_key,value)=>fieldText(value),
+  onLatest = ()=>true,
 } = {}) {
   let current = original;
   const originalRecord = project(original);
@@ -2103,16 +2486,16 @@ function recordEditor(original, {
       next = new Map();
     const savedRecord = getRecord(current);
     for (const key of Object.keys(labels)) {
-      const base = fieldText(originalRecord[key]),
-        mine = fieldText(values[key]),
-        latest = fieldText(savedRecord[key]);
+      const base = normalizeField(key,originalRecord[key]),
+        mine = normalizeField(key,values[key]),
+        latest = normalizeField(key,savedRecord[key]);
       if (mine === base || mine === latest) continue;
       if (base !== latest) {
         const prior = comparisons.get(key);
         const control = form.querySelector('[data-resolve="' + key + '"]');
         const choice =
           prior?.mine === mine && prior.latest === latest ? control?.value : "";
-        next.set(key, { mine, latest, choice });
+        next.set(key, { mine, latest, choice, mineLabel:showField(key,values[key],current), latestLabel:showField(key,savedRecord[key],current) });
         if (choice === "current") continue;
         if (choice !== "mine") unresolved.push(key);
       }
@@ -2135,9 +2518,9 @@ function recordEditor(original, {
             '<div class="conflict-field"><h4>' +
             esc(labels[key]) +
             ("</h4><dl><dt>"+t("app.saved-value")+"</dt><dd>") +
-            esc(v.latest || t("app.empty")) +
+            esc(v.latestLabel || t("app.empty")) +
             ("</dd><dt>"+t("app.your-value")+"</dt><dd>") +
-            esc(v.mine || t("app.empty")) +
+            esc(v.mineLabel || t("app.empty")) +
             "</dd></dl>" +
             label(
               labels[key] + t("app.which-value-should-be-kept"),
@@ -2161,7 +2544,8 @@ function recordEditor(original, {
       const diff = changes(form, values);
       if (!Object.keys(diff).length) {
         const latest = (await api(path(original.id))).item;
-        getRecord(latest);
+        getRecord(latest);current=latest;
+        if(!onLatest(form,latest))throw Error(t("relationships.changed"));
         return latest;
       }
       try {
@@ -2177,6 +2561,7 @@ function recordEditor(original, {
         if (retryMessage && (!e.status || e.status >= 500)) throw Error(retryMessage);
         if (e.status !== 412) throw e;
         current = (await api(path(original.id))).item;
+        if(!onLatest(form,current))throw Error(t("relationships.changed"));
         if (attempt)
           throw Error(
             t("app.this-record-has-changed-again-your-entries-are-preserved-select-save"),
@@ -2271,14 +2656,21 @@ function itemForm(edit = false) {
   );
   mountItemEditor(dialogBody.querySelector("#modal-form"));
 }
-function eventForm(id = null) {
+function eventForm(id = null,linksFirst=false) {
   const i = S.item;
   if (!i) return;
   const event = id ? i.events?.find(record => record.id === id) : null;
   if (id && !event) return;
+  const withLinks=relationshipsEnabled(i);
+  let picker=null,revision=i.updated_at;
+  const routeTick=S.route;
   const entry = manualEntry(S.eventIdempotency,{action:t("app.save-record"),noun:t("app.save-record"),destination:t("app.this-item-record")});
   const merge = event ? recordEditor(i,{
-    labels: {title:t("app.record-title"),kind:t("app.type"),date:t("app.dates"),notes:t("app.details")},
+    labels: {title:t("app.record-title"),kind:t("app.type"),date:t("app.dates"),notes:t("app.details"),
+      ...(withLinks?{attachment_ids:t("relationships.label")}:{})},
+    normalizeField:(key,value)=>key==="attachment_ids"?normalizedLinks(value):fieldText(value),
+    showField:(key,value,latest)=>key==="attachment_ids"?(picker?.describe(value,latest)||""):fieldText(value),
+    onLatest:(_form,latest)=>!picker||picker.refresh(latest),
     endpoint: path(i.id)+"/events/"+encodeURIComponent(event.id),
     project: item => item?.events?.find(record => record.id === event.id),
     missing: t("app.this-entry-was-removed-and-cannot-be-edited-your-entries-are-still-h"),
@@ -2295,28 +2687,219 @@ function eventForm(id = null) {
     label(t("app.type"),'<select name="kind">'+opts(kinds,kind,recordKindLabel)+"</select>") +
     label((t("app.dates")+" <span aria-hidden=\"true\">*</span>"),fi("date",event?.date || localDay(),'type="date" required')) +
     "</div>" +
-    label(t("app.details-optional"),("<textarea name=\"notes\" maxlength=\"4000\" rows=\"4\" placeholder=\""+t("app.service-provider-outcome-or-next-steps")+"\">")+esc(event?.notes || "")+"</textarea>");
+    label(t("app.details-optional"),("<textarea name=\"notes\" maxlength=\"4000\" rows=\"4\" placeholder=\""+t("app.service-provider-outcome-or-next-steps")+"\">")+esc(event?.notes || "")+"</textarea>")+
+    (withLinks?relationshipPicker(i,event):"");
   openModal(
     dialogFrame(event ? t("app.edit-history-entry") : t("app.add-history-entry"),i.name,content,event ? t("app.save-changes") : t("app.save-record"),"btn-primary","event"),
     async (f) => {
       const prepare = () => {
         const b=Object.fromEntries(new FormData(f));
         if(!b.title.trim())throw Error(t("app.enter-a-record-title"));
+        if(picker){
+          if(picker.missing().length)throw Error(t("relationships.reviewMissing"));
+          b.attachment_ids=picker.selected();
+        }
         return b;
       };
       const item = event ? await merge(f,prepare()) : await entry.save(f,prepare,async(body,headers)=>{
-        const {item}=await api(path(i.id)+"/events",{method:"POST",body,headers});
-        if(!item?.id)throw Error(t("app.the-save-response-was-incomplete"));
-        return item;
+        try{
+          const {item}=await api(path(i.id)+"/events",{method:"POST",body,headers:{...headers,...(withLinks?{"If-Match":'"'+revision+'"'}:{})}});
+          if(!item?.id)throw Error(t("app.the-save-response-was-incomplete"));
+          return item;
+        }catch(error){
+          if(!withLinks||error.status!==412||S.stale)throw error;
+          // The POST was definitively rejected. A later detail/read failure
+          // must not turn it into an unconfirmed (potentially committed) write.
+          let latest;
+          try{latest=(await api(path(i.id),{readOnly:true,cache:"no-store"})).item;}
+          catch(readError){
+            if(S.stale)throw readError;
+            throw Object.assign(Error(t("relationships.readFailed")),{status:error.status});
+          }
+          if(!dialog.open||!dialogBody.contains(f)||latest?.id!==i.id||routeTick!==S.route)throw error;
+          revision=latest.updated_at;picker.refresh(latest);upsert(latest,{observed:true});
+          throw Object.assign(Error(t("relationships.changed")),{status:error.status});
+        }
       });
       upsert(item);
       detail();
       notify(event ? t("app.record-updated") : t("app.record-saved"));
     },
   );
+  if(withLinks){
+    const form=dialogBody.querySelector("#modal-form");
+    picker=relationshipEditor=mountRelationshipPicker(form,{item:i,api,safeError,active:()=>!S.stale&&S.route===routeTick&&dialog.open&&form.isConnected&&dialogBody.contains(form)});
+    if(linksFirst){
+      const section=form.querySelector("#relation-picker"),summary=section?.querySelector("summary");
+      if(section&&summary){section.open=true;summary.focus({preventScroll:true});summary.scrollIntoView({block:"start",behavior:"instant"});}
+    }
+  }
   // Pointer activation in some browsers does not focus the button first.
-  if (event) dialogOpener={act:"edit-event",id:event.id,item:i.id};
+  if (event) dialogOpener={act:linksFirst?"edit-event-links":"edit-event",id:event.id,item:i.id};
 }
+function actionForm(mode,id=null,source=null,opener=null){
+  const i=S.item;if(!actionsEnabled(i))return;
+  const original=id?i.actions.find(a=>a.id===id):null;
+  const allowed=a=>mode==="create"||!!a&&(["edit","complete","cancel"].includes(mode)?a.status==="open":mode==="reopen"?a.status!=="open":true);
+  if(!allowed(original))return;
+  if(source&&!i.events.some(e=>e.id===source))return;
+  let latest=i,revision=i.updated_at,controller,picker=null,attemptRevision=null,priorBody=null;
+  const withLinks=relationshipsEnabled(i),tick=S.route,keyed=mode!=="edit"&&mode!=="remove";
+  const content=actionFormMarkup(mode,i,original,source||original?.source_event_id||null,withLinks);
+  const entry=manualEntry(keyed,{action:content.submit,noun:content.title,destination:i.name});
+  const active=f=>!S.stale&&S.route===tick&&S.item?.id===i.id&&dialog.open&&dialogBody.contains(f);
+  const base=path(i.id)+"/actions"+(id?"/"+encodeURIComponent(id):"");
+  const url=base+(["complete","cancel","reopen"].includes(mode)?"/"+mode:"");
+  const current=()=>latest.actions.find(a=>a.id===id);
+  const normalizeField=(value,limit,multiline=false)=>{
+    const normalized=normalizeActionText(value,limit,multiline);
+    if(normalized===null)throw Error(t(multiline?"actions.invalidMultiline":"actions.invalidSingleline",{count:limit}));
+    return normalized;
+  };
+  const sameIds=(a,b)=>Array.isArray(a)&&JSON.stringify([...a].sort())===JSON.stringify([...(b||[])].sort());
+  const receipt=(reply,body)=>{
+    const keys=keyed?["item","replayed","action_id","committed_revision","result_event_id"]:["item"];
+    const invalid=()=>{throw Error(t("actions.invalid"));};
+    if(!exactKeys(reply,keys)||reply.item?.id!==i.id||!actionDetailResponse(reply.item))invalid();
+    const saved=reply.item.actions.find(a=>a.id===(keyed?reply.action_id:id));
+    const samePlan=a=>a&&a.status==="open"&&a.title===body.title&&a.due_on===body.due_on&&a.source_event_id===(body.source_event_id??null);
+    if(!keyed){
+      if(mode==="edit"&&!samePlan(saved)||mode==="remove"&&saved)invalid();
+      return reply;
+    }
+    if(typeof reply.replayed!=="boolean"||!/^[0-9a-f]{32}$/.test(reply.action_id||"")||
+      (id&&reply.action_id!==id)||!validActionRevision(reply.committed_revision))invalid();
+    const result=reply.result_event_id;
+    if(mode!=="complete"){if(result!==null)invalid();}
+    else if(body.result_event){if(!/^[0-9a-f]{32}$/.test(result||""))invalid();}
+    else if(result!==(body.completion_event_id??null))invalid();
+    if(reply.item.updated_at===reply.committed_revision){
+      const expected=({create:"open",complete:"completed",cancel:"cancelled",reopen:"open"})[mode];
+      if(!saved||saved.status!==expected)invalid();
+      if(mode==="create"&&!samePlan(saved)||mode==="cancel"&&saved.cancelled_on!==body.cancelled_on||
+        mode==="complete"&&(saved.completed_on!==body.completed_on||saved.completion_event_id!==result))invalid();
+      if(mode==="complete"&&body.result_event){
+        const actual=reply.item.events.find(e=>e.id===result),want=body.result_event;
+        if(!actual||actual.title!==want.title||actual.kind!==want.kind||
+          actual.date!==want.date||actual.notes!==want.notes||
+          (withLinks&&!sameIds(actual.attachment_ids,want.attachment_ids)))invalid();
+      }
+    }
+    return reply;
+  };
+  openModal(dialogFrame(content.title,t("actions.title"),'<div class="fa-item-context" tabindex="-1"><span>'+esc(t("app.item-name"))+'</span><strong>'+esc(i.name)+'</strong></div>'+content.body+'<div class="fa-context" data-action-review role="status" hidden></div>',
+    content.submit,content.danger?"btn-danger":"btn-primary","action"),async f=>{
+    const prepare=()=>{
+      if(!allowed(current()))throw Object.assign(Error(t("actions.notEditable")),{status:412});
+      const data=Object.fromEntries(new FormData(f)),body={};
+      const date=key=>{
+        const value=data[key];if(days(value,"2000-01-01")===null||value<"1900-01-01"||value>"9998-12-31")throw Error(t("actions.invalidDate"));
+        if(key!=="due_on"&&value>localDay())throw Error(t("actions.futureResolved"));
+        return value;
+      };
+      if(mode==="create"||mode==="edit"){
+        body.title=normalizeField(data.title,160);if(!body.title)throw Error(t("actions.missingTitle"));
+        body.due_on=date("due_on");
+        if(controller.missing("source"))throw Error(t("actions.missingSource"));
+        body.source_event_id=controller.selected("source");
+      }else if(mode==="complete"){
+        body.completed_on=date("completed_on");
+        if(controller.mode()==="existing"){
+          if(controller.missing("completion")||!controller.selected("completion"))throw Error(t("actions.missingResult"));
+          body.completion_event_id=controller.selected("completion");
+        }else if(controller.mode()==="new"){
+          const title=normalizeField(data.result_title,160);if(!title)throw Error(t("actions.missingActualTitle"));
+          if(picker?.missing().length)throw Error(t("actions.reviewOriginals"));
+          body.result_event={title,kind:normalizeField(data.result_kind,40),date:body.completed_on,notes:normalizeField(data.result_notes||"",4000,true),
+            ...(withLinks?{attachment_ids:picker?.selected()||[]}:{})};
+        }
+      }else if(mode==="cancel")body.cancelled_on=date("cancelled_on");
+      return body;
+    };
+    const reply=await entry.save(f,prepare,async(body,headers)=>{
+      if(priorBody!==body){priorBody=body;attemptRevision=revision;}
+      try{
+        return receipt(await api(url,{method:mode==="edit"?"PATCH":mode==="remove"?"DELETE":"POST",
+          ...(mode==="remove"?{}:{body}),headers:{...headers,"If-Match":'"'+attemptRevision+'"'}}),body);
+      }catch(error){
+        if(error.status!==412||!active(f))throw error;
+        priorBody=null;
+        let fresh;
+        try{fresh=(await api(path(i.id),{readOnly:true,cache:"no-store"})).item;}
+        catch(readError){
+          if(S.stale)throw readError;
+          throw Object.assign(Error(t("actions.readFailed")),{status:412});
+        }
+        if(!active(f)||fresh?.id!==i.id)throw error;
+        latest=fresh;revision=fresh.updated_at;
+        controller.refresh(fresh);picker?.refresh(fresh);refreshDetailView(fresh,S.passes);
+        const review=f.querySelector("[data-action-review]"),a=current();
+        review.hidden=false;review.textContent=a?t("actions.reviewCurrent")+": "+a.title+" · "+fmtDate(a.due_on)+(a.status==="open"?"":" · "+t("actions."+a.status)):t(mode==="create"?"actions.reviewChanged":"actions.missing");
+        throw Object.assign(Error(t(allowed(a)?"actions.reviewChanged":"actions.notEditable")),{status:412});
+      }
+    });
+    if(!active(f))throw Error(t("app.you-have-left-this-record"));
+    const item=reply.item,aid=keyed?reply.action_id:id;
+    upsert(item);captureActionState();
+    const state=ensureActionDetail(item);
+    if(mode!=="remove"&&locateDetailAction(item,state,aid)){}else state.expanded.delete(aid);
+    detail({capture:false});
+    A.postFocus={item:item.id,id:mode==="remove"?null:aid};
+    const changed=keyed&&item.updated_at!==reply.committed_revision;
+    notify(t(changed?"actions.confirmedChanged":({create:"actions.created",edit:"actions.updated",complete:"actions.done",cancel:"actions.cancelledNotice",reopen:"actions.reopened",remove:"actions.removed"}[mode])));
+  });
+  const form=dialogBody.querySelector("#modal-form");
+  controller=mountActionForm(form,i,{locked:()=>pending||Boolean(form.dataset.createUnconfirmed)});
+  if(mode==="complete"&&withLinks){
+    picker=relationshipEditor=mountRelationshipPicker(form,{item:i,api,safeError,active:()=>active(form)&&controller.mode()==="new"});
+    form.addEventListener("change",event=>{if(event.target.name==="result_mode"&&controller.mode()!=="new"){const section=form.querySelector("#relation-picker");if(section)section.open=false;}});
+  }
+  const body=form.querySelector(".dbody"),subject=form.querySelector(".fa-item-context");
+  body.scrollTop=0;
+  const focused=document.activeElement,frame=body.getBoundingClientRect(),target=focused?.getBoundingClientRect();
+  if(body.contains(focused)&&target&&(target.top<frame.top||target.bottom>frame.bottom))subject.focus({preventScroll:true});
+  cleanForm=comparableForm(form);
+  dialogOpener={act:opener?.dataset.act||"action-plan",id:opener?.dataset.id||"",item:i.id,action:true,history:mode==="create"&&!!source};
+}
+function renderActionGroups(){
+  const item=S.item;if(!actionsEnabled(item))return;
+  const state=ensureActionDetail(item);captureActionState();
+  for(const [selector,ended] of [["[data-action-detail-open]",false],["[data-action-detail-closed]",true]]){
+    const group=main.querySelector(selector);if(group)group.innerHTML=actionDetailGroupMarkup(item,state,ended);
+  }
+  queueRecordNavigation();
+}
+main.addEventListener("input",event=>{
+  if(event.target.id!=="action-detail-search"||event.isComposing||!actionsEnabled(S.item))return;
+  const state=ensureActionDetail(S.item);state.query=event.target.value;state.openPage=state.closedPage=0;renderActionGroups();
+});
+main.addEventListener("compositionend",event=>{
+  if(event.target.id==="action-detail-search"&&actionsEnabled(S.item)){
+    const state=ensureActionDetail(S.item);state.query=event.target.value;state.openPage=state.closedPage=0;renderActionGroups();
+  }
+});
+main.addEventListener("click",event=>{
+  const button=event.target.closest("[data-action-detail-page],[data-action-detail-all],[data-action-return-history]");
+  if(!button||button.disabled||!actionsEnabled(S.item))return;
+  const state=ensureActionDetail(S.item);captureActionState();
+  if(button.hasAttribute("data-action-return-history")){
+    const visit=A.detail.historyReturn;A.detail.historyReturn=null;
+    if(visit&&visit.item===S.item.id){
+      A.detail.state=visit.state;
+      refreshItemActions({capture:false});restoreRecordView(main,visit.view);
+      const source=[...main.querySelectorAll("#events [data-act=action-from-record]")].find(n=>n.dataset.id===visit.event)||main.querySelector("#events");
+      if(source!==document.activeElement){source?.focus({preventScroll:true});source?.scrollIntoView({block:"nearest",behavior:"instant"});}
+    }else{state.source=null;refreshItemActions({capture:false});main.querySelector("#events")?.focus();}
+    return;
+  }
+  if(button.hasAttribute("data-action-detail-all")){
+    A.detail.historyReturn=null;state.source=null;state.openPage=state.closedPage=0;refreshItemActions();main.querySelector("#item-actions-heading")?.focus({preventScroll:true});return;
+  }
+  const group=button.dataset.actionDetailGroup;state[group]=Math.max(0,Number(button.dataset.actionDetailPage)||0);renderActionGroups();
+  const container=main.querySelector(group==="openPage"?"[data-action-detail-open]":"[data-action-detail-closed]");
+  const next=container?.querySelector("[data-action-detail-page]:not(:disabled)")||container?.querySelector("summary");
+  next?.focus({preventScroll:true});next?.scrollIntoView({block:"nearest",behavior:"instant"});
+});
 function uploadForm() {
   const item = S.item, tick = S.route;
   if (!item) return;
@@ -2678,12 +3261,12 @@ function calendarChange(kind) {
     },
   );
 }
-function confirmAction(title, description, action, fn, editor="") {
+function confirmAction(title, description, action, fn, editor="",details="") {
   openModal(
     dialogFrame(
       title,
       t("app.confirm-action"),
-      "<p>" + esc(description) + "</p>",
+      "<p>" + esc(description) + "</p>"+details,
       action,
       "btn-danger",editor,
     ),
@@ -2780,6 +3363,7 @@ function destructive(act, id) {
     record = (i[key] || []).find((x) => x.id === id);
   if (!record) return;
   let revision=i.updated_at;
+  const withLinks=relationshipsEnabled(i);
   const duplicate=file?attachmentDuplicateLabel(attachmentDuplicates(i.attachments||[]).get(id)):"";
   const description=(duplicate?duplicate+" · ":"")+"「"+(file?record.name:record.title)+"」"+
       (file?(duplicate&&locale()==="en"?" ":""):"（"+[fmtDate(record.date),recordKindLabel(record.kind)].join(" · ")+"）")+t("app.will-be-removed-from-this-item-record");
@@ -2791,23 +3375,28 @@ function destructive(act, id) {
       let j;
       try{
         j=await api(path(i.id)+"/"+key+"/"+encodeURIComponent(id),{
-          method:"DELETE",...(!file?{headers:{"If-Match":'"'+revision+'"'}}:{}),
+          method:"DELETE",...(!file||withLinks?{headers:{"If-Match":'"'+revision+'"'}}:{}),
         });
       }catch(error){
-        if(file||error.status!==412||S.stale)throw error;
+        if(file&&!withLinks||error.status!==412||S.stale)throw error;
         const latest=(await api(path(i.id))).item;
         if(!dialog.open||!dialogBody.contains(form)||latest?.id!==i.id||S.item?.id!==i.id)return false;
         refreshDetailView(latest,S.passes);
-        const current=(latest.events||[]).find(event=>event.id===id);
+        const current=(latest[key]||[]).find(entry=>entry.id===id);
         if(!current){notify(t("app.this-entry-was-removed"),true);return;}
         revision=latest.updated_at;
         let review=form.querySelector('[data-delete-review]');
         if(!review){review=document.createElement('section');review.className='delete-review';review.dataset.deleteReview='';review.tabIndex=-1;
           form.querySelector('#form-error').before(review);}
         // A fresh explicit decision, not an automatic retry of a destructive action.
-        review.innerHTML=("<h3>"+t("app.the-record-has-changed-review-it-before-deleting")+"</h3><dl><dt>"+t("app.current-entry")+"</dt><dd>")+esc(current.title)+("</dd><dt>"+t("app.dates")+"</dt><dd>")+esc(fmtDate(current.date))+("</dd><dt>"+t("app.type")+"</dt><dd>")+esc(recordKindLabel(current.kind))+'</dd>'+
+        review.innerHTML=file?
+          '<h3>'+esc(t("relationships.deleteChanged"))+'</h3><dl><dt>'+esc(t("relationships.currentFile"))+'</dt><dd>'+esc(current.name)+
+          (attachmentDuplicateLabel(attachmentDuplicates(latest.attachments||[]).get(id))?' · '+esc(attachmentDuplicateLabel(attachmentDuplicates(latest.attachments||[]).get(id))):"")+'</dd></dl>':
+          ("<h3>"+t("app.the-record-has-changed-review-it-before-deleting")+"</h3><dl><dt>"+t("app.current-entry")+"</dt><dd>")+esc(current.title)+("</dd><dt>"+t("app.dates")+"</dt><dd>")+esc(fmtDate(current.date))+("</dd><dt>"+t("app.type")+"</dt><dd>")+esc(recordKindLabel(current.kind))+'</dd>'+
           (current.notes?("<dt>"+t("app.current-notes")+"</dt><dd>")+esc(current.notes)+'</dd>':'')+'</dl>';
-        form.querySelector('.dbody > p').textContent=t("app.the-current-entry-below-will-be-removed-from-the-record");
+        form.querySelector("[data-rel-delete-impact]")?.remove();
+        if(withLinks)review.insertAdjacentHTML("afterend",deleteRelationshipImpact(latest,id,file));
+        form.querySelector('.dbody > p').textContent=file?t("relationships.deleteChanged"):t("app.the-current-entry-below-will-be-removed-from-the-record");
         form.querySelector('[type=submit]').textContent=t("app.confirm-deletion-of-updated-entry");
         review.focus({preventScroll:true});review.scrollIntoView({block:'nearest'});
         return false;
@@ -2816,7 +3405,7 @@ function destructive(act, id) {
       upsert(newItem);
       detail();
       notify(file ? t("app.file-deleted") : t("app.entry-deleted"));
-    },file?"delete-file":"delete-record",
+    },file?"delete-file":"delete-record",withLinks?deleteRelationshipImpact(i,id,file):"",
   );
   if (act==="delete-event") dialogOpener={act,id,item:i.id};
 }
@@ -2857,7 +3446,7 @@ document.addEventListener("click", (e) => {
   if (!el) return;
   const a = el.dataset.act || el.dataset.filter;
   if (el.dataset.filter || ["all", "soon", "files"].includes(a)) {
-    if(material.active)leaveMaterial();
+    if(material.active)leaveMaterial();if(actionModeActive())leaveActionMode();
     const previous = rememberResults();
     S.filter = a;
     S.limit = 24;
@@ -2923,14 +3512,39 @@ document.addEventListener("click", (e) => {
     case "edit":
       itemForm(true);
       break;
+    case "action-plan":
+    case "action-plan-source":
+      actionForm("create",null,a==="action-plan-source"?el.dataset.id:null,el);
+      break;
+    case "action-edit":case "action-complete":case "action-cancel":case "action-reopen":case "action-remove":
+      actionForm(a.slice(7),el.dataset.id,null,el);
+      break;
+    case "action-from-record":{
+      if(!actionsEnabled(S.item))break;
+      const state=ensureActionDetail(S.item);captureActionState();
+      el.focus({preventScroll:true});
+      A.detail.historyReturn={item:S.item.id,event:el.dataset.id,view:captureRecordView(main),state:{...state,expanded:new Set(state.expanded)}};
+      state.source=el.dataset.id;state.query="";state.openPage=state.closedPage=0;state.closedOpen=true;
+      const related=S.item.actions.filter(row=>row.source_event_id===state.source||row.completion_event_id===state.source);
+      const selected=related.find(row=>row.id===relationshipVisit?.action)|| (related.length===1?related[0]:null);
+      if(selected)locateDetailAction(S.item,state,selected.id,{keepSource:true});
+      refreshItemActions({capture:false});
+      const target=(selected&&actionTarget(selected.id)?.querySelector("summary"))||main.querySelector("#item-actions-heading");
+      target?.focus({preventScroll:true});target?.scrollIntoView({block:"center",behavior:"instant"});break;
+    }
     case "event":
       eventForm();
       break;
     case "edit-event":
-      eventForm(el.dataset.id);
+    case "edit-event-links":
+      eventForm(el.dataset.id,a==="edit-event-links");
       break;
     case "share":
       shareForm();
+      break;
+    case "preview-linked-file":
+      receiptPreview(el.dataset.id);
+      dialogOpener={act:a,id:el.dataset.id,item:S.item?.id,relationEvent:el.dataset.relOwner};
       break;
     case "preview-file":
       receiptPreview(el.dataset.id);
@@ -2976,6 +3590,7 @@ document.addEventListener("click", (e) => {
     }
     case "scope-active":
     case "scope-archived": {
+      if(actionModeActive())leaveActionMode();
       S.scope = a === "scope-archived" ? "archived" : "active";
       S.filter = "all";
       S.category = "";
@@ -3000,11 +3615,15 @@ document.addEventListener("click", (e) => {
     case "view-list":
     case "toggle-view": {
       const previous = rememberResults();
+      if(actionModeActive()&&a==="toggle-view"){stopFollowups();break;}
+      const leaving=actionModeActive(),prior=A.normalPlace;
+      if(leaving)leaveActionMode();
       S.view =
         a === "view-cards" ? "cards" : a === "view-list" ? "list" : "dates";
       if (S.view !== "dates") S.previousView = S.view;
-      S.limit = 24;
+      if(!leaving)S.limit = 24;
       home();
+      if(leaving&&prior?.view===S.view&&prior.scope===S.scope)restoreCollectionView({...prior.place,within:false});
       arrangeResults(previous);
       main
         .querySelector('[data-act="' + a + '"]')
@@ -3114,9 +3733,10 @@ dialog.addEventListener("close", () => {
     }
     setDirty(false);
     cleanForm = "";
+    closeRelationships();
     clearReceiptPreview();
     releaseIntake();
-    if (dialogBody.querySelector(".receipt-image,.receipt-intake,[data-serial-lookup]"))
+    if (dialogBody.querySelector(".receipt-image,.receipt-intake,[data-serial-lookup],#relation-picker,[data-editor=action]"))
       dialogBody.replaceChildren();
   }
   if (!dialog.open && dialog.querySelector("[data-calendar-secret]"))
@@ -3130,17 +3750,33 @@ dialog.addEventListener("close", () => {
     setTimeout(()=>{if(S.route===route)void refreshRecord();},160);
   }
   const closedOpener=dialogOpener, closedRoute=S.route;
+  if(!dialog.open&&closedOpener?.action&&closedOpener.item===S.item?.id&&!S.stale){
+    const result=A.postFocus;A.postFocus=null;
+    const target=result?.item===S.item.id?(actionTarget(result.id)?.querySelector("summary")||main.querySelector("#record-dates [data-act=action-plan]")):
+      [...main.querySelectorAll("[data-act]")].find(n=>n.dataset.act===closedOpener.act&&(!closedOpener.id||n.dataset.id===closedOpener.id))||
+        main.querySelector(closedOpener.history?"#events [data-act=event]":"#record-dates [data-act=action-plan]");
+    if(target){
+      target.closest("[data-action-ended]")?.setAttribute("open","");
+      target.closest("[data-action-entry]")?.setAttribute("open","");
+      target.focus({preventScroll:true});
+      const r=target.getBoundingClientRect(),nav=main.querySelector(".record-nav")?.getBoundingClientRect(),top=document.querySelector(".top")?.getBoundingClientRect()?.bottom||0;
+      const edge=Math.max(top,nav&&nav.top<top+4?nav.bottom:0);
+      if(r.top<edge||r.bottom>innerHeight)target.scrollIntoView({block:"center",behavior:"instant"});
+      if(result&&motionOK())play(target,[{boxShadow:"inset 0 0 0 2px #719763"},{boxShadow:"inset 0 0 0 2px transparent"}],{duration:560});
+    }
+    return;
+  }
   const recordSection=!S.stale && closedOpener?.item && closedOpener.item===S.item?.id &&
-    ["edit-event","delete-event"].includes(closedOpener.act) && main.querySelector("#events");
+    ["edit-event","edit-event-links","delete-event","preview-linked-file"].includes(closedOpener.act) && main.querySelector("#events");
   const findOpener=scope=>[...scope.querySelectorAll("[data-act]")].find(node=>
-    node.dataset.act===closedOpener?.act && (!closedOpener.id || node.dataset.id===closedOpener.id));
+    node.getClientRects().length&&node.dataset.act===closedOpener?.act && (!closedOpener.id || node.dataset.id===closedOpener.id)&&(!closedOpener.relationEvent||node.dataset.relOwner===closedOpener.relationEvent));
   if(recordSection){
     // Native modal focus settlement can occur after the close event. Retry
     // only this history's fallback for a short, bounded interval.
     const guard=new AbortController(), stop=()=>guard.abort();
     const current=()=>!guard.signal.aborted&&!dialog.open&&!S.stale&&
       dialogOpener===closedOpener&&S.route===closedRoute&&S.item?.id===closedOpener.item&&recordSection.isConnected;
-    const target=()=>findOpener(recordSection)||recordSection.querySelector(".record-search-controls input")||
+    const target=()=>findOpener(recordSection)||(closedOpener.act==="edit-event-links"?[...recordSection.querySelectorAll("[data-act=edit-event]")].find(n=>n.dataset.id===closedOpener.id):null)||recordSection.querySelector(".record-search-controls input")||
       recordSection.querySelector('[data-act="event"]');
     const reachable=next=>{
       const rect=next.getBoundingClientRect(),shell=document.querySelector(".top")?.getBoundingClientRect(),
@@ -3326,6 +3962,10 @@ function refreshLocalDate() {
         next?.focus({preventScroll:true});
       }
     }
+    if(S.itemActions){
+      if(isCollectionPage()){void refreshActionSummary(true);if(actionModeActive())void readActionPage(A.window,A.offset,{silent:true});}
+      else if(S.item&&recordPage()==="detail"&&!dialog.open)refreshItemActions();
+    }
     const tiles = main.querySelector(".quick-dates .deadline-stack");
     if (tiles && S.item)
       tiles.innerHTML = dateTile(t("app.return-deadline"), S.item.return_until) + dateTile(t("app.warranty-deadline-2"), S.item.warranty_until);
@@ -3338,7 +3978,7 @@ function refreshLocalDate() {
 }
 document.addEventListener("visibilitychange", refreshLocalDate);
 window.addEventListener("focus", refreshLocalDate);
-window.addEventListener("pagehide", () => {clearTimeout(dayTimer);leaveMaterial();});
+window.addEventListener("pagehide", () => {clearTimeout(dayTimer);leaveMaterial();closeRelationships();retireLinkDownload();relationshipVisit=null;resetActions();});
 refreshLocalDate();
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden)finishRecordTransition();

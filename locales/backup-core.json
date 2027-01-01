@@ -226,5 +226,69 @@
   "backupCore.records-changed-during-verification-review-the-latest-data-before-co": {
     "zh-CN": "核对期间有档案被修改。请核对最新内容，再继续恢复。",
     "en": "Records changed during verification. Review the latest data before continuing."
+  },
+  "backupCore.relationship-version-incomplete": {
+    "zh-CN": "当前站点的关联备份支持不完整，请升级后再备份。",
+    "en": "This installation does not fully support linked-document backups. Update it before exporting."
+  },
+  "backupCore.relationship-format-invalid": {
+    "zh-CN": "归档中的维修记录与凭证关联不正确。",
+    "en": "The archive contains invalid record-to-document links."
+  },
+  "backupCore.relationship-destination-upgrade": {
+    "zh-CN": "目标站点不支持凭证关联恢复，请升级后再恢复。",
+    "en": "Update the destination installation before restoring linked documents."
+  },
+  "backupCore.identity-progress-invalid": {
+    "zh-CN": "恢复进度与本次归档不匹配，请检查并继续使用原进度。",
+    "en": "The recovery progress does not match this archive. Check and retain the original progress."
+  },
+  "backupCore.identity-destination-changed": {
+    "zh-CN": "目标档案已更改或缺少确认资料，恢复已暂停，未覆盖已有资料。",
+    "en": "The destination has changed or lacks confirmed records. Recovery is paused; existing data has not been overwritten."
+  },
+  "backupCore.actions-version-incomplete": {
+    "zh-CN": "当前站点的后续事项归档支持不完整，请升级后再备份。",
+    "en": "This installation has incomplete follow-up archive support. Update it before exporting."
+  },
+  "backupCore.actions-destination-upgrade": {
+    "zh-CN": "目标站点不支持后续事项恢复，请先升级；本次未写入任何资料。",
+    "en": "Update the destination to restore follow-ups. No records have been written."
+  },
+  "backupCore.actions-format-invalid": {
+    "zh-CN": "后续事项数量、状态或历史记录关联无效。",
+    "en": "A follow-up count, status or history link is invalid."
+  },
+  "backupCore.restoring-actions": {
+    "zh-CN": "恢复后续事项",
+    "en": "Restoring follow-ups"
+  },
+  "backupCore.exact-destination-upgrade": {
+    "zh-CN": "当前目标站点无法原样恢复此归档中的部分文字或原件。请先升级目标站点，再继续恢复。",
+    "en": "Some text or originals in this archive require a destination upgrade for exact restoration. Upgrade the destination before continuing."
+  },
+  "backupCore.original-invalid-context": {
+    "zh-CN": "「{item}」的原件「{file}」无法通过文件格式完整性核对，因此不能确认这是一份完整可恢复的个人归档。可单独下载原件，或通过整站备份保留原始字节。",
+    "en": "The original “{file}” in “{item}” could not pass the file-format integrity check, so the personal archive cannot be confirmed as complete and restorable. You can download the original separately or preserve its bytes in a full-site backup."
+  },
+  "backupCore.original-checksum-context": {
+    "zh-CN": "「{item}」的原件「{file}」大小或校验值不符。请选择完整归档重新核对。",
+    "en": "The size or checksum of “{file}” in “{item}” does not match. Select a complete archive for verification."
+  },
+  "backupCore.unnamed-entry": {
+    "zh-CN": "未命名资料",
+    "en": "Unnamed entry"
+  },
+  "backupCore.item-context": {
+    "zh-CN": "物品「{item}」：{reason}",
+    "en": "Item “{item}”: {reason}"
+  },
+  "backupCore.document-context": {
+    "zh-CN": "「{item}」的原件「{file}」：{reason}",
+    "en": "Original “{file}” in “{item}”: {reason}"
+  },
+  "backupCore.event-context": {
+    "zh-CN": "「{item}」的历史记录「{event}」：{reason}",
+    "en": "History entry “{event}” in “{item}”: {reason}"
   }
 }

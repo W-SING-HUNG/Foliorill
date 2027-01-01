@@ -1,0 +1,101 @@
+/* Private attachment relationships share the record and document interface. */
+.workspace-shell .rel-disclosure {margin:8px 0 0;min-width:0;max-width:100%;}
+.workspace-shell .rel-disclosure>summary {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:6px 10px;width:fit-content;max-width:100%;min-inline-size:44px;min-block-size:44px;
+  padding:6px 10px;border:1px solid var(--control-line);border-radius:8px;
+  background:#edf2e8;color:var(--brand-strong);font-weight:650;font-size:.82rem;
+  line-height:1.35;list-style:none;cursor:pointer;overflow-wrap:anywhere;
+}
+.workspace-shell .rel-disclosure>summary::-webkit-details-marker{display:none}
+.workspace-shell .rel-disclosure>summary::after{content:"";width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 2px 3px;flex:none}
+.workspace-shell .rel-disclosure[open]>summary::after{transform:rotate(225deg);margin-block:3px 0}
+.workspace-shell .rel-disclosure>summary:hover{background:#e5ecdf}
+.workspace-shell .rel-list{margin:7px 0 0;padding:0;list-style:none;min-width:0;display:grid;gap:6px}
+.workspace-shell .rel-line {
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:9px 10px;
+  border:1px solid var(--line);border-radius:8px;background:var(--surface);min-width:0;
+}
+.workspace-shell .rel-item-copy{display:grid;gap:3px;flex:1 1 12rem;min-width:0;max-width:100%}
+.workspace-shell .rel-item-copy strong,.workspace-shell .rel-item-copy small{display:block;min-width:0;overflow-wrap:anywhere;white-space:normal}
+.workspace-shell .rel-item-copy strong{font-size:.9rem;line-height:1.4;color:var(--ink)}
+.workspace-shell .rel-item-copy small{font-size:.8rem;line-height:1.4;color:var(--muted)}
+.workspace-shell .rel-badge-line{display:flex;flex-wrap:wrap;gap:4px;align-items:center;color:var(--muted);font-size:.78rem;line-height:1.35}
+.workspace-shell .rel-btn {min-inline-size:44px;min-block-size:44px;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.35;flex:0 1 auto;transform:none;font-size:.84rem;padding:8px 12px;text-decoration:none}
+.workspace-shell .rel-list .rel-btn{justify-self:start}
+.workspace-shell .rel-picker{border:0;padding:0;margin:0;min-inline-size:0;max-inline-size:100%;}
+.workspace-shell .rel-picker legend{font-size:.875rem;font-weight:650;margin-bottom:3px;overflow-wrap:anywhere}
+.workspace-shell .rel-picker legend span{font-weight:500;color:var(--muted)}
+.workspace-shell .rel-picker .rel-disclosure{margin-top:0}
+.workspace-shell .rel-picker .rel-disclosure>summary{width:100%;font-size:.9rem}
+.workspace-shell .rel-help{font-size:.82rem;color:var(--muted);line-height:1.5;margin:8px 0 10px;overflow-wrap:anywhere}
+.workspace-shell .rel-choice-row{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;min-width:0;margin-block:7px}
+.workspace-shell .rel-choice{
+  display:flex;gap:9px;align-items:flex-start;flex:1 1 13rem;min-inline-size:0;max-inline-size:100%;
+  min-block-size:48px;padding:10px;border:1px solid var(--control-line);border-radius:8px;
+  background:var(--surface);cursor:pointer;overflow-wrap:anywhere;line-height:1.4
+}
+.workspace-shell .rel-choice:has(input:checked){border-color:var(--brand);background:#edf4ec}
+.workspace-shell .rel-choice input{width:18px;height:18px;accent-color:var(--brand);flex:none;margin:2px 0 0}
+.workspace-shell .rel-choice:focus-within{outline:2px solid #267580;outline-offset:1px}
+.workspace-shell .rel-choice .rel-item-copy{flex:1 1 auto;}
+.workspace-shell .rel-choice-row .rel-btn{align-self:stretch;min-inline-size:44px}
+.workspace-shell .rel-inline-preview{width:100%;min-width:0;margin:0;flex:1 1 100%;border:1px solid var(--line);padding:8px;border-radius:8px;background:var(--paper)}
+.workspace-shell .rel-inline-preview img{display:block;max-width:100%;max-height:min(40dvh,240px);height:auto;width:auto;margin:auto;object-fit:contain}
+.workspace-shell .rel-inline-preview figcaption{font-size:.78rem;color:var(--muted);margin-top:5px;overflow-wrap:anywhere}
+.workspace-shell .rel-deletion,.workspace-shell .rel-case-note{
+  border-left:3px solid var(--brand);background:#edf2e8;border-radius:6px;
+  padding:10px 12px;margin:8px 0;min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere
+}
+.workspace-shell .rel-deletion{border-left-color:var(--amber);background:#f8f3e6}
+.workspace-shell .rel-deletion p,.workspace-shell .rel-case-note p{margin:4px 0;font-size:.86rem;line-height:1.5;color:var(--ink)}
+.workspace-shell .rel-deletion ul{margin:6px 0 0;padding-inline-start:20px;white-space:normal}
+.workspace-shell .rel-deletion li{overflow-wrap:anywhere}
+.workspace-shell .rel-case-note .rel-btn{margin-top:6px}
+.workspace-shell .rel-case-note [aria-live]{overflow-wrap:anywhere}
+.workspace-shell .rel-target-mark{outline:2px solid #267580;outline-offset:2px}
+@media(any-pointer:coarse){
+ .workspace-shell .rel-disclosure>summary,.workspace-shell .rel-btn{min-inline-size:48px;min-block-size:48px}
+}
+@media(max-width:560px){
+ .workspace-shell .rel-line,.workspace-shell .rel-choice-row{gap:6px}
+ .workspace-shell .rel-choice-row .rel-btn{flex:0 1 auto}
+}
+@media(prefers-reduced-motion:reduce){
+ .workspace-shell .rel-disclosure>summary::after{transition:none}
+}
+.workspace-shell .rel-content{min-inline-size:0;max-inline-size:100%}
+.workspace-shell .rel-edit{margin-block:8px 0}
+.workspace-shell .rel-disclosure summary:focus-visible,.workspace-shell .rel-btn:focus-visible{outline:2px solid #267580;outline-offset:2px}
+.workspace-shell .rel-choice-row[data-rel-missing] .rel-choice{flex-wrap:wrap;border-color:var(--amber);background:#f8f3e6}
+.workspace-shell .rel-warning,.workspace-shell .rel-missing-text,.workspace-shell .rel-error{color:#8d4b1e;white-space:normal;overflow-wrap:anywhere}
+.workspace-shell .rel-warning{padding:9px;border:1px solid var(--amber);border-radius:6px;font-size:.84rem;line-height:1.5}
+.workspace-shell .rel-pager{display:flex;flex-wrap:wrap;gap:6px}
+.workspace-shell .rel-pager .rel-btn{flex:1 1 6rem}
+.workspace-shell .rel-range{font-size:.8rem;color:var(--muted);margin:8px 0}
+.workspace-shell .rel-inline-preview.reader-host{min-inline-size:0;padding:0;max-width:100%}
+.workspace-shell .rel-inline-preview .reader-controls .btn{min-inline-size:44px;min-block-size:44px;white-space:normal}
+.workspace-shell .rel-inline-preview .reader-stage{height:clamp(110px,35dvh,290px)}
+.workspace-shell .rel-inline-preview .reader-canvas img{max-width:none;max-height:none}
+.workspace-shell .rel-inline-preview .reader-toolbar{min-inline-size:0;flex-wrap:wrap}
+.workspace-shell .rel-inline-preview .reader-controls{max-inline-size:100%}
+.workspace-shell .rel-return{margin-block:8px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;background:#edf2e8;border-radius:8px;padding:10px}
+.workspace-shell .rel-return p{margin:0;font-size:.86rem;overflow-wrap:anywhere;color:var(--ink)}
+.workspace-shell .rel-case-note[hidden],.workspace-shell .rel-inline-preview[hidden],.workspace-shell .rel-warning[hidden]{display:none}
+.workspace-shell .case-doc-linked{display:grid;gap:3px;margin-top:5px;color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}
+.workspace-shell .case-doc-linked strong{font-weight:650}
+@media(any-pointer:coarse){.workspace-shell .rel-inline-preview .reader-controls .btn{min-inline-size:48px;min-block-size:48px}}
+
+/* The numbered packet reference is exact text, including unusual filenames. */
+.workspace-shell .case-doc-linked > span,.workspace-shell .case-doc-referenced > span{
+  min-inline-size:0;max-inline-size:100%;white-space:break-spaces;overflow-wrap:anywhere;
+}
+.workspace-shell .case-doc-referenced > span{flex:1 1 0}
+.workspace-shell .case-doc-referenced .ico{flex:none}
+
+.workspace-shell .rel-search{display:grid;gap:4px;min-inline-size:0;margin-top:8px;font-size:.82rem;font-weight:650;color:var(--ink)}
+.workspace-shell .rel-search input{width:100%;min-width:0;min-block-size:44px;font:inherit;border:1px solid var(--control-line);border-radius:8px;background:var(--surface);color:var(--ink);padding:8px 10px}
+@media(any-pointer:coarse){.workspace-shell .rel-search input{min-block-size:48px}}
+
+.workspace-shell .rel-btn:active:not(:disabled){transform:none}
+.workspace-shell .rel-btn[aria-busy="true"]{cursor:progress;box-shadow:inset 0 0 0 2px #719763}

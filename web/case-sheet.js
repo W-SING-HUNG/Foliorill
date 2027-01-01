@@ -1,6 +1,7 @@
 // A service sheet is assembled in this tab; its contents are chosen by the owner.
 import { play, enter, cancelWithin, reduced } from "./motion-runtime.js";
 import { mountReceiptReader } from "./receipt-reader.js";
+import {selectedRelationships, linkedFiles, normalizedLinks} from "./relationship-view.js";
 import { mountRecordSearch, recordSearchState, recordKindLabel } from "./event-search.js";
 import { t, locale, region, formatCivilDate, formatAmount, onLocaleChange, guardLocaleChange } from "./locale.js";
 const html = (value) =>
@@ -119,11 +120,12 @@ function selection(item, state, language=outputLanguage(state)) {
   const files = (item.attachments || []).filter((f) =>
     state.attachment_ids.has(f.id),
   );
-  return { keys, facts, events, files };
+  return { keys, facts, events, files, relations:state.relationships?selectedRelationships(events,files):null };
 }
 function asText(item, state) {
   const language=outputLanguage(state);
-  const { facts, events, files } = selection(item, state,language);
+  const { facts, events, files, relations } = selection(item, state,language);
+  const reference=file=>relations?.has?t("documents.report.file_ref",{number:relations.numbers.get(file.id),name:file.name},language):file.name;
   return (
     [
       t("service.document.titlePurpose",{purpose:purposeLabel(state.purpose,language)},language),
@@ -136,16 +138,21 @@ function asText(item, state) {
       ...(events.length
         ? [
             "\n"+t("service.document.records",{},language),
-            ...events.map((e) => [date(e.date), recordKindLabel(e.kind,language), e.title].join(" · ")),
+            ...events.flatMap(e => {
+              const row=[date(e.date),recordKindLabel(e.kind,language),e.title].join(" · ");
+              const linked=relations?.byEvent.get(e.id)||[];
+              return linked.length?[row,"  "+t("documents.report.linked",{},language),...linked.map(file=>"    "+reference(file))]:[row];
+            }),
           ]
         : []),
-      ...(files.length ? ["\n"+t("service.document.files",{},language), ...files.map((f) => f.name)] : []),
+      ...(files.length ? ["\n"+t("service.document.files",{},language), ...files.map(reference)] : []),
     ].join("\n") + "\n"
   );
 }
 function sheet(item, state) {
   const language=outputLanguage(state);
-  const { keys, facts, events, files } = selection(item, state,language);
+  const { keys, facts, events, files, relations } = selection(item, state,language);
+  const reference=file=>relations?.has?t("documents.report.file_ref",{number:relations.numbers.get(file.id),name:file.name},language):file.name;
   return (
     '<div class="case-paper-cap"><span class="case-logotype"><img src="/assets/mark.svg" alt="" width="21" height="21">'+h("service.document.brand",{},language)+'</span><span lang="en">SERVICE PACKET</span></div>' +
     '<div class="case-document-title"><span>'+h("service.document.title",{},language)+'</span><strong data-sheet-key="purpose">' +
@@ -183,7 +190,9 @@ function sheet(item, state) {
               html([date(e.date), recordKindLabel(e.kind,language)].filter(Boolean).join(" · ")) +
               "</small><span>" +
               html(e.title) +
-              "</span></li>",
+              "</span>"+(relations?.byEvent.get(e.id)?.length?
+                '<div class="case-doc-linked"><strong>'+h("documents.report.linked",{},language)+'</strong>'+
+                relations.byEvent.get(e.id).map(file=>'<span>'+html(reference(file))+'</span>').join("")+'</div>':"")+"</li>",
           )
           .join("") +
         "</ol></div>"
@@ -195,10 +204,10 @@ function sheet(item, state) {
         files
           .map(
             (f) =>
-              '<li class="case-doc-file" data-sheet-key="attachment_ids:' + html(f.id) + '">' +
+              '<li class="case-doc-file'+(relations?.has?' case-doc-referenced':'')+'" data-sheet-key="attachment_ids:' + html(f.id) + '">' +
               icon("clip") +
               "<span>" +
-              html(f.name) +
+              html(reference(f)) +
               "</span></li>",
           )
           .join("") +
@@ -232,10 +241,17 @@ function revisionChanges(before,after,state) {
     const old=(before.events||[]).find(record=>record.id===id),next=(after.events||[]).find(record=>record.id===id);
     if(!old)continue;
     if(!next)changes.push({removedRecord:{title:old.title,date:date(old.date),kind:old.kind}});
-    else if(old.title!==next.title||old.date!==next.date||old.kind!==next.kind){
-      changes.push({record:{before:old.title,after:next.title,
-        date:old.date!==next.date?{before:date(old.date),after:date(next.date)}:null,
-        kind:old.kind!==next.kind?{before:old.kind,after:next.kind}:null}});
+    else {
+      if(old.title!==next.title||old.date!==next.date||old.kind!==next.kind){
+        changes.push({record:{before:old.title,after:next.title,
+          date:old.date!==next.date?{before:date(old.date),after:date(next.date)}:null,
+          kind:old.kind!==next.kind?{before:old.kind,after:next.kind}:null}});
+      }
+      if(state.relationships){
+        const selected=record=>Array.isArray(record.attachment_ids)?record.attachment_ids.filter(id=>state.attachment_ids.has(id)):[];
+        if(normalizedLinks(selected(old))!==normalizedLinks(selected(next)))
+          changes.push({key:"relationships.caseChanged",args:{title:next.title}});
+      }
     }
   }
   for(const id of state.attachment_ids){
@@ -327,10 +343,12 @@ export function mountServiceSheet({
   notify,
   refresh,
   stillCurrent,
+  relationships=false,
 }) {
   if (!draft || draft.id !== item.id || draft.account !== account)
     draft = { id: item.id, account, state: initial(item), browse: recordSearchState() };
   const state = draft.state;
+  state.relationships=relationships;
   const reconcile = () => {
     for (const [set, vals] of [
       ["fields", fields.filter((k) => included(item[k]))],
@@ -566,9 +584,14 @@ export function mountServiceSheet({
       paper = work.querySelector("#case-paper");
     const recordPicker=mountRecordSearch(work.querySelector(".case-editor [data-record-search]"),{
       records:events,state:draft.browse,selected:()=>state.event_ids,
-      renderRows:records=>'<div class="case-records">'+records.map(ev=>
-        choice("event_ids",ev.id,ev.title,[editorDate(ev.date),recordKindLabel(ev.kind)].filter(Boolean).join(" · "),state)
-      ).join("")+'</div>',
+      renderRows:records=>'<div class="case-records">'+records.map(ev=>{
+        const entry=choice("event_ids",ev.id,ev.title,[editorDate(ev.date),recordKindLabel(ev.kind)].filter(Boolean).join(" · "),state);
+        const linked=relationships?linkedFiles(item,ev):[];
+        if(!linked.length)return entry;
+        return '<div>'+entry+'<aside class="rel-case-note" data-case-rel-note="'+html(ev.id)+'"'+(state.event_ids.has(ev.id)?"":" hidden")+'>'+
+          '<p aria-live="polite">'+h("relationships.caseHint",{count:linked.length,selected:linked.filter(f=>state.attachment_ids.has(f.id)).length})+'</p>'+
+          '<button type="button" class="btn rel-btn" data-case-rel-review="'+html(ev.id)+'">'+h("relationships.caseReview")+'</button></aside></div>';
+      }).join("")+'</div>',
       locked:()=>!stillCurrent() || signal.aborted || busy,
     });
     let renderedChanges=null;
@@ -643,6 +666,12 @@ export function mountServiceSheet({
       paper.lang=outputLanguage(state);
       paper.innerHTML = sheet(item, state);
       recordPicker.updateSelection();
+      for(const note of work.querySelectorAll("[data-case-rel-note]")){
+        const id=note.dataset.caseRelNote,record=(item.events||[]).find(ev=>ev.id===id),linked=linkedFiles(item,record);
+        note.hidden=!state.event_ids.has(id)||!linked.length;
+        const status=note.querySelector("p"),text=t("relationships.caseHint",{count:linked.length,selected:linked.filter(f=>state.attachment_ids.has(f.id)).length});
+        if(status.textContent!==text)status.textContent=text;
+      }
       const count=work.querySelector("#case-count");
       count.textContent=[quantity("case.preview.fields",state.fields.size+1),quantity("case.preview.events",state.event_ids.size),quantity("case.preview.files",state.attachment_ids.size)].join(" · ");
       if(animate&&!reduced()&&visiblePaper())play(count,[
@@ -743,6 +772,23 @@ export function mountServiceSheet({
       },
       { signal },
     );
+    work.addEventListener("click",event=>{
+      const button=event.target.closest("[data-case-rel-review]");
+      if(!button||busy||!stillCurrent())return;
+      const record=(item.events||[]).find(ev=>ev.id===button.dataset.caseRelReview);
+      if(!record||!state.event_ids.has(record.id))return;
+      const ids=new Set(linkedFiles(item,record).map(file=>file.id));
+      const controls=[...work.querySelectorAll('input[name="attachment_ids"]')].filter(control=>ids.has(control.value));
+      const next=controls.find(control=>!control.checked)||controls[0];
+      for(const control of controls){
+        const row=control.closest(".case-file-choice");
+        if(row)play(row,[{boxShadow:"inset 0 0 0 2px #719763"},{boxShadow:"inset 0 0 0 2px transparent"}],{duration:700});
+      }
+      if(next){
+        next.closest(".case-file-choice")?.scrollIntoView({block:"center",behavior:"instant"});
+        next.focus({preventScroll:true});
+      }
+    },{signal});
     const light = work.querySelector("#case-lightbox");
     light.addEventListener(
       "close",
@@ -880,6 +926,7 @@ export function mountServiceSheet({
           event_ids: projection.events.map((e) => e.id),
           attachment_ids: projection.files.map((f) => f.id),
           expected_updated_at: item.updated_at,
+          ...(projection.relations?.has?{include_relationships:true}:{}),
         };
         const currentText = asText(item, state);
         message("");

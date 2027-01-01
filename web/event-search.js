@@ -127,7 +127,11 @@ function buildRecordSearch(root,{records,state,renderRows,selected,onLayout=()=>
     records=fresh;total=fresh.length;fillKinds();render();return true;
   }};
 }
-function expandedNotes(root){return new Set(Array.from(root.querySelectorAll('[data-record-entry] details[open]'),n=>n.closest('[data-record-entry]').dataset.recordEntry));}
+function disclosureKey(node){
+  const row=node.closest("[data-record-entry]");
+  return row?JSON.stringify([row.dataset.recordEntry,node.matches("[data-rel-event]")?"relationships":"notes"]):"";
+}
+function expandedNotes(root){return new Set(Array.from(root.querySelectorAll('[data-record-entry] details[open]'),disclosureKey));}
 function restoreNotes(root,expanded){
-  for(const n of root.querySelectorAll('[data-record-entry] details'))if(expanded.has(n.closest('[data-record-entry]').dataset.recordEntry))n.open=true;
+  for(const node of root.querySelectorAll('[data-record-entry] details'))if(expanded.has(disclosureKey(node)))node.open=true;
 }

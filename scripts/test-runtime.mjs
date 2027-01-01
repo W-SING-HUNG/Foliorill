@@ -3,6 +3,12 @@ import {spawnSync} from 'node:child_process';
 import {readFile,readdir} from 'node:fs/promises';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {MATERIAL_LOOKUP_SQL} from '../edge/items.mjs';
+import {verifyItemActions,verifyActionCapacity} from '../tests/item-action-runtime.mjs';
+import {verifyArchiveValues} from '../tests/archive-value-runtime.mjs';
+import {verifyRecordAttachments,verifyRelationshipCapacity} from '../tests/record-attachment-runtime.mjs';
+import {verifyRelationshipExports} from '../tests/relationship-exports.mjs';
+import {verifyActionExportPrivacy} from '../tests/action-export-privacy.mjs';
+import {verifyPortableOutputCSV} from '../tests/portable-csv-output.mjs';
 const mf=new Miniflare(convertV4MiniflareOptions({cf:false,modules:true,scriptPath:'dist/worker.mjs',compatibilityDate:'2026-12-01',port:0,bindings:{FOLIORILL_PUBLIC_ORIGIN:'https://foliorill.example',FOLIORILL_CALENDAR_SUBSCRIPTIONS:'1'},d1Databases:{DB:'foliorill'},r2Buckets:['BUCKET']}));
 try{
 const db=await mf.getD1Database('DB');
@@ -35,6 +41,7 @@ await v('GET','/api/health',undefined,503,true);
 for(const n of (await readdir('edge/migrations')).filter(n=>n.endsWith('.sql')&&n>'0009_attachment_integrity.sql').sort()){
   const statements=(await readFile('edge/migrations/'+n,'utf8')).split('--> statement-breakpoint').filter(s=>s.trim());
   await db.batch(statements.map(s=>db.prepare(s)));
+  if(n==='0012_event_attachments.sql')await v('GET','/api/health',undefined,503,true);
 }
 assert.deepEqual(await v('GET','/api/health'),{status:'ok'});
 const zoneFeed=await a("POST","/api/calendar/subscription",{tz_offset:-300,tz_name:"America/New_York"},201);
@@ -565,5 +572,13 @@ await localeOwner("POST",compactPath+"/attachments",compactForm(),410,true,compa
 console.log("Passed compact recovery receipt and legacy responses for a 500-record history, current revisions, scoped access, conflicts, deletion and exact original bytes.");
 console.log("Passed scoped missing resources with stable error codes; bilingual known record labels and exact custom values in offline documents, original data preserved.");
 console.log("Passed bilingual native routes, error isolation, old API compatibility, original ZIP and versioned CSV, language-only calendar updates with stable event identities.");
+await verifyRecordAttachments(client,db,await mf.getR2Bucket('BUCKET'));
+await verifyRelationshipCapacity(client,db,await mf.getR2Bucket('BUCKET'));
+await verifyRelationshipExports(localeOwner,localeOther);
+await verifyItemActions(client,db,await mf.getR2Bucket('BUCKET'));
+await verifyActionCapacity(client,db);
+await verifyArchiveValues(client,db,await mf.getR2Bucket('BUCKET'));
+await verifyActionExportPrivacy(client);
+await verifyPortableOutputCSV(client);
 console.log('Passed native Workerd + D1 + R2: own signup, sessions, protected pages, inventory, event, file roundtrip, account separation, revocable pass, transfer, calendar, ZIP, selective service packet, non-destructive archive/restore, pre-upgrade original, repeatable receipt migration and retried private upload, atomic empty-target restore guard, idempotent batch import.');
 }finally{await mf.dispose();}

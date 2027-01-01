@@ -43,7 +43,7 @@ class DeploymentTools(unittest.TestCase):
         required=[
             "requirements.txt","constraints.txt","LICENSE","THIRD_PARTY.md",
             "app/api_error_codes.json","app/item_report_layout.json","app/service_kit_layout.json",
-            "web/record-kinds.json","web/currencies.json","web/locales/messages.js","scripts/backup.py",
+            "web/record-kinds.json","web/currencies.json","web/portable-filename-ranges.json","web/locales/messages.js","scripts/backup.py",
             *["web/localized/en/"+name+".html" for name in ["index","auth","app","backup","demo","guide","import","pass","not-found"]],
         ]
         for path in required:self.assertTrue((ROOT/path).is_file(),path)

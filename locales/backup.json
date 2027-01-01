@@ -72,24 +72,24 @@
     "en": "Download full backup"
   },
   "backup.export.intro": {
-    "zh-CN": "将当前账户在用和已归档的物品、购买资料、售后记录及原件整理为一个 ZIP 文件。",
-    "en": "Create one ZIP with active and archived items, purchase details, service history and original documents."
+    "zh-CN": "将当前账户在用和已归档的物品、购买资料、售后记录、凭证及后续事项整理为一个 ZIP 文件。",
+    "en": "Create one ZIP with active and archived items, purchase details, service history, originals and follow-ups."
   },
   "backup.export.check1": {
     "zh-CN": "所有物品字段与归档状态",
     "en": "All item fields and archive status"
   },
   "backup.export.check2": {
-    "zh-CN": "相关记录与凭证原件",
-    "en": "Related records and original documents"
+    "zh-CN": "相关记录、凭证关联及后续事项",
+    "en": "History, document links and follow-ups"
   },
   "backup.export.check3": {
     "zh-CN": "逐项内容校验，可重新导入",
     "en": "Verified content, ready to restore"
   },
   "backup.export.note": {
-    "zh-CN": "备份是私密原始资料，请妥善存放。账户密码、恢复密钥、交接链接和日历订阅不随物品备份转移。",
-    "en": "Keep this private archive somewhere secure. Passwords, recovery keys, handoff links and calendar subscriptions are not transferred."
+    "zh-CN": "ZIP 未加密，含凭证及私人资料，请安全存放。账户密码、恢复密钥、交接链接和日历订阅不随备份转移。",
+    "en": "The ZIP is unencrypted and contains private records and documents. Store it securely. Passwords, recovery keys, handoff links and calendar subscriptions are not transferred."
   },
   "backup.export.prepare": {
     "zh-CN": "整理完整备份",
@@ -116,8 +116,8 @@
     "en": "Choose a previously exported ZIP"
   },
   "backup.restore.step2": {
-    "zh-CN": "核对物品、记录及原件数量",
-    "en": "Review item, record and original document counts"
+    "zh-CN": "核对物品、记录、原件及后续事项",
+    "en": "Review items, records, originals and follow-ups"
   },
   "backup.restore.step3": {
     "zh-CN": "确认恢复到空白的当前账户",
@@ -132,8 +132,8 @@
     "en": "Choose personal backup ZIP"
   },
   "backup.restore.support": {
-    "zh-CN": "支持物续笺个人归档 v1 和 v2",
-    "en": "Supports Foliorill personal archive v1 and v2"
+    "zh-CN": "支持物续笺个人归档 v1–v4",
+    "en": "Supports Foliorill personal archives v1–v4"
   },
   "backup.restore.file": {
     "zh-CN": "选择文件",
@@ -184,8 +184,8 @@
     "en": "What is included in a backup? What is not transferred?"
   },
   "backup.help.body": {
-    "zh-CN": "个人备份保留物品、凭证、关联记录和归档状态。恢复后的物品属于目标账户，拥有新的记录编号。站点账号、密码、设备会话、已发布的交接链接以及日历订阅地址分别由所属站点管理，不会复制。",
-    "en": "A personal backup keeps items, documents, related records and archive status. Restored items belong to the destination account and receive new record IDs. Site accounts, passwords, sessions, published handoff links and calendar subscriptions are managed separately and are not copied."
+    "zh-CN": "个人备份保留物品、凭证、相关记录和归档状态。v3 保存记录与凭证的关联；v4 另保存后续事项、状态及其历史记录关联。v1、v2 不含凭证关联，v1–v3 不含后续事项；请用当前工具备份含后续事项的账户。恢复后的物品属于目标账户，拥有新的记录编号。站点账号、密码、设备会话、已发布的交接链接及日历订阅地址不复制。",
+    "en": "A personal backup keeps items, documents, history and archive status. V3 preserves record-to-document links; v4 also preserves follow-ups, their status and history links. V1 and v2 lack document links; v1–v3 lack follow-ups. Use the current tool to back up a library with follow-ups. Restored items belong to the destination account and receive new IDs. Accounts, passwords, sessions, published handoff links and calendar subscriptions are not copied."
   },
   "backup.help.cli": {
     "zh-CN": "如果你的浏览器不支持必要的文件功能，也可以使用开源发行包随附的个人归档命令行工具。",
@@ -378,5 +378,61 @@
   "backup.language.blocked": {
     "zh-CN": "请先完成或暂停当前资料操作，再切换界面语言。",
     "en": "Finish or pause the current data operation before changing the interface language."
+  },
+  "backup.format.links": {
+    "zh-CN": "凭证关联 {count} 项",
+    "en": "Document links: {count}"
+  },
+  "backup.format.legacy": {
+    "zh-CN": "旧版格式，不含凭证关联及后续事项",
+    "en": "Earlier archive format, without document links or follow-ups"
+  },
+  "backup.restore.targetUpgrade": {
+    "zh-CN": "请先升级目标站点以支持凭证关联",
+    "en": "Update the destination to support document links"
+  },
+  "backup.restore.integrityLinks": {
+    "zh-CN": "完整性检查通过 · {docs}（{size}） · 凭证关联 {count} 项 · 旧版格式，不含后续事项",
+    "en": "Integrity check passed · {docs} ({size}) · Document links: {count}. This version does not contain follow-ups."
+  },
+  "backup.restore.integrityLegacy": {
+    "zh-CN": "完整性检查通过 · {docs}（{size}）。旧版格式不含凭证关联及后续事项。",
+    "en": "Integrity check passed · {docs} ({size}). This earlier archive format does not include document links or follow-ups."
+  },
+  "backup.restore.completedLinks": {
+    "zh-CN": "恢复完成：已逐项核对 {items}、{events}、{docs} 及 {count} 项凭证关联。",
+    "en": "Restore complete: verified {items}, {events}, {docs} and {count} document links."
+  },
+  "backup.format.linksLegacy": {
+    "zh-CN": "凭证关联 {count} 项 · 不含后续事项",
+    "en": "Document links: {count} · No follow-ups in this format"
+  },
+  "backup.format.actions": {
+    "zh-CN": "后续事项 {actions} 项（待处理 {open}、已完成 {completed}、已取消 {cancelled}）",
+    "en": "Follow-ups: {actions} ({open} open, {completed} completed, {cancelled} cancelled)"
+  },
+  "backup.restore.targetActionUpgrade": {
+    "zh-CN": "请先升级目标站点以支持后续事项",
+    "en": "Update the destination to support follow-ups"
+  },
+  "backup.restore.targetArchiveUpgrade": {
+    "zh-CN": "请先升级目标站点以保留归档状态",
+    "en": "Update the destination to preserve archive status"
+  },
+  "backup.restore.integrityActions": {
+    "zh-CN": "完整性检查通过 · {docs}（{size}） · 凭证关联 {count} 项 · 后续事项 {actions} 项（待处理 {open}、已完成 {completed}、已取消 {cancelled}）",
+    "en": "Integrity check passed · {docs} ({size}) · Document links: {count} · Follow-ups: {actions} ({open} open, {completed} completed, {cancelled} cancelled)"
+  },
+  "backup.restore.completedActions": {
+    "zh-CN": "恢复完成：已逐项核对 {items}、{events}、{docs}、{count} 项凭证关联及 {actions} 项后续事项。",
+    "en": "Restore complete: verified {items}, {events}, {docs}, {count} document links and {actions} follow-ups."
+  },
+  "backup.restore.targetExactUpgrade": {
+    "zh-CN": "此归档中的部分文字或原件需新版站点才能原样恢复，请先升级目标站点。",
+    "en": "Some text or originals in this archive require a destination upgrade for exact restoration."
+  },
+  "backup.format.exactValues": {
+    "zh-CN": "含需新版站点原样恢复的资料",
+    "en": "Includes values requiring an updated destination for exact restoration"
   }
 }

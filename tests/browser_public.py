@@ -148,7 +148,11 @@ with tempfile.TemporaryDirectory(prefix='foliorill-public-chrome-') as data:
     check_bounds(page,f'sample-kit-after-choices-{width}')
     page.goto(base+'/guide#dates');expect(page.locator('#dates')).to_be_visible()
     page.locator('#guide-search').fill('日历订阅');expect(page.locator('#search-state')).to_have_text('找到 3 个章节')
-    page.locator('#dates summary').click();expect(page.locator('#dates details p')).to_be_visible()
+    calendar_answer=page.locator('#dates details:has(> summary[data-l10n="public.guide.does.my.calendar.update.automatically.with.foliorill"])')
+    expect(calendar_answer).to_have_count(1)
+    calendar_question=calendar_answer.locator('summary')
+    expect(calendar_question).to_have_text('日历会自动跟着物续笺更新吗？')
+    calendar_question.click();expect(calendar_answer.locator('p')).to_be_visible()
     check_bounds(page,f'guide-{width}')
     if screens and width in (390,1440):page.screenshot(path=str(screens/f'guide-{width}.png'),full_page=True)
     assert not errs,errs

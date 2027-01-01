@@ -4,9 +4,9 @@
 
 <p align="center"><a href="README.md">简体中文</a> | English</p>
 
-**Keep receipts, warranty dates and repairs together, item by item.** When a camera needs a repair, find the original receipt and assemble the documents the shop needs. When you sell it, pass on only the information you choose.
+**Keep receipts, warranty dates, service history and follow-ups together, item by item.** When a camera needs a repair, find the original receipt and assemble the documents the shop needs. When you sell it, pass on only the information you choose.
 
-[Download the release](https://github.com/W-SING-HUNG/Foliorill/releases/latest) · [Run locally](#run-locally) · [Self-hosting guide](docs/deployment.en.md) · [2.1.0 release notes](docs/releases/v2.1.0.md) · [MIT license](LICENSE)
+[Download the release](https://github.com/W-SING-HUNG/Foliorill/releases/latest) · [Run locally](#run-locally) · [Self-hosting guide](docs/deployment.en.md) · [2.2.0 release notes](docs/releases/v2.2.0.md) · [MIT license](LICENSE)
 
 ![English service packet: a repair request, selected item details, and a live document preview](web/showcase/service-workspace-en.webp)
 
@@ -27,6 +27,8 @@ Prepare service packets, inventory CSVs, item reports and calendar files in the 
 | Check an original | Open an image receipt, fit it to the window or zoom in on a model number. Download the original file at any time. |
 | Identify a device | In the inventory, choose **Serial lookup**. Enter the full serial or its last four characters to locate the matching active or archived item and its records. |
 | Catch a deadline | Find upcoming returns or warranties and export an ICS calendar. Installations that enable subscriptions also offer a private calendar feed. |
+| Follow up on maintenance or repair | Set a specific follow-up for an item, such as an agreed check or replacement date; review overdue, due today and future actions, then choose whether to record an actual result. |
+| Connect a repair to its evidence | Link existing originals when creating or correcting a history entry. Review originals from the entry or find linked records from an original, without duplicating files. |
 | Arrange a repair or return | Prepare a service packet. Download a PDF to check it before making a selection. Copy or print the summary, or export a ZIP containing just the selected originals. If the record changes, review the affected selections before continuing. |
 | Correct a service record | Find the original entry by title, date, repair number, or type. Edit its details in place, and expand long notes for reading. |
 | Pass an item on | Review the actual item name and selected values for a time-limited handoff. The recipient can save an independent copy; original receipts, purchase prices and personal notes stay in your archive. |
@@ -48,9 +50,23 @@ Choose **Find materials** beside the inventory heading and enter an invoice file
 
 [See the exact document located on a phone](docs/media/material-location-mobile-en.png)
 
+### Connect each service record to its evidence
+
+When creating or correcting a history entry, explicitly select the item's existing receipts, service documents or photos. Review the originals from the entry or look up related records from the document. One original can support several entries without another copy. Removing a link does not delete the original, and earlier records are not associated automatically.
+
+[Related originals on a phone (Chinese)](docs/media/linked-records-mobile.png) · [Find history from same-name originals](docs/media/linked-records-en.png)
+
+### Keep the next follow-up clear
+
+An item's follow-ups are separate from its return and warranty deadlines. Set an explicit next check from the item or an existing history entry. Dates are never inferred from notes. When it is actually completed, mark it done, link an existing result, or record the real work and its relevant originals. Rescheduling, cancelling and reopening do not delete saved history. Archiving pauses reminders; restoring the item retains the original dates and states. Follow-ups are private workspace reminders, not external notifications or recurring automation. They are not included in deadline calendars, service packets, individual-item packages or handoff cards; full current personal archives retain them.
+
+![Follow-ups across items: overdue, due today and future work](docs/media/followups-desktop.png)
+
+[Follow-up and linked records on a tablet (Chinese)](docs/media/followups-tablet.png)
+
 ### A packet for the service desk
 
-For a camera repair, include the model, a description of the fault and the invoice, leaving unrelated records out. Review the selection beside the form on desktop or tap **Review packet** on a phone. Print the selected information, or take the ZIP with the selected originals.
+For a camera repair, include the model, a description of the fault and the invoice, leaving unrelated records out. Review the selection beside the form on desktop or tap **Review packet** on a phone. Print the selected information, or take the ZIP with the selected originals. Review linked originals from a selected record, then select the files you need. The packet carries only links between records and originals explicitly selected for it.
 
 ![Preparing a service packet with a live preview, in English](web/showcase/service-workspace-tablet-en.webp)
 
@@ -75,6 +91,12 @@ Open an item and choose **Save original documents**, or **Documents & files → 
 ![Three documents selected for the same item, ready to save](docs/media/receipt-collector.jpg)
 
 [Phone document collector](docs/media/receipt-collector-mobile.jpg) · [Homepage handoff stage](docs/media/ownership-stages.jpg)
+
+### Move the complete library
+
+Backup & transfer and the command-line tool share the V4 personal archive format. It preserves items and archive status, original files, history and explicit links, and follow-ups with their record references. Legitimately stored historical text, original filenames and file bytes are kept exactly, and the completed archive is checked before download. V1–V3 archives remain readable without guessing missing links or follow-ups. If a destination cannot preserve required values, an upgrade is requested before any archive data is written.
+
+[Full backup summary on a phone (Chinese)](docs/media/archive-v4-mobile.png) · [Full personal archive and cross-deployment migration guide](docs/deployment.en.md#move-your-full-personal-library-between-installations)
 
 ## Run locally
 
@@ -154,7 +176,7 @@ Screenshots show fictional records. The English examples above illustrate the lo
 
 - **Self-hosted:** FastAPI, SQLite and local files, with optional bilingual SMTP verification and password recovery for verified mailboxes. [Deployment and backups](docs/deployment.en.md).
 - **Edge:** the same application interface on Workers, D1 and R2. [Edge setup](docs/deployment.en.md#edge-deployment).
-- **Data:** items are private by default. A handoff card is a selected snapshot; revoking it stops future access, while previously saved copies remain independent. Individual archives, inventory exports and full personal-record migration serve different purposes. See [the English quickstart](docs/quickstart.en.md) and [personal archive instructions](docs/deployment.en.md#move-your-full-personal-library-between-installations).
+- **Data:** items are private by default. A handoff card is a selected snapshot; revoking it stops future access, while previously saved copies remain independent. Individual archives, inventory exports and full personal-record migration serve different purposes. A current full personal archive preserves both explicit record-to-original links and follow-ups. See [the English quickstart](docs/quickstart.en.md) and [personal archive instructions](docs/deployment.en.md#move-your-full-personal-library-between-installations).
 
 ## Documentation and contribution
 

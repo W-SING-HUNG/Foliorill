@@ -202,5 +202,13 @@
   "documents.mail.reset_body": {
     "zh-CN": "你的物续笺账户密码刚刚重设，原有登录已退出。请使用新密码登录。\n\n如果不是你本人操作，请尽快保护邮箱账户，并联系部署方的账户支持。\n",
     "en": "Your Foliorill account password has just been reset, and previous sessions have ended. Sign in with the new password.\n\nIf you did not do this, secure your email account promptly and contact your installation’s account support.\n"
+  },
+  "documents.report.linked": {
+    "zh-CN": "关联凭证",
+    "en": "Linked documents"
+  },
+  "documents.report.file_ref": {
+    "zh-CN": "文件 {number} · {name}",
+    "en": "File {number} · {name}"
   }
 }

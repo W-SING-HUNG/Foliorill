@@ -13,7 +13,7 @@ from .static_assets import PublicAssets
 from .i18n import Problem,api_language,message as problem_response,page_language,explicit_page_language
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import auth, db, items, passport, service_kit, public_origin
+from . import auth, db, items, actions, passport, service_kit, public_origin
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
@@ -116,6 +116,7 @@ async def lifespan(app):
 app=FastAPI(title="Foliorill",docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
 app.add_middleware(BrowserBoundary)
 app.include_router(auth.router)
+app.include_router(actions.router)
 app.include_router(items.router)
 app.include_router(passport.router)
 app.include_router(service_kit.router)

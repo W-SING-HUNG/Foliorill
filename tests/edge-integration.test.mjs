@@ -4,6 +4,7 @@ import {DatabaseSync} from "node:sqlite";
 import {readFileSync,readdirSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import app from "../edge/index.mjs";
+import {verifyRelationshipExports} from "./relationship-exports.mjs";
 
 function fixture(){
   const native=new DatabaseSync(":memory:");native.exec("PRAGMA foreign_keys=ON");
@@ -226,7 +227,7 @@ test("a stale bound browser cannot write another account or clear its session",a
       const r=await current(method,p,body,h);
       assert.equal(r.status,409,p);assert.equal((await r.json()).code,"ACCOUNT_CHANGED");
     }
-    assert.deepEqual(await(await current("GET","/api/items")).json(),{items:[],capabilities:{archive_status:true,restore_empty:true,attachment_idempotency:true,creation_idempotency:true,event_idempotency:true,pass_idempotency:true,serial_lookup:true,material_lookup:true,compact_restore_receipts:true}});
+    assert.deepEqual(await(await current("GET","/api/items")).json(),{items:[],capabilities:{archive_status:true,restore_empty:true,attachment_idempotency:true,creation_idempotency:true,event_idempotency:true,pass_idempotency:true,serial_lookup:true,material_lookup:true,compact_restore_receipts:true,event_attachment_links:true,restore_identity_receipts:true,item_actions:true,restore_action_identities:true,archive_value_preservation:true}});
     assert.equal((await(await current("GET","/api/auth/me")).json()).user.name,"current");
     assert.equal((await guest("GET","/api/items",undefined,h)).status,401);
     const recovery=await current("POST","/api/auth/recover",recover);
@@ -586,5 +587,20 @@ test("private serial lookup includes archived records and never returns serial v
     }
     assert.equal((await guest("POST",path,{query:"0017"})).status,401);
     assert.equal(Object.hasOwn((await(await owner("GET","/api/items")).json()).items[0],"serial"),false);
+  }finally{native.close();}
+});
+
+test("service packets only disclose reviewed event/attachment intersections; private reports retain the exact graph",async()=>{
+  const {client,native}=fixture();
+  try{
+    const asCaller=c=>async(method,path,data,want=200,raw=false,headers={})=>{
+      const r=await c(method,path,data,headers);
+      assert.equal(r.status,want,r.status===want?"":await r.text());
+      return raw?r:r.status===204?{}:r.json();
+    };
+    const owner=asCaller(client()),other=asCaller(client());
+    for(const [c,n] of [[owner,"graph-owner"],[other,"graph-reader"]])
+      await c("POST","/api/auth/register",{email:n+"@example.test",name:n,password:"Rose tree wet bark 2027+"},201);
+    await verifyRelationshipExports(owner,other);
   }finally{native.close();}
 });

@@ -107,3 +107,32 @@ test("currency previews match the application's accepted codes and aliases witho
   for(const v of ["NQQ","XXX","$","元"])assert.equal(normalizeRow({name:"杯",currency:v}).errors.length,1);
   for(const v of ["usn","jpy","eur"])assert.equal(normalizeRow({name:"杯",currency:v}).errors.length,0);
 });
+
+test("trusted inventory CSV reverses protection for every historical edge whitespace without changing ordinary cells",async()=>{
+  const {spreadsheetFormulaRisk}=await import("../web/portable-values.js");
+  const {fields}=await import("../web/import-core.js");
+  const edges=[..."\t\n\v\f\r\x1c\x1d\x1e\x1f \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"];
+  assert.equal(new Set(edges).size,30);
+  const values=edges.flatMap(edge=>["=","+","-","@"].map(operator=>edge+operator+"1+1"));
+  const row=cells=>cells.map(v=>'"'+v.replaceAll('"','""')+'"').join(",");
+  const header=fields.map(x=>x[1]).concat("清单格式");
+  const rows=values.map((v,n)=>{
+    assert(spreadsheetFormulaRisk(v));assert(!spreadsheetFormulaRisk("plain"+v));
+    const cells=Array(header.length).fill("");
+    cells[0]="Sample "+n;cells[2]="'"+v;cells[3]="''"+v;cells[cells.length-1]="Foliorill CSV 1";
+    return row(cells);
+  });
+  const sheet=parseSheet("\uFEFF"+row(header)+"\r\n"+rows.join("\r\n"));
+  assert(sheet.exported);assert.equal(sheet.data.length,values.length);
+  for(const [n,v] of values.entries()){
+    // This checks parsing only: historical values are not promised admission by a new ordinary import.
+    assert.equal(sheet.data[n][2],v);assert.equal(sheet.data[n][3],"'"+v);
+  }
+  // Legacy versioned exports without a protection marker remain exactly as they were.
+  const old=Array(header.length).fill("");old[0]="Old item";old[2]="\ufeff=1+1";old[3]="\x85@value";old[old.length-1]="Foliorill CSV 1";
+  assert.deepEqual(parseSheet(row(header)+"\r\n"+row(old)).data[0].slice(2,4),old.slice(2,4));
+  for(const v of ["'\ufeff=1+1","'\x85@value","''literal","'=literal"]){
+    const ordinary=parseSheet(row(["name","brand"])+"\r\n"+row(["Item",v]));
+    assert(!ordinary.exported);assert.equal(ordinary.data[0][1],v);
+  }
+});

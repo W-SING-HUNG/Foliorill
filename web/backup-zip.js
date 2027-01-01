@@ -1,7 +1,7 @@
 import {t} from "./locale.js";
 /** Bounded ZIP reader/writer for portable Foliorill archives; no path extraction. */
 const utf=new TextEncoder(),decoder=new TextDecoder("utf-8",{fatal:true});
-const MiB=1048576,MAX_ENTRIES=13001,MAX_TOTAL=2*MiB+1000*64*1024+5000*20*1024+128*MiB;
+const MiB=1048576,MAX_ENTRIES=13001,MAX_TOTAL=2*MiB+1000*64*1024+5000*20*1024+128*MiB,MAX_ACTION_TOTAL=MAX_TOTAL+5000*1024;
 const MAX_FILE=12*MiB;
 const validPath=s=>s==="manifest.json"||/^records\/[a-f0-9]{32}\.json$/.test(s)||/^documents\/[a-f0-9]{32}\/(?:0[1-9]|1[0-2])\.bin$/.test(s);
 const need=(ok,msg=t("backupZip.the-archive-zip-is-damaged-or-is-not-a-supported-foliorill-format"))=>{if(!ok)throw Error(msg)};
@@ -16,12 +16,12 @@ const u16=(v,j,n)=>v.setUint16(j,n,true),u32=(v,j,n)=>v.setUint32(j,n,true);
 const asView=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
 const limitFor=name=>name==="manifest.json"?2*MiB:MAX_FILE;
 export class ArchiveWriter{
-  constructor(){this.parts=[];this.central=[];this.pos=0;this.centralSize=0;this.total=0;this.names=new Set();}
+  constructor({actions=false}={}){this.maxTotal=actions?MAX_ACTION_TOTAL:MAX_TOTAL;this.parts=[];this.central=[];this.pos=0;this.centralSize=0;this.total=0;this.names=new Set();}
   add(name,data){
     need(validPath(name)&&!this.names.has(name)&&this.names.size<MAX_ENTRIES);
     const bytes=typeof data==="string"?utf.encode(data):data;
     need(bytes instanceof Uint8Array&&bytes.length<=limitFor(name));
-    this.total+=bytes.length;need(this.total<=MAX_TOTAL,t("backupZip.the-archive-data-exceeds-the-available-capacity"));
+    this.total+=bytes.length;need(this.total<=this.maxTotal,t("backupZip.the-archive-data-exceeds-the-available-capacity"));
     const n=utf.encode(name),crc=crc32(bytes),local=header(30),central=header(46),d=new Date();
     const time=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),date=((Math.min(2107,Math.max(1980,d.getFullYear()))-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
     u32(local,0,0x04034b50);u16(local,4,20);u16(local,6,0x800);u16(local,10,time);u16(local,12,date);u32(local,14,crc);u32(local,18,bytes.length);u32(local,22,bytes.length);u16(local,26,n.length);
@@ -41,7 +41,7 @@ async function blobBytes(blob,start=0,end=blob.size){
 }
 export class ArchiveReader {
   static async open(blob){
-    need(blob instanceof Blob&&blob.size>=22&&blob.size<=MAX_TOTAL+4*MiB,t("backupZip.the-archive-file-size-is-outside-the-supported-range"));
+    need(blob instanceof Blob&&blob.size>=22&&blob.size<=MAX_ACTION_TOTAL+4*MiB,t("backupZip.the-archive-file-size-is-outside-the-supported-range"));
     const tail=asView(await blobBytes(blob,blob.size-22,blob.size)),r16=(j)=>tail.getUint16(j,true),r32=(j)=>tail.getUint32(j,true);
     need(r32(0)===0x06054b50&&r16(4)===0&&r16(6)===0&&r16(8)===r16(10)&&r16(20)===0);
     const count=r16(10),size=r32(12),offset=r32(16);
@@ -59,7 +59,7 @@ export class ArchiveReader {
       need(kind===0||kind===0x8000);
       const path=decoder.decode(central.subarray(pos+46,pos+46+n)),local=v.getUint32(pos+42,true);
       need(validPath(path)&&!entries.has(path)&&length<=limitFor(path)&&compressed<=limitFor(path)+65536);
-      total+=length;need(total<=MAX_TOTAL,t("backupZip.the-extracted-archive-size-exceeds-account-limits"));
+      total+=length;need(total<=MAX_ACTION_TOTAL,t("backupZip.the-extracted-archive-size-exceeds-account-limits"));
       entries.set(path,{path,local,compressed,length,method,flag,crc:v.getUint32(pos+16,true)});
       pos+=46+n;
     }
@@ -77,9 +77,9 @@ export class ArchiveReader {
       next=e.offset+e.compressed;
     }
     need(next===offset);
-    return new ArchiveReader(blob,entries);
+    return new ArchiveReader(blob,entries,total);
   }
-  constructor(blob,entries){this.blob=blob;this.entries=entries;}
+  constructor(blob,entries,total){this.blob=blob;this.entries=entries;this.total=total;}
   async read(name){
     const e=this.entries.get(name);need(e);
     let bytes;
@@ -100,4 +100,4 @@ export class ArchiveReader {
     return bytes;
   }
 }
-export const zipLimits={MAX_TOTAL,MAX_FILE};
+export const zipLimits={MAX_TOTAL,MAX_ACTION_TOTAL,MAX_FILE};

@@ -4,6 +4,10 @@
 
 历史记录和售后资料单另有 `browser_record_freshness.py`、`browser_service_refresh.py`、`browser_review_guards.py` 与 `browser_event_history_layout.py`。通过两个真实账户会话核对另一个页面的更正、归档、交接卡、凭证移除、迟到读取和未保存表单；检查历史阅读位置、实际选择、旧资料不被输出，以及交接或删除需要再次核对最新值的行为。长记录布局同时核对文字大小、控件尺寸、颜色对比、键盘与减少动效状态。
 
+关联专项（`browser_relationships.py`）在五种屏宽、两种语言、正常和 200% 字号下真实选择及取消关联、核对同名异字节 PDF 与图片、精确跳转和返回、另一会话的关联冲突和删除影响、500 条关联记录的检索与分页、独立售后选择，以及 ZIP 内容、复制和打印前的同一投影。测试只使用合成资料。
+
+后续行动专项（`browser_actions.py`）使用实际服务验证同一物品多个明确行动、独立日期窗口、到期与逾期状态、源记录和完成记录的精确往返、修改与取消、原子完成及重新开启。覆盖正常和放大字号的中英五宽、真实容量和分页、同名原件字节、旧能力无入口、另一会话的变化与成功写入后丢回应。无行动时核对原有工作台首卡位置，坏图和不可信回执保留待核对的当前资料。
+
 这套测试从官网创建一个临时账户，操作实际页面与本地数据库。测试只监听本机随机端口；结束时清理临时数据库，不读取已有账户或文件。
 
 序列号查找用例还会用两件同款、同尾号的合成样本完成从查找、核对购买资料、选择凭证到下载售后资料包的操作，通过逐字节比较检查原件，并核对未选文件和私人记录没有被打包。
@@ -49,6 +53,7 @@ python tests/browser_receipt_motion.py
 python tests/browser_device_journey.py
 python tests/browser_device_utilities.py
 python tests/browser_tablet.py
+python tests/browser_relationships.py
 ```
 
 在 Linux 上，如提示缺少浏览器系统库，请参考 [Playwright 安装说明](https://playwright.dev/python/docs/browsers#install-system-dependencies)。已有兼容 Chromium 的环境可设置 `CHROMIUM_EXECUTABLE` 指向其可执行文件。浏览器与 Playwright 不属于网站的运行依赖。
@@ -61,7 +66,7 @@ python tests/browser_tablet.py
 
 多标签隐私脚本检查另一个标签页退出或切换账户时，旧工作台与清单导入中的私有内容及时关闭。物品库与导入生命周期脚本验证搜索、分类、多种屏宽、归档与恢复、原件与历史保留、旧新版表格导入以及到期提醒。导入回执脚本在真实写入后分别中断、截短或延迟回复，检查原批次确认、第二批续传以及明确拒绝后可修订的操作。
 
-工作台共用导航与焦点脚本检查私人页面切换、列表首屏、共享物品过渡、移动端、键盘及归档版本冲突。导入与交接流程核对字段折叠、登录后的正确回跳、交接保存及过期状态。邮件找回脚本使用本机测试邮件服务，检查验证码、重设通知和旧设备失效；不向外部邮箱发信。个人备份流程检查 ZIP 读取、恢复确认、CLI 格式兼容、暂停续传及账户隔离，并验证旧会话的下载及预览在跨页退出时失效。
+工作台共用导航与焦点脚本检查私人页面切换、列表首屏、共享物品过渡、移动端、键盘及归档版本冲突。导入与交接流程核对字段折叠、登录后的正确回跳、交接保存及过期状态。邮件找回脚本使用本机测试邮件服务，检查验证码、重设通知和旧设备失效；不向外部邮箱发信。个人备份流程检查 ZIP 读取、恢复确认、CLI 格式兼容、暂停续传及账户隔离，并验证旧会话的下载及预览在跨页退出时失效。 V3 专项使用浏览器与 CLI 两种方向的归档和恢复，使客户端在服务端真实写入父档案、原件和历史记录成功后丢失对应确认回复，核对相同值的独立编号、文件原字节及确切关系；保留旧归档、四字段回执、暂停及隐私的原测试路径。 V4 专项还覆盖全部行动状态、源记录和结果记录的确切归档标识，以及实际行动写成功后丢失回应的原编号与首次父档案版本。浏览器和命令行的旧格式路径、拒绝不支持目标的行为继续单独核对。
 
 ## 电脑、手机和平板专项
 
@@ -90,6 +95,7 @@ FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_motion_runtime.py
 FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_motion_journey.py
 FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_public_motion.py
 FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_receipt_motion.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_relationships.py
 ```
 
 在 Windows PowerShell 中可设置 `$env:FOLIORILL_BROWSER_ENGINE="webkit"` 后运行对应脚本。真实手机、电脑和实体平板的设备及系统输入行为仍应在实际目标设备上核对。

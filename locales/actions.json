@@ -1,0 +1,450 @@
+{
+  "actions.summary": {
+    "zh-CN": "后续行动 · {count}",
+    "en": "Follow-ups · {count}"
+  },
+  "actions.countOverdue": {
+    "zh-CN": "{count} 逾期",
+    "en": "{count} overdue"
+  },
+  "actions.countToday": {
+    "zh-CN": "{count} 今天",
+    "en": "{count} today"
+  },
+  "actions.countUpcoming": {
+    "zh-CN": "{count} 未来",
+    "en": "{count} upcoming"
+  },
+  "actions.title": {
+    "zh-CN": "后续行动",
+    "en": "Follow-ups"
+  },
+  "actions.deadlines": {
+    "zh-CN": "期限",
+    "en": "Deadlines"
+  },
+  "actions.dateContent": {
+    "zh-CN": "日期内容",
+    "en": "Date content"
+  },
+  "actions.openTitle": {
+    "zh-CN": "待处理后续行动",
+    "en": "Open follow-ups"
+  },
+  "actions.allActive": {
+    "zh-CN": "全部在用物品",
+    "en": "All active items"
+  },
+  "actions.dateExplanation": {
+    "zh-CN": "按约定日期查看，期限与物品筛选分别保留。",
+    "en": "Planned dates, separate from item and deadline filters."
+  },
+  "actions.all": {
+    "zh-CN": "全部",
+    "en": "All"
+  },
+  "actions.overdue": {
+    "zh-CN": "逾期",
+    "en": "Overdue"
+  },
+  "actions.today": {
+    "zh-CN": "今天",
+    "en": "Today"
+  },
+  "actions.upcoming": {
+    "zh-CN": "未来",
+    "en": "Upcoming"
+  },
+  "actions.window": {
+    "zh-CN": "后续行动时间范围",
+    "en": "Follow-up time window"
+  },
+  "actions.noOpen": {
+    "zh-CN": "这个时间范围暂无未完成行动。",
+    "en": "No open follow-ups in this window."
+  },
+  "actions.loading": {
+    "zh-CN": "正在读取后续行动…",
+    "en": "Loading follow-ups…"
+  },
+  "actions.unavailable": {
+    "zh-CN": "暂时无法读取后续行动",
+    "en": "Follow-ups could not be loaded"
+  },
+  "actions.retry": {
+    "zh-CN": "重试",
+    "en": "Retry"
+  },
+  "actions.notSynced": {
+    "zh-CN": "暂未同步",
+    "en": "Not synced yet"
+  },
+  "actions.range": {
+    "zh-CN": "第 {start}–{end} 条，共 {total} 条",
+    "en": "{start}–{end} of {total} follow-ups"
+  },
+  "actions.previous": {
+    "zh-CN": "上一页",
+    "en": "Previous"
+  },
+  "actions.next": {
+    "zh-CN": "下一页",
+    "en": "Next"
+  },
+  "actions.overdueDays.one": {
+    "zh-CN": "逾期 {count} 天",
+    "en": "{count} day overdue"
+  },
+  "actions.overdueDays": {
+    "zh-CN": "逾期 {count} 天",
+    "en": "{count} days overdue"
+  },
+  "actions.futureDays.one": {
+    "zh-CN": "{count} 天后",
+    "en": "In {count} day"
+  },
+  "actions.futureDays": {
+    "zh-CN": "{count} 天后",
+    "en": "In {count} days"
+  },
+  "actions.completed": {
+    "zh-CN": "已完成",
+    "en": "Completed"
+  },
+  "actions.cancelled": {
+    "zh-CN": "已取消",
+    "en": "Cancelled"
+  },
+  "actions.completedDate": {
+    "zh-CN": "完成于 {date}",
+    "en": "Completed {date}"
+  },
+  "actions.cancelledDate": {
+    "zh-CN": "取消于 {date}",
+    "en": "Cancelled {date}"
+  },
+  "actions.sourceRecord": {
+    "zh-CN": "来源记录",
+    "en": "Source record"
+  },
+  "actions.completionRecord": {
+    "zh-CN": "完成记录",
+    "en": "Completion record"
+  },
+  "actions.itemTitle": {
+    "zh-CN": "后续行动 · {count} 待处理",
+    "en": "Follow-ups · {count} open"
+  },
+  "actions.resolved": {
+    "zh-CN": "已结束 {count}",
+    "en": "{count} resolved"
+  },
+  "actions.noMatching": {
+    "zh-CN": "暂无符合条件的行动。",
+    "en": "No matching follow-ups."
+  },
+  "actions.archivedNote": {
+    "zh-CN": "已归档的物品保留原计划，但不会出现在在用物品的后续行动。",
+    "en": "Archived items keep their plans but are excluded from active follow-ups."
+  },
+  "actions.sourceFilter": {
+    "zh-CN": "此记录关联的后续行动：{title}",
+    "en": "Follow-ups linked to this record: {title}"
+  },
+  "actions.showAll": {
+    "zh-CN": "显示全部",
+    "en": "Show all"
+  },
+  "actions.find": {
+    "zh-CN": "查找后续行动",
+    "en": "Find follow-ups"
+  },
+  "actions.findHint": {
+    "zh-CN": "标题、日期或来源记录",
+    "en": "Title, date or source record"
+  },
+  "actions.plan": {
+    "zh-CN": "设后续行动",
+    "en": "Plan follow-up"
+  },
+  "actions.planShort": {
+    "zh-CN": "设后续",
+    "en": "Plan follow-up"
+  },
+  "actions.edit": {
+    "zh-CN": "编辑",
+    "en": "Edit"
+  },
+  "actions.editTitle": {
+    "zh-CN": "编辑后续行动",
+    "en": "Edit follow-up"
+  },
+  "actions.complete": {
+    "zh-CN": "完成",
+    "en": "Complete"
+  },
+  "actions.completeTitle": {
+    "zh-CN": "完成后续行动",
+    "en": "Complete follow-up"
+  },
+  "actions.cancel": {
+    "zh-CN": "取消计划",
+    "en": "Cancel plan"
+  },
+  "actions.cancelTitle": {
+    "zh-CN": "取消后续计划",
+    "en": "Cancel follow-up"
+  },
+  "actions.reopen": {
+    "zh-CN": "重新安排",
+    "en": "Reopen"
+  },
+  "actions.reopenTitle": {
+    "zh-CN": "重新安排后续行动",
+    "en": "Reopen follow-up"
+  },
+  "actions.remove": {
+    "zh-CN": "删除计划",
+    "en": "Delete plan"
+  },
+  "actions.removeTitle": {
+    "zh-CN": "删除后续计划",
+    "en": "Delete follow-up"
+  },
+  "actions.savePlan": {
+    "zh-CN": "保存计划",
+    "en": "Save follow-up"
+  },
+  "actions.confirmComplete": {
+    "zh-CN": "确认完成",
+    "en": "Complete follow-up"
+  },
+  "actions.confirmCancel": {
+    "zh-CN": "确认取消",
+    "en": "Cancel follow-up"
+  },
+  "actions.titleField": {
+    "zh-CN": "行动标题",
+    "en": "Follow-up title"
+  },
+  "actions.titleHint": {
+    "zh-CN": "例如：复查滤芯清洁效果",
+    "en": "For example: Check filter performance"
+  },
+  "actions.dueField": {
+    "zh-CN": "约定日期",
+    "en": "Planned date"
+  },
+  "actions.planHint": {
+    "zh-CN": "这是尚未完成的计划，不会自动写入历史记录或重复生成。",
+    "en": "This is a plan, not a completed record. It will not repeat or create history automatically."
+  },
+  "actions.sourceOptional": {
+    "zh-CN": "来源记录（可选）",
+    "en": "Source record (optional)"
+  },
+  "actions.chooseResult": {
+    "zh-CN": "选择完成记录",
+    "en": "Choose a completion record"
+  },
+  "actions.noSource": {
+    "zh-CN": "不关联来源记录",
+    "en": "No source record"
+  },
+  "actions.selectResult": {
+    "zh-CN": "请选择一条实际完成记录。",
+    "en": "Choose an actual completion record."
+  },
+  "actions.chosenRecord": {
+    "zh-CN": "已选：{title}",
+    "en": "Selected: {title}"
+  },
+  "actions.missingRecord": {
+    "zh-CN": "所选记录已不存在：{title}，请重新选择。",
+    "en": "The selected record is no longer available: {title}. Choose again."
+  },
+  "actions.noRecords": {
+    "zh-CN": "这个物品尚无使用记录。",
+    "en": "This item has no history entries yet."
+  },
+  "actions.plannedFor": {
+    "zh-CN": "原计划日期：{date}",
+    "en": "Planned for: {date}"
+  },
+  "actions.completedOn": {
+    "zh-CN": "完成日期",
+    "en": "Completed on"
+  },
+  "actions.cancelledOn": {
+    "zh-CN": "取消日期",
+    "en": "Cancelled on"
+  },
+  "actions.resultOptional": {
+    "zh-CN": "完成记录（可选）",
+    "en": "Completion record (optional)"
+  },
+  "actions.only": {
+    "zh-CN": "仅标记完成",
+    "en": "Mark complete only"
+  },
+  "actions.onlyHint": {
+    "zh-CN": "不新增历史记录。",
+    "en": "No new history entry."
+  },
+  "actions.existing": {
+    "zh-CN": "关联已有使用记录",
+    "en": "Link an existing record"
+  },
+  "actions.existingHint": {
+    "zh-CN": "由你明确选择档案中的一条记录。",
+    "en": "Explicitly choose an entry from this item."
+  },
+  "actions.newRecord": {
+    "zh-CN": "记下实际完成情况",
+    "en": "Add a history entry"
+  },
+  "actions.newHint": {
+    "zh-CN": "保存一条真实记录，可选核对已有原件。",
+    "en": "Save the actual outcome, with optional existing originals."
+  },
+  "actions.actualTitle": {
+    "zh-CN": "实际记录标题",
+    "en": "Actual record title"
+  },
+  "actions.kind": {
+    "zh-CN": "类型",
+    "en": "Type"
+  },
+  "actions.outcome": {
+    "zh-CN": "完成情况（选填）",
+    "en": "What happened (optional)"
+  },
+  "actions.cancelHint": {
+    "zh-CN": "取消这项计划，不删除或修改已经保存的历史和原件。",
+    "en": "Cancel this plan without deleting or changing saved history or originals."
+  },
+  "actions.reopenHint": {
+    "zh-CN": "重新安排会恢复为待处理行动，已保存的完成记录和原件仍保留。",
+    "en": "Reopening restores the plan to open. Saved history and originals remain."
+  },
+  "actions.removeHint": {
+    "zh-CN": "删除此计划，不删除或修改已经保存的历史和原件。",
+    "en": "Delete this plan without deleting or changing saved history or originals."
+  },
+  "actions.backToActions": {
+    "zh-CN": "返回后续行动",
+    "en": "Back to follow-ups"
+  },
+  "actions.fromAction": {
+    "zh-CN": "正在查看此行动关联的记录，原历史筛选已保留。",
+    "en": "Viewing a record linked to this follow-up. Your previous history filters are preserved."
+  },
+  "actions.returnToAction": {
+    "zh-CN": "返回后续行动",
+    "en": "Return to follow-up"
+  },
+  "actions.viewFromRecord": {
+    "zh-CN": "查看后续行动 · {count}",
+    "en": "View follow-ups · {count}"
+  },
+  "actions.located": {
+    "zh-CN": "已定位所选后续行动。",
+    "en": "The selected follow-up is located."
+  },
+  "actions.changed": {
+    "zh-CN": "这项后续行动已更新，请核对当前档案。",
+    "en": "This follow-up has changed. Review the current item."
+  },
+  "actions.missing": {
+    "zh-CN": "这项后续行动已不存在。",
+    "en": "This follow-up is no longer available."
+  },
+  "actions.reviewChanged": {
+    "zh-CN": "档案已更新，请核对当前行动及所选记录后再次确认。你的输入仍保留。",
+    "en": "The item has changed. Review the current follow-up and selected records, then confirm again. Your entries are preserved."
+  },
+  "actions.readFailed": {
+    "zh-CN": "尚未保存，暂时无法读取最新档案，请重试以重新核对。",
+    "en": "Not saved. The latest item could not be read. Try again to review it."
+  },
+  "actions.notEditable": {
+    "zh-CN": "这项行动已结束或不存在，不能继续此操作。你的输入仍保留。",
+    "en": "This follow-up is resolved or no longer exists. This action cannot continue. Your entries are preserved."
+  },
+  "actions.reviewCurrent": {
+    "zh-CN": "当前档案中的后续行动",
+    "en": "Current follow-up"
+  },
+  "actions.confirmedChanged": {
+    "zh-CN": "这次请求已确认；当前档案后来已有变化，请核对最新状态。",
+    "en": "The original request is confirmed. The item has since changed; review its current state."
+  },
+  "actions.created": {
+    "zh-CN": "后续计划已保存",
+    "en": "Follow-up saved"
+  },
+  "actions.updated": {
+    "zh-CN": "后续计划已更新",
+    "en": "Follow-up updated"
+  },
+  "actions.done": {
+    "zh-CN": "后续行动已完成",
+    "en": "Follow-up completed"
+  },
+  "actions.cancelledNotice": {
+    "zh-CN": "后续计划已取消",
+    "en": "Follow-up cancelled"
+  },
+  "actions.reopened": {
+    "zh-CN": "后续计划已重新安排",
+    "en": "Follow-up reopened"
+  },
+  "actions.removed": {
+    "zh-CN": "后续计划已删除",
+    "en": "Follow-up deleted"
+  },
+  "actions.invalid": {
+    "zh-CN": "后续行动资料不完整，请重试。",
+    "en": "Follow-up data was incomplete. Try again."
+  },
+  "actions.missingTitle": {
+    "zh-CN": "请输入行动标题。",
+    "en": "Enter a follow-up title."
+  },
+  "actions.invalidDate": {
+    "zh-CN": "请选择有效日期。",
+    "en": "Choose a valid date."
+  },
+  "actions.futureResolved": {
+    "zh-CN": "完成或取消日期不能晚于今天。",
+    "en": "Completion or cancellation cannot be in the future."
+  },
+  "actions.missingSource": {
+    "zh-CN": "来源记录已不存在，请明确移除或重新选择。",
+    "en": "The source record no longer exists. Remove it or select another."
+  },
+  "actions.missingResult": {
+    "zh-CN": "请选择一条仍存在的完成记录。",
+    "en": "Choose an existing completion record."
+  },
+  "actions.missingActualTitle": {
+    "zh-CN": "请输入实际完成记录标题。",
+    "en": "Enter the actual completion record title."
+  },
+  "actions.reviewOriginals": {
+    "zh-CN": "有已选原件不存在，请先明确取消这些勾选。",
+    "en": "Some selected originals no longer exist. Uncheck them before saving."
+  },
+  "actions.returnToRecord": {
+    "zh-CN": "返回关联记录",
+    "en": "Return to linked record"
+  },
+  "actions.invalidSingleline": {
+    "zh-CN": "请输入不超过 {count} 个字符的单行文字，不含控制字符。",
+    "en": "Use at most {count} characters on a single line, without control characters."
+  },
+  "actions.invalidMultiline": {
+    "zh-CN": "请输入不超过 {count} 个字符的文字；可换行或缩进，但不含其他控制字符。",
+    "en": "Use at most {count} characters. Line breaks and tabs are allowed, but other control characters are not."
+  }
+}

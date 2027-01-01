@@ -34,12 +34,14 @@ function setup(){
   native.exec(readFileSync(new URL("../edge/migrations/0007_item_archive.sql",import.meta.url),"utf8"));
   native.exec(readFileSync(new URL("../edge/migrations/0008_receipt_uploads.sql",import.meta.url),"utf8"));
   native.exec(readFileSync(new URL("../edge/migrations/0009_attachment_integrity.sql",import.meta.url),"utf8"));
+  native.exec(readFileSync(new URL("../edge/migrations/0012_event_attachments.sql",import.meta.url),"utf8"));
+  native.exec(readFileSync(new URL("../edge/migrations/0013_item_actions.sql",import.meta.url),"utf8"));
   const env={DB:new D1(native),BUCKET:new R2()};return {env,native};
 }
 async function api(env,method,path,value,user="owner",extra={}){
   const file=value instanceof FormData, headers={...(file||value===undefined?{}:{"content-type":"application/json"}),...extra};
   const req=new Request("https://inventory.example"+path,{method,headers,body:file?value:(value===undefined?undefined:JSON.stringify(value))});
-  try{return await itemsRoute(req,env,path,user?{id:user}:null);}catch(e){if(e instanceof Response)return e;throw e;}
+  try{return await itemsRoute(req,env,new URL(req.url).pathname,user?{id:user}:null);}catch(e){if(e instanceof Response)return e;throw e;}
 }
 function fileForm(name,bytes){const f=new FormData();f.set("file",new Blob([bytes]),name);return f;}
 const img64={"png": "iVBORw0KGgoAAAANSUhEUgAAAAUAAAAECAIAAADJUWIXAAAAFElEQVR4nGMU8VZmQAJMDKiAEB8AIK0AinYfxRUAAAAASUVORK5CYII=", "jpeg": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAEAAUDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDzWiiiuU8o/9k=", "webp": "UklGRjIAAABXRUJQVlA4ICYAAABwAQCdASoFAAQAAUAmJZACdAFAAAD++HyzBskU3I/xb9o/vbCgAA=="};
@@ -407,4 +409,31 @@ test("repair record edits preserve identity, original creation time and ownershi
   assert.equal((await api(env,"POST",path+"/events",draft,"owner",key)).status,410);
   assert.equal((await api(env,"PATCH",endpoint,{title:"不能复活"},"owner",latest)).status,404);
   assert.deepEqual((await (await api(env,"GET",path)).json()).item.events,[]);
+});
+
+test("identity reservation cleanup and late R2 delivery preserve the exactly committed replacement",async()=>{
+  const {env,native}=setup(),item=await create(env),iid=item.id,path="/api/items/"+iid,route=path+"/attachments?include=relationships";
+  const pdf=Buffer.from("%PDF-1.4\n% delayed synthetic original\n%%EOF\n"),key="13".repeat(16),heads={"Idempotency-Key":key,"If-Match":'"'+item.updated_at+'"',"X-Foliorill-Response":"identity"};
+  const put=env.BUCKET.put.bind(env.BUCKET);let begin,release;const started=new Promise(r=>begin=r),gate=new Promise(r=>release=r);let first=true;
+  env.BUCKET.put=async(k,data,opts)=>{if(first){first=false;begin();await gate;}return put(k,data,opts);};
+  const pending=api(env,"POST",route,fileForm("same.pdf",pdf),"owner",heads);
+  try{
+    await started;
+    const stage=native.prepare("SELECT attachment_id,state FROM item_receipt_uploads u JOIN item_attachments a ON a.id=u.attachment_id WHERE u.item_id=? AND upload_key=?").get(iid,key);
+    assert.equal(stage.state,"staging");assert.equal((await itemDetail(env,"owner",iid,null,true)).attachments.length,0);
+    assert.equal((await api(env,"POST",route,fileForm("same.pdf",pdf),"owner",{"Idempotency-Key":key})).status,409);
+    assert.equal((await api(env,"POST",route,fileForm("same.pdf",pdf),"owner",{...heads,"If-Match":'"2026-01-01T00:00:00.000Z"'})).status,409);
+    // The scheduled cleanup may remove a reservation which never committed.
+    native.prepare("UPDATE item_attachments SET created_at='2000-01-01T00:00:00.000Z' WHERE id=?").run(stage.attachment_id);
+    await drainDeletedAttachments(env);assert.equal(native.prepare("SELECT identity_abandoned AS abandoned FROM item_receipt_uploads WHERE item_id=? AND upload_key=?").get(iid,key).abandoned,1);
+    assert.equal((await api(env,"POST",route,fileForm("same.pdf",pdf),"owner",{"Idempotency-Key":key})).status,409);
+    const resumed=await api(env,"POST",route,fileForm("same.pdf",pdf),"owner",heads);assert.equal(resumed.status,201,await resumed.clone().text());
+    const ack=await resumed.json();assert.notEqual(ack.entry_id,stage.attachment_id);assert.equal(ack.replayed,false);
+    release();const late=await pending;
+    assert.equal(late.status,201,await late.clone().text());assert.deepEqual(await late.json(),{...ack,replayed:true});
+    assert.deepEqual([...env.BUCKET.map.keys()],["receipts/"+ack.entry_id+".bin"]);
+    assert.deepEqual(Buffer.from(await (await api(env,"GET",path+"/attachments/"+ack.entry_id)).arrayBuffer()),pdf);
+    assert.equal(native.prepare("SELECT count(*) AS n FROM item_discard_queue").get().n,0);
+    const current=await itemDetail(env,"owner",iid);assert.equal(current.updated_at,ack.updated_at);assert.equal(current.attachments.length,1);
+  }finally{release();await pending;native.close();}
 });

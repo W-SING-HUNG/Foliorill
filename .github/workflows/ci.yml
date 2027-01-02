@@ -94,6 +94,7 @@ jobs:
           python tests/browser_tablet.py
           python tests/browser_relationships.py
           python tests/browser_actions.py
+          python tests/browser_service_assets.py
 
   webkit:
     name: WebKit tablet and touch journeys
@@ -135,6 +136,7 @@ jobs:
           python tests/browser_folio_stages.py
           python tests/browser_relationships.py
           python tests/browser_actions.py
+          python tests/browser_service_assets.py
 
   worker:
     name: Node 24 · Worker, D1 and R2

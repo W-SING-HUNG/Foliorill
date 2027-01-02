@@ -13,6 +13,33 @@ PROBE="""()=>{const book=document.querySelector('[data-folio-book]');window.shee
  const m=new MutationObserver(records=>{for(const record of records)if(record.target.closest('.folio-sheet-shape')){const d=record.target.getAttribute('d');if(d&&window.sheetFrames.at(-1)!==d)window.sheetFrames.push(d);}});
  m.observe(book,{attributes:true,attributeFilter:['d'],subtree:true});}"""
 
+# Press the visible target exactly once, without waiting for a stable bounding
+# box or using a scripted click. A moving initial fragment scroll can otherwise
+# send a trusted pointer click to a different section of the document.
+def first_visible_press(page, key, touch=False):
+    tab=page.locator('#folio-tab-'+key)
+    page.evaluate("""()=>{window.folioFirstPress=[];for(const name of ['pointerdown','pointerup','click'])document.addEventListener(name,e=>window.folioFirstPress.push({type:name,id:e.target.closest('[data-folio-tab]')?.dataset.folioTab||null,trusted:e.isTrusted,scroll:window.scrollY}),true);}""")
+    deadline=time.monotonic()+8
+    while True:
+        rect=tab.bounding_box()
+        if rect:
+            point=(rect['x']+rect['width']/2,rect['y']+rect['height']/2)
+            if 72<point[1]<page.viewport_size['height']-20:break
+        assert time.monotonic()<deadline,(key,'fragment did not bring the tab into the viewport')
+        page.wait_for_timeout(10)
+    if touch:
+        page.touchscreen.tap(*point)
+    else:
+        page.mouse.move(*point);page.mouse.down()
+        page.wait_for_timeout(80) # ordinary one press, not a retry
+        page.mouse.up()
+    expect(page.locator('#folio-'+key)).to_be_visible()
+    expect(tab).to_have_attribute('aria-selected','true')
+    events=page.evaluate('window.folioFirstPress')
+    assert [e['type'] for e in events]==['pointerdown','pointerup','click'] and all(e['id']==key and e['trusted'] for e in events),(key,events)
+    assert max(e['scroll'] for e in events)-min(e['scroll'] for e in events)<=1,(key,events)
+    return events
+
 def check(browser,origin,artifacts):
     details=[]
     for name,width,height,touch in PROFILES:
@@ -68,9 +95,30 @@ def check(browser,origin,artifacts):
     context=browser.new_context(locale="zh-CN",viewport={'width':390,'height':844},has_touch=True)
     try:
         page=context.new_page();page.route('**/vendor/d3-interpolate-path-*',lambda r:r.abort())
-        page.goto(origin+'/#how');page.locator('#folio-tab-service').click();expect(page.locator('#folio-service')).to_be_visible()
+        page.goto(origin+'/#how',wait_until='domcontentloaded')
+        # The fragment must not continue moving from under the first pointer,
+        # even with the optional path interpolation dependency blocked.
+        assert page.evaluate("getComputedStyle(document.documentElement).scrollBehavior")=='auto'
+        print('PASS: blocked interpolation; first trusted click',json.dumps(first_visible_press(page,'service')),flush=True)
         page.locator('#folio-service .folio-go').click();expect(page).to_have_url(origin+'/demo#service-kit')
         expect(page.locator('#panel-service-kit')).to_be_visible()
+    finally:context.close()
+    context=browser.new_context(locale="en-US",viewport={'width':390,'height':844},is_mobile=True,has_touch=True,reduced_motion='reduce')
+    try:
+        for key in ('dates','handoff','record'):
+            page=context.new_page()
+            page.goto(origin+'/?lang=en#how',wait_until='domcontentloaded')
+            print('PASS: first trusted touch',key,json.dumps(first_visible_press(page,key,True)),flush=True)
+            assert page.evaluate("document.querySelector('[data-folio-book]').getAnimations({subtree:true}).every(a=>a.playState!=='running')")
+            page.close()
+        page=context.new_page()
+        page.goto(origin+'/?lang=en#folio-service')
+        expect(page.locator('#folio-service')).to_be_visible()
+        expect(page.locator('#folio-tab-service')).to_have_attribute('aria-selected','true')
+        page.locator('#folio-tab-service').focus()
+        page.keyboard.press('ArrowRight');expect(page.locator('#folio-handoff')).to_be_visible()
+        page.keyboard.press('Home');expect(page.locator('#folio-record')).to_be_visible()
+        page.keyboard.press('ArrowLeft');expect(page.locator('#folio-handoff')).to_be_visible()
     finally:context.close()
     context=browser.new_context(locale="zh-CN",java_script_enabled=False,viewport={'width':390,'height':844})
     try:
@@ -82,6 +130,10 @@ def check(browser,origin,artifacts):
         tab=page.locator('#folio-tab-dates')
         tab.focus();expect(tab).to_be_focused();page.keyboard.press('Enter')
         expect(page).to_have_url(origin+'/#folio-dates')
+        page.goto(origin+'/#folio-service')
+        expect(page.locator('#folio-service .folio-go')).to_be_visible()
+        page.locator('#folio-tab-handoff').click()
+        expect(page).to_have_url(origin+'/#folio-handoff');expect(page.locator('#folio-handoff .folio-go')).to_be_visible()
     finally:context.close()
     if artifacts:(artifacts/'stages.json').write_text(json.dumps(details,ensure_ascii=False,indent=2))
     print('PASS: three display classes, selectable linked records, SVG interpolation, keyboard, reduced motion, blocked module, no-JavaScript content.')

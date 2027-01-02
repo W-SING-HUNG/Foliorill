@@ -1,1 +1,8 @@
 blank_issues_enabled: true
+contact_links:
+  - name: 使用支持 · Product support
+    url: https://github.com/W-SING-HUNG/Foliorill/blob/main/SUPPORT.md
+    about: 查找安装、部署与恢复说明。 Find guides for setup, deployment and recovery.
+  - name: 私密安全报告 · Security reporting
+    url: https://github.com/W-SING-HUNG/Foliorill/blob/main/SECURITY.md
+    about: 在报告涉及安全或私人资料的问题前查看私密渠道。 Check the private reporting options first.

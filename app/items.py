@@ -23,7 +23,7 @@ from urllib.parse import quote
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from starlette.background import BackgroundTask
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -576,7 +576,7 @@ def _touch(db, item_id):
 
 
 @router.get("")
-def list_items(user=Depends(require_user),include:str|None=None):
+def list_items(user=Depends(require_user),include:str|None=None,if_none_match:str|None=Header(None)):
     with closing(connection()) as db, db:
         db.execute("BEGIN")
         # Keep list responses bounded regardless of long private notes or service history.
@@ -590,7 +590,20 @@ def list_items(user=Depends(require_user),include:str|None=None):
             (SELECT count(*) FROM item_events e WHERE e.item_id=i.id) AS event_count,
             (SELECT count(*) FROM item_attachments a WHERE a.item_id=i.id) AS attachment_count"""+action_fields+"""
             FROM items i WHERE i.owner_id=? ORDER BY i.updated_at DESC,i.id""",(user["id"],))
-        return {"items":[dict(r) for r in rows],"capabilities":{"archive_status":True,"restore_empty":True,"attachment_idempotency":True,"creation_idempotency":True,"event_idempotency":True,"pass_idempotency":True,"serial_lookup":True,"material_lookup":True,"compact_restore_receipts":True,"event_attachment_links":True,"restore_identity_receipts":True,"item_actions":True,"restore_action_identities":True,"archive_value_preservation":True}}
+        payload={"items":[dict(r) for r in rows],"capabilities":{"archive_status":True,"restore_empty":True,"attachment_idempotency":True,"creation_idempotency":True,"event_idempotency":True,"pass_idempotency":True,"serial_lookup":True,"material_lookup":True,"compact_restore_receipts":True,"event_attachment_links":True,"restore_identity_receipts":True,"item_actions":True,"restore_action_identities":True,"archive_value_preservation":True}}
+    # Validate the exact summary snapshot after authentication; clocks alone do
+    # not cover relationship counts, capability changes or removals.
+    response=JSONResponse(payload,headers={"Cache-Control":"private, no-store"})
+    scope="actions" if _with_actions(include) else "items"
+    digest=hashlib.sha256((user["id"]+"\0"+scope+"\0").encode())
+    digest.update(response.body)
+    tag='"fc1-native-'+digest.hexdigest()+'"'
+    response.headers["ETag"]=tag
+    condition=if_none_match or ""
+    if condition.strip()=="*" or any(token.strip().removeprefix("W/")==tag for token in condition.split(",")):
+        return Response(status_code=304,headers={"Cache-Control":"private, no-store","ETag":tag})
+    return response
+
 
 
 class SerialLookup(BaseModel):

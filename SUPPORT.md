@@ -1,11 +1,29 @@
-# 使用支持 / Support
+# 使用支持 · Support
 
-- 首次使用：阅读 [项目说明](README.md)。
-- 自行部署：阅读 [部署、容量与备份](docs/deployment.md)。
-- 账户、密码及恢复：阅读 [账户说明](docs/accounts.md)。
-- 软件行为有误或提出产品建议：通过仓库 Issues 的相应模板提交。
-- 安全漏洞与可能涉及个人资料的问题：请采用 [安全报告方式](SECURITY.md)。
+## 按问题找入口
 
-For setup and common workflows, see the [English quickstart](docs/quickstart.en.md). Use the repository issue forms for reproducible bugs and feature suggestions, and the [security policy](SECURITY.md) for private vulnerability reports.
+| 想做什么 | 从这里开始 |
+| --- | --- |
+| 第一次使用物续笺 | [了解产品并在本机启动](README.md) |
+| 管理登录、设备或恢复密钥 | [账户与恢复](docs/accounts.md) |
+| 自行部署、迁移或恢复备份 | [部署与备份](docs/deployment.md) |
+| 遇到可复现的问题 | [提交问题反馈](https://github.com/W-SING-HUNG/Foliorill/issues/new?template=bug_report.yml) |
+| 提出一个使用需求 | [提交功能建议](https://github.com/W-SING-HUNG/Foliorill/issues/new?template=feature_request.yml) |
 
-公开问题和支持材料请使用虚构物品、合成凭证，或去除身份、登录与私人资料的复现过程。
+**涉及私人资料或安全漏洞？** 请先看[私密报告方式](SECURITY.md)。普通问题公开可见，请用虚构物品或已脱敏的截图说明现象。
+
+## Get help
+
+| I want to… | Start here |
+| --- | --- |
+| Run Foliorill for the first time | [English quickstart](docs/quickstart.en.md) |
+| Learn how accounts and recovery work | [Recover access](#recover-access) |
+| Deploy, migrate or restore a backup | [Deployment and backup](docs/deployment.en.md) |
+| Report a reproducible problem | [Open a bug report](https://github.com/W-SING-HUNG/Foliorill/issues/new?template=bug_report.yml) |
+| Suggest a change to a workflow | [Open a feature request](https://github.com/W-SING-HUNG/Foliorill/issues/new?template=feature_request.yml) |
+
+**Reporting a security or privacy issue?** Use the [security policy](SECURITY.md) to find the private reporting route. Ordinary issues are public; use sample items or redacted screenshots.
+
+### Recover access
+
+On the sign-in page, choose **Forgot password?** Enter the email for this installation and your recovery key. Email codes are also available if your installation offers email recovery and you have verified that address. After a successful reset, save the new recovery key and sign in again; previous sessions are signed out.

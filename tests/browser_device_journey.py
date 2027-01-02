@@ -244,7 +244,7 @@ def device(browser, origin, profile, directory):
             files=[n for n in z.namelist() if n.startswith('files/')]
             assert len(files)==1 and z.read(files[0])==image_bytes
             assert '镜头对焦时偶尔卡顿。' in z.read('request.txt').decode()
-            assert copied==z.read('request.txt').decode()
+            assert z.read('request.txt') == copied.encode('utf-8-sig')
         if profile=='tablet':
             assert page.viewport_size['width']==507
             bounds(page,'tablet-split-proof-download')

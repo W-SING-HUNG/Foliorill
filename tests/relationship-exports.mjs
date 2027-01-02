@@ -25,7 +25,7 @@ export async function verifyRelationshipExports(owner,other){
       JSON.stringify({fixture,event_ids,file_ids,lang,...extra})],{input:bytes});
   };
   for(const lang of ["en","zh-CN"]){
-    for(const [es,fs] of [[[e[1],e[0]],[d[1],d[3],d[0]]],[[e[0]],[d[3]]],[[e[1]],[d[2]]],[[],[d[1]]],[[e[0]],[]]]){
+    for(const [es,fs] of [[[e[1],e[0]],[d[1],d[3],d[0]]],[[e[0]],[d[3]]],[[e[1]],[d[2]]],[[],[d[1],d[0]]],[[],[d[1]]],[[e[0]],[]]]){
       await check(await packet(es,fs,lang,{include_relationships:true}),es,fs,lang);
       await check(await packet(es,fs,lang),es,fs,lang,{enabled:false});
     }

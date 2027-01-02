@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import zipfile
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from uuid import uuid4
 from urllib.parse import urlsplit,parse_qs
@@ -69,6 +70,117 @@ def check_font_fallbacks(page, check, scope):
     check(page)
 
 
+def check_sheet_identity(page, offline=False):
+    """Reflow whole document identities without splitting the brand or obscuring a date."""
+    groups=[("main>header","strong")] if offline else [(".case-paper-cap",".case-logotype"),(".case-paper-foot","span:first-child"),(".case-document-title","strong")]
+    result=page.evaluate("""groups=>{
+      const issues=[];let checked=0;
+      const textRects=element=>{
+        const rectangles=[],walker=document.createTreeWalker(element,NodeFilter.SHOW_TEXT);
+        while(walker.nextNode()){
+          const n=walker.currentNode;if(!n.textContent.trim())continue;
+          const range=document.createRange();range.selectNodeContents(n);
+          rectangles.push(...Array.from(range.getClientRects()).filter(x=>x.width>1&&x.height>1));
+        }
+        return rectangles;
+      };
+      for(const [selector,brandSelector] of groups){
+        const group=document.querySelector(selector);
+        if(!group?.getClientRects().length)continue;
+        const brand=group.querySelector(brandSelector);
+        if(!brand?.getClientRects().length)continue;
+        checked++;
+        const r=group.getBoundingClientRect(),parts=[...group.children].map(e=>e.getBoundingClientRect());
+        const lines=new Set(textRects(brand).map(b=>Math.round(b.top)));
+        if(lines.size!==1)issues.push(['brand split',selector,brand.textContent,[...lines]]);
+        if(group.scrollWidth>group.clientWidth+1)issues.push(['overflow',selector,group.scrollWidth,group.clientWidth]);
+        for(const b of [...parts,...textRects(group)])if(b.left<r.left-1.5||b.right>r.right+1.5||
+          b.top<r.top-1.5||b.bottom>r.bottom+1.5)issues.push(['outside',selector,b.left,b.top,b.right,b.bottom]);
+        for(let i=0;i<parts.length;i++)for(let j=i+1;j<parts.length;j++){
+          const [a,b]=[parts[i],parts[j]];
+          if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&
+             Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)issues.push(['overlap',selector]);
+        }
+      }
+      return {checked,issues};
+    }""",groups)
+    assert not result["issues"],result
+    if offline:assert result["checked"]==1,result
+
+    # Measure the date substring, not its line of prose: a localized label
+    # may wrap independently but one civil date must remain a single unit.
+    dates=page.evaluate(r"""offline=>{
+      const issues=[], checked=[];
+      const selectors=offline?['main>header>p:last-child','main dl dd','main section>ol>li']:
+        ['.case-paper-foot>span:last-child','.case-facts [data-sheet-key="fields:purchased_on"] dd',
+         '.case-facts [data-sheet-key="fields:warranty_until"] dd','.case-facts [data-sheet-key="fields:return_until"] dd',
+         '.case-doc-section li[data-sheet-key^="event_ids:"]>small'];
+      for(const selector of selectors)for(const owner of document.querySelectorAll(selector)){
+        if(!owner.getClientRects().length)continue;
+        const walker=document.createTreeWalker(owner,NodeFilter.SHOW_TEXT);
+        while(walker.nextNode()){
+          const n=walker.currentNode;
+          // For a history row only the leading date is generated; its title is user content.
+          if(offline&&owner.matches('li')&&n!==owner.firstChild)continue;
+          for(const m of n.textContent.matchAll(/\b\d{4}-\d{2}-\d{2}\b/g)){
+            if(offline&&owner.matches('li')&&m.index!==0)continue;
+            if(offline&&owner.matches('dd')&&n.textContent.trim()!==m[0])continue;
+            const range=document.createRange();range.setStart(n,m.index);range.setEnd(n,m.index+m[0].length);
+            const rs=Array.from(range.getClientRects()).filter(r=>r.width>1&&r.height>1);
+            const lines=new Set(rs.map(r=>Math.round(r.top))),b=owner.getBoundingClientRect();
+            checked.push(selector);
+            if(lines.size!==1||rs.some(r=>r.left<b.left-1.5||r.right>b.right+1.5))
+              issues.push([selector,m[0],[...lines],b.width]);
+          }
+        }
+      }
+      const stamp=document.querySelector(selectors[0]);
+      if(stamp?.getClientRects().length&&!checked.includes(selectors[0]))
+        issues.push(['missing prepared date',stamp.textContent]);
+      return {checked,issues};
+    }""",offline)
+    assert not dates["issues"],dates
+
+
+def check_sheet_facts(page, offline=False):
+    """A date must stay readable, while long user data may wrap normally."""
+    selector="main dl>div" if offline else ".case-facts>div"
+    result=page.evaluate(r"""selector=>{
+      const issues=[];let checked=0,dates=0;
+      for(const row of document.querySelectorAll(selector)){
+        if(!row.getClientRects().length)continue;
+        checked++;
+        const r=row.getBoundingClientRect(),label=row.querySelector('dt'),value=row.querySelector('dd');
+        const a=label.getBoundingClientRect(),b=value.getBoundingClientRect();
+        if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&
+           Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)issues.push(['overlap',label.textContent]);
+        if(row.scrollWidth>row.clientWidth+1)issues.push(['overflow',label.textContent,row.scrollWidth,row.clientWidth]);
+        for(const node of [label,value]){
+          const walk=document.createTreeWalker(node,NodeFilter.SHOW_TEXT),bounds=[];
+          while(walk.nextNode()){
+            const text=walk.currentNode;if(!text.textContent.trim())continue;
+            // pre-wrap can hang an invisible trailing space past a line.
+            // Measure actual non-whitespace runs, not that unpainted advance.
+            for(const match of text.textContent.matchAll(/\S+/gu)){
+              const range=document.createRange();range.setStart(text,match.index);range.setEnd(text,match.index+match[0].length);
+              bounds.push(...Array.from(range.getClientRects()).filter(q=>q.width>1&&q.height>1));
+            }
+          }
+          for(const rect of bounds)if(rect.left<r.left-1.5||rect.right>r.right+1.5||
+             rect.top<r.top-1.5||rect.bottom>r.bottom+1.5)issues.push(['outside',node.textContent,rect.width,r.width]);
+          if(node===value && /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/.test(value.textContent.trim())){
+            dates++;
+            const lines=new Set(bounds.map(x=>Math.round(x.top)));
+            if(lines.size!==1)issues.push(['split date',value.textContent,[...lines],b.width]);
+          }
+        }
+      }
+      return {checked,dates,issues};
+    }""",selector)
+    assert not result["issues"],result
+    if offline:assert result["checked"]>0 and result["dates"]>0,result
+
+
 def check_case_controls(page):
     """Check complete purpose, document and output groups at the current text size."""
     check_local_text(page,".case-purpose label,.case-purpose span,.case-file-choice,.case-peek,.case-peek span,.case-tools .btn,.case-language label,.case-language select,.case-language small")
@@ -95,6 +207,8 @@ def check_case_controls(page):
       return out;
     }""")
     assert not issues,issues
+    check_sheet_identity(page)
+    check_sheet_facts(page)
 
 
 def check_handoff_fields(page):
@@ -285,7 +399,7 @@ def run(browser, origin, width, height=900):
         copied=page.evaluate("window.copiedPacket")
         with page.expect_download() as download:page.locator('[data-case=download]').click()
         with zipfile.ZipFile(download.value.path()) as z:
-            assert z.read("request.txt").decode()==copied
+            assert z.read("request.txt") == copied.encode("utf-8-sig")
             exported=z.read("index.html").decode()
             assert '<html lang="en">' in exported and "Service packet" in exported and "Requested resolution" in exported
             assert draft in copied and "已复核 04 / Reviewed" in copied
@@ -296,11 +410,43 @@ def run(browser, origin, width, height=900):
             originals=[n for n in z.namelist() if n.startswith("files/")]
             assert len(originals)==1 and z.read(originals[0])==a
             assert "PRIVATE" not in copied and "PRIVATE" not in exported
+            # Open the actual downloaded sheet without the application or a
+            # network connection. The two engines differ in their file://
+            # handling under simulated offline mode; cancel and reject any
+            # HTTP(S) request in both, while permitting local file reads.
+            with TemporaryDirectory(prefix='foliorill-offline-sheet-') as destination:
+                z.extractall(destination)
+                with browser.new_context(viewport={"width":width,"height":height},has_touch=touch,is_mobile=touch,reduced_motion="reduce") as offline:
+                    network=[]
+                    def stop_remote(route):
+                        if route.request.url.startswith(("http://","https://")):
+                            network.append(route.request.url);route.abort()
+                        else:route.continue_()
+                    offline.route("**/*",stop_remote)
+                    local=offline.new_page()
+                    local.goto((Path(destination)/'index.html').as_uri())
+                    expect(local.locator('main>header strong')).to_have_text("FOLIORILL")
+                    for scale in (100,200):
+                        set_text_scale(local,scale)
+                        assert local.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+                        check_sheet_identity(local,offline=True)
+                        check_sheet_facts(local,offline=True)
+                    local.emulate_media(media="print")
+                    check_sheet_identity(local,offline=True)
+                    check_sheet_facts(local,offline=True)
+                    local.emulate_media(media="screen")
+                    assert not network,network
         set_text_scale(page,100)
         page.emulate_media(media="print")
         expect(page.locator("#case-output-language")).not_to_be_visible()
         expect(page.locator("#case-paper")).to_be_visible()
         expect(page.locator("#case-paper")).to_contain_text("Service packet")
+        check_sheet_identity(page)
+        check_sheet_facts(page)
+        set_text_scale(page,200)
+        check_sheet_identity(page)
+        check_sheet_facts(page)
+        set_text_scale(page,100)
         page.emulate_media(media="screen")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
         if width<800:page.locator('.case-small-nav [data-view-to=edit]').click()
@@ -369,7 +515,7 @@ def run(browser, origin, width, height=900):
             expect(viewing.locator("#name")).to_have_text(stored["name"])
             assert not view_errors,view_errors
         finally:visitor.close()
-        print(f"PASS {width}×{height}: independent packet language, draft and update preserved, handoff snapshot unchanged",flush=True)
+        print(f"PASS {width}×{height}: independent packet language, draft and update preserved, handoff snapshot unchanged; intact sheet identity, short purpose and dates in live, offline and print views; generated footer date verified",flush=True)
     finally:owner.close()
 
 

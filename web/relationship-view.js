@@ -231,7 +231,6 @@ export async function checkLinkedPdf(item,id,api,active,signal){
   setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 export function selectedRelationships(events,files){
-  const numbers=new Map(files.map((f,index)=>[f.id,String(index+1).padStart(2,"0")]));
   const byEvent=new Map(events.map(event=>[event.id,files.filter(file=>idsOf(event).includes(file.id))]));
-  return {numbers,byEvent,has:[...byEvent.values()].some(list=>list.length)};
+  return {byEvent,has:[...byEvent.values()].some(list=>list.length)};
 }

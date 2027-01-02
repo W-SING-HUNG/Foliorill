@@ -63,7 +63,7 @@ def main():
         scratch = Path(folder)
         project = scratch / '新建 软件目录'
         project.mkdir()
-        for name in ('app', 'web'):
+        for name in ('app', 'web', 'locales'):
             shutil.copytree(ROOT / name, project / name, ignore=shutil.ignore_patterns('__pycache__'))
         (project / 'scripts').mkdir()
         for name in ('start.py', 'doctor.py'):

@@ -109,12 +109,13 @@ def _documents(name, selection, pairs, events, entries, links):
             event_html.append("<li>"+e(line)+linked_block(related,selection.lang)+"</li>")
         section(t("records"), "<ol>" + "".join(event_html) + "</ol>", event_text)
     if entries:
-        section(t("files"), ('<ul class="packet-files">' if links else "<ul>") + "".join("<li>"+document_link(f,bool(links))+"</li>" for f in entries) + "</ul>",
-                [f["label"] if links else f["name"] for f in entries])
+        numbered = bool(links) or len(entries) > 1
+        section(t("files"), '<ul class="packet-files">' + "".join("<li>"+document_link(f,numbered)+"</li>" for f in entries) + "</ul>",
+                [f["label"] if numbered else f["name"] for f in entries])
     replacements={"date":e(stamp),"name":e(name),"purpose":e(purpose),"sections":"".join(sections),"lang":e(selection.lang),"pageTitle":e(t("pageTitle")),"brand":"" if selection.lang=="en" else e(t("brand")),"packetTitle":e(t("title"))}
     html = re.sub(r"\{\{(date|name|purpose|sections|lang|pageTitle|brand|packetTitle)\}\}", lambda m: replacements[m[1]], LAYOUT["html"])
-    if links:
-        html=html.replace("</style>",LAYOUT["linked_css"]+"</style>",1)
+    if entries:
+        html=html.replace("</style>",LAYOUT["files_css"]+"</style>",1)
     return html, "\n".join(lines)+"\n"
 
 
@@ -156,7 +157,7 @@ def service_kit(item_id: str, selection: Selection, user=Depends(require_user)):
             handle = tempfile.TemporaryFile(mode="w+b")
             with zipfile.ZipFile(handle,"w",compression=zipfile.ZIP_STORED) as archive:
                 archive.writestr("index.html",html)
-                archive.writestr("request.txt",plain)
+                archive.writestr("request.txt",plain.encode("utf-8-sig"))
                 for path,_,source,f in docs:
                     with archive.open(path,"w") as member:
                         items.copy_original(source,member,f["size"],f["content_sha256"])

@@ -97,7 +97,7 @@ def run(browser, origin: str) -> None:
             page.locator('[data-case="download"]').click()
         with zipfile.ZipFile(d.value.path()) as z:
             text=z.read("request.txt").decode()
-            assert text == copy, (text,copy)
+            assert z.read("request.txt") == copy.encode("utf-8-sig"), (text,copy)
             for phrase in exclude:
                 assert phrase not in text
                 assert phrase not in z.read("index.html").decode()

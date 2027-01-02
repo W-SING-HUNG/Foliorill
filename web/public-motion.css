@@ -1,6 +1,9 @@
 /* Public experience: tactile paper, deliberate transitions, stable reading geometry. */
 :root{--folio-ease:cubic-bezier(.2,.8,.2,1);--folio-ink:#192725;--folio-green:#1a4f47;--folio-deep:#113d36;--folio-lime:#d9ee92}
-html{scroll-behavior:smooth}
+/* Keep fragment navigation, history restoration and keyboard focus immediate.
+   An in-flight viewport scroll can move a visible link before a first tap
+   reaches it. Deliberate in-app transitions request smooth scrolling locally. */
+html{scroll-behavior:auto}
 .nav-inner nav a,.footer a,.text-link,.guide-demo-link,.guide-text-link{transition:color 120ms var(--folio-ease),background 160ms var(--folio-ease)}
 .nav-inner .nav-cta,.primary-link,.small-solid,.full-export,.quiet-btn,.next-view,.circle-link{transition:background 160ms var(--folio-ease),box-shadow 220ms var(--folio-ease),color 150ms var(--folio-ease)}
 .primary-link:hover,.nav-inner .nav-cta:hover{box-shadow:0 7px 16px -8px #123d3695}

@@ -73,7 +73,7 @@ The health endpoint checks required tables and storage configuration; it returns
 
 ### Native reverse proxy example: Caddy
 
-If Caddy receives visitors' HTTPS requests directly, without another proxy in front, use the supplied [Caddy configuration example](../deploy/Caddyfile.example). It puts the application's loopback port behind Caddy, uses Caddy's default trusted-forwarding-header rules and filters request objects from runtime logs. The application still applies its individual upload-size limit. The example does not enable access logs or distribute a Caddy binary.
+If Caddy receives visitors' HTTPS requests directly, without another proxy in front, use the supplied [Caddy configuration example](../deploy/Caddyfile.example). It puts the application's loopback port behind Caddy, uses Caddy's default trusted-forwarding-header rules and filters request objects from runtime logs. The application still applies its individual upload-size limit. The example compresses public scripts, styles, JSON presentation resources and SVGs for compatible clients. Account pages, API replies and original documents are outside this rule. It does not enable access logs or distribute a Caddy binary.
 
 Follow the [official Caddy installation documentation](https://caddyserver.com/docs/install) to install Caddy on the host. Check domain DNS, the ports required for TLS and the background application service. Set `FOLIORILL_DOMAIN` to a domain you operate and use the same `FOLIORILL_PORT` for the proxy and application. The example `Caddyfile` is a complete standalone configuration; merge the site block and global logging configuration carefully into any existing Caddyfile, without duplicating global sections.
 
@@ -199,8 +199,8 @@ Keep the original data volume before switching. Stop the primary service complet
 
 The same pages can be hosted on Cloudflare Workers with a D1 binding named `DB` and a private R2 bucket binding named `BUCKET`. Create a separate empty database and private bucket for a new installation, back up existing resources, and use your own account and quotas. The source contains no resource IDs or deployment tokens.
 
-1. Install Node.js 24 and locked development dependencies with `npm ci`. Copy `deploy/wrangler.example.jsonc` to the project root as `wrangler.jsonc`, replacing the database name and actual ID, bucket name and Worker name.
-2. Run `python scripts/build-locales.py --check`, `npm run check:motion`, `npm run build:worker` and `npm run test:runtime`. These verify language resources and the distributed motion module, bundle the same web resources into the Worker, and exercise real local Worker-runtime operations with isolated D1 and R2 bindings.
+1. Install Node.js 24 and Python 3.12 on the build machine. From the repository root, install the locked Node dependencies with `npm ci`. The deployed Worker does not run Python. Copy `deploy/wrangler.example.jsonc` to the project root as `wrangler.jsonc`, replacing the database name and actual ID, bucket name and Worker name.
+2. Run `python scripts/build-locales.py --check`, `npm run check:motion`, `npm run check:shapes`, `npm run build:worker` and `npm run test:runtime`. These verify language resources, motion code and the shape module, bundle the same web resources into the Worker, and exercise real local Worker-runtime operations with isolated D1 and R2 bindings.
 3. Wrangler is an optional deployment tool. The commands use the official [version 4.176.1](https://github.com/cloudflare/workers-sdk/releases/tag/wrangler@4.176.1) from the npm package registry without changing this project's lock file:
 
    ```bash

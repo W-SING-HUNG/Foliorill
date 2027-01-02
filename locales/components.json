@@ -71,6 +71,34 @@
     "zh-CN": "{name}：{reason}",
     "en": "{name}: {reason}"
   },
+  "intake.matchBadge": {
+    "zh-CN": "内容已核对",
+    "en": "Exact match"
+  },
+  "intake.matchChoose": {
+    "zh-CN": "核对本机文件",
+    "en": "Match a local file"
+  },
+  "intake.matchFound": {
+    "zh-CN": "内容与所选 #{number} 一致。",
+    "en": "Matches selection #{number}."
+  },
+  "intake.matchFoundMultiple": {
+    "zh-CN": "内容与所选 {numbers} 均一致。",
+    "en": "Matches all of these selections: {numbers}."
+  },
+  "intake.matchHelp": {
+    "zh-CN": "按原件内容核对，不改变本次选择。",
+    "en": "Check against a local original without changing your selection."
+  },
+  "intake.matchNone": {
+    "zh-CN": "同名文件中没有内容一致的原件。",
+    "en": "No exact match among the same-name files."
+  },
+  "intake.matchUnreadable": {
+    "zh-CN": "无法读取这份文件，请重新选择原件。",
+    "en": "Could not read this file. Select the original again."
+  },
   "intake.multi": {
     "zh-CN": "支持多选和追加",
     "en": "Select or add multiple files"
@@ -119,6 +147,10 @@
     "zh-CN": "移除所选文件：{name}",
     "en": "Remove selected file: {name}"
   },
+  "intake.removeNumbered": {
+    "zh-CN": "移除所选 #{number}：{name}",
+    "en": "Remove selection #{number}: {name}"
+  },
   "intake.removed": {
     "zh-CN": "已移除",
     "en": "Removed"
@@ -139,6 +171,10 @@
     "zh-CN": "请核对列表中的文件；已保存的不会重复提交。",
     "en": "Review the files in this list. Files already saved will not be sent again."
   },
+  "intake.sameName": {
+    "zh-CN": "入档后同名",
+    "en": "Same saved filename"
+  },
   "intake.save": {
     "zh-CN": "保存文件",
     "en": "Save files"
@@ -155,6 +191,10 @@
     "zh-CN": "已保存 {count} 份。",
     "en": "Saved {count} files."
   },
+  "intake.savedFilename": {
+    "zh-CN": "入档名：{name}",
+    "en": "Saved as: {name}"
+  },
   "intake.saving": {
     "zh-CN": "保存中",
     "en": "Saving"
@@ -166,6 +206,10 @@
   "intake.selected": {
     "zh-CN": "所选文件",
     "en": "Selected files"
+  },
+  "intake.selectionNumber": {
+    "zh-CN": "所选 #{number}",
+    "en": "Selection #{number}"
   },
   "intake.tooLarge": {
     "zh-CN": "超过 12 MiB",

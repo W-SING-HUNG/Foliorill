@@ -57,10 +57,13 @@ function documents(name,s,pairs,events,entries,links){
     }
     section(t("records"),"<ol>"+html.join("")+"</ol>",text);
   }
-  if(entries.length)section(t("files"),(links.size?'<ul class="packet-files">':"<ul>")+entries.map(f=>"<li>"+documentLink(f,links.size>0)+"</li>").join("")+"</ul>",
-    entries.map(f=>links.size?f.label:f.name));
+  if(entries.length){
+    const numbered=links.size>0||entries.length>1;
+    section(t("files"),'<ul class="packet-files">'+entries.map(f=>"<li>"+documentLink(f,numbered)+"</li>").join("")+"</ul>",
+      entries.map(f=>numbered?f.label:f.name));
+  }
   const substitutions={date:esc(date),name:esc(name),purpose:esc(purpose),sections:sections.join(""),lang:esc(s.lang),pageTitle:esc(t("pageTitle")),brand:s.lang==="en"?"":esc(t("brand")),packetTitle:esc(t("title"))};
-  const template=links.size?layout.html.replace("</style>",layout.linked_css+"</style>"):layout.html;
+  const template=entries.length?layout.html.replace("</style>",layout.files_css+"</style>"):layout.html;
   return {html:template.replace(/\{\{(date|name|purpose|sections|lang|pageTitle|brand|packetTitle)\}\}/g,(_,k)=>substitutions[k]),plain:lines.join("\n")+"\n"};
 }
 export async function serviceKit(req,env,iid,uid,safeLeaf){
@@ -91,7 +94,7 @@ export async function serviceKit(req,env,iid,uid,safeLeaf){
   for(const f of files)await checkOriginalHead(env,f);
   const refs=documentRefs(files,s.lang),links=selectedLinks(edges?.results||[],refs);
   const {html,plain}=documents(row.name,s,pairs,events,refs,links);
-  const entries=[{name:"index.html",read:()=>html},{name:"request.txt",read:()=>plain},...files.map(f=>({
+  const entries=[{name:"index.html",read:()=>html},{name:"request.txt",read:()=>"\uFEFF"+plain},...files.map(f=>({
     name:f.path,expectedSize:f.size,read:()=>readOriginal(env,f)
   }))];
   return new Response(zipStream(entries),{headers:{"Content-Type":"application/zip","Content-Language":s.lang,"Content-Disposition":'attachment; filename="Foliorill-service-kit.zip"',"Cache-Control":"private, no-store"}});

@@ -112,6 +112,7 @@ docs/releases/v2.0.0.md
 docs/releases/v2.0.1.md
 docs/releases/v2.1.0.md
 docs/releases/v2.2.0.md
+docs/releases/v2.3.0.md
 edge/actions.mjs
 edge/archive.mjs
 edge/auth.mjs
@@ -174,6 +175,7 @@ tests/action-export-privacy.mjs
 tests/action_export_privacy_checks.py
 tests/archive-value-runtime.mjs
 tests/backup-format.test.mjs
+tests/benchmark_collection_refresh.py
 tests/browser_actions.py
 tests/browser_backup.py
 tests/browser_backup_privacy.py
@@ -219,6 +221,7 @@ tests/browser_recovery_privacy.py
 tests/browser_relationships.py
 tests/browser_review_guards.py
 tests/browser_serial_lookup.py
+tests/browser_service_assets.py
 tests/browser_service_kit.py
 tests/browser_service_privacy.py
 tests/browser_service_refresh.py

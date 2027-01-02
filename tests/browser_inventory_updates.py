@@ -19,6 +19,16 @@ def check(browser,origin):
             proof=make('设备 有凭证');post('/api/items/'+proof['id']+'/attachments',multipart={'file':{'name':'票据.pdf','mimeType':'application/pdf','buffer':PDF}})
             ref=make('共享 初始物品')
             for n in range(22):make(f'归集设备 {n:02}',warranty_until=(date.today()+timedelta(days=22)).isoformat())
+            # WebKit's network inspector can report the old cached 200 even
+            # when the page received 304. Observe the untouched, real response
+            # until deliberately simulating a legacy proxy that strips its tag.
+            page.add_init_script("""window.inventoryReads=[];const originalFetch=window.fetch;
+                window.fetch=async function(url,opts){const r=await originalFetch.call(this,url,opts);
+                if(url!=='/api/items')return r;
+                window.inventoryReads.push([r.status,r.headers.get('etag'),opts.headers['If-None-Match']||null]);
+                if(!window.omitInventoryTag)return r;
+                const h=new Headers(r.headers);h.delete('ETag');
+                return new Response(r.status===304?null:r.body,{status:r.status,headers:h});};""")
             page.goto(origin+'/app');expect(page.locator('.item-card')).to_have_count(24)
             def focus_return():
                 other.bring_to_front();page.bring_to_front()
@@ -26,6 +36,24 @@ def check(browser,origin):
                 # Dispatch the actual foreground notification, never call the app's private functions.
                 page.evaluate("window.dispatchEvent(new Event('focus'))")
             def count(n):expect(page.locator('#results .group-heading')).to_contain_text(f'{n} 件')
+            def verify_focus():
+                # The independent action summary starts only after this foreground
+                # collection read has been accepted and processed by the page.
+                with page.expect_request(lambda r:r.url.startswith(origin+'/api/items/next-actions?')):
+                    with page.expect_response(lambda r:r.url==origin+'/api/items') as listing:
+                        page.evaluate("window.dispatchEvent(new Event('focus'))")
+                return listing.value
+            verify_focus();status,etag,sent=page.evaluate('window.inventoryReads.at(-1)')
+            assert status==304 and etag and etag==sent,(width,status,etag,sent)
+            # A proxy that drops a validator must cause one complete recovery
+            # read. An older deployment returning no tags remains usable.
+            page.evaluate('window.omitInventoryTag=true;window.inventoryReads.length=0')
+            verify_focus()
+            seen=page.evaluate('window.inventoryReads')
+            assert len(seen)==2 and seen[0][0]==304 and seen[0][2] and seen[1][0]==200 and seen[1][2] is None,(width,seen)
+            verify_focus();latest=page.evaluate('window.inventoryReads.at(-1)')
+            assert latest[0]==200 and latest[2] is None,(width,latest)
+            page.evaluate('window.omitInventoryTag=false');count(24)
             # A tab normally returns without a focused control; no keyboard
             # interaction should be required for an automatic refresh.
             page.evaluate('document.activeElement?.blur()');make('无焦点新增');focus_return();count(25)

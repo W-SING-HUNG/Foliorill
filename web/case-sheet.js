@@ -22,6 +22,12 @@ const h=(key,args={},language=locale())=>html(t(key,args,language));
 const quantity=(key,count)=>t(key+(count===1?".one":""),{count});
 const included = (value) => value != null && String(value).trim() !== "";
 const date = (value) => String(value || "").slice(0, 10);
+const dateFields = new Set(["purchased_on", "warranty_until", "return_until"]);
+const sheetDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value)
+  ? '<time class="case-civil-date" datetime="'+html(value)+'">'+html(value)+'</time>'
+  : html(value);
+const sheetDateLine = (value, language) =>
+  h("service.document.date", {date:"{date}"}, language).replace("{date}", () => sheetDate(value));
 const today = () => {
   const when = new Date();
   return [
@@ -32,7 +38,7 @@ const today = () => {
 };
 const labelFor = (item, key) => {
   if (!included(item[key])) return "";
-  if (["purchased_on", "warranty_until", "return_until"].includes(key))
+  if (dateFields.has(key))
     return date(item[key]);
   if (key === "price") {
     return String(item.price) + " " + (item.currency || "CNY");
@@ -44,7 +50,7 @@ const labelFor = (item, key) => {
 const editorDate=value=>region()==="zh-CN"?date(value):formatCivilDate(date(value),date(value));
 const editorLabelFor=(item,key)=>{
   if(!included(item[key]))return "";
-  if(["purchased_on","warranty_until","return_until"].includes(key))return editorDate(item[key]);
+  if(dateFields.has(key))return editorDate(item[key]);
   if(key==="price"&&region()!=="zh-CN")return formatAmount(item.price,item.currency||"CNY",{currencyDisplay:"code"});
   return labelFor(item,key);
 };
@@ -120,12 +126,17 @@ function selection(item, state, language=outputLanguage(state)) {
   const files = (item.attachments || []).filter((f) =>
     state.attachment_ids.has(f.id),
   );
-  return { keys, facts, events, files, relations:state.relationships?selectedRelationships(events,files):null };
+  const relations=state.relationships?selectedRelationships(events,files):null;
+  // Numbers identify files inside this packet only, in the same order as its ZIP members.
+  const numbered=files.length>1||Boolean(relations?.has);
+  const references=new Map(files.map((file,index)=>[file.id,numbered?
+    t("documents.report.file_ref",{number:String(index+1).padStart(2,"0"),name:file.name},language):file.name]));
+  return {keys,facts,events,files,relations,references,numbered};
 }
 function asText(item, state) {
   const language=outputLanguage(state);
-  const { facts, events, files, relations } = selection(item, state,language);
-  const reference=file=>relations?.has?t("documents.report.file_ref",{number:relations.numbers.get(file.id),name:file.name},language):file.name;
+  const { facts, events, files, relations, references } = selection(item, state,language);
+  const reference=file=>references.get(file.id);
   return (
     [
       t("service.document.titlePurpose",{purpose:purposeLabel(state.purpose,language)},language),
@@ -151,8 +162,8 @@ function asText(item, state) {
 }
 function sheet(item, state) {
   const language=outputLanguage(state);
-  const { keys, facts, events, files, relations } = selection(item, state,language);
-  const reference=file=>relations?.has?t("documents.report.file_ref",{number:relations.numbers.get(file.id),name:file.name},language):file.name;
+  const { keys, facts, events, files, relations, references, numbered } = selection(item, state,language);
+  const reference=file=>references.get(file.id);
   return (
     '<div class="case-paper-cap"><span class="case-logotype"><img src="/assets/mark.svg" alt="" width="21" height="21">'+h("service.document.brand",{},language)+'</span><span lang="en">SERVICE PACKET</span></div>' +
     '<div class="case-document-title"><span>'+h("service.document.title",{},language)+'</span><strong data-sheet-key="purpose">' +
@@ -174,7 +185,7 @@ function sheet(item, state) {
       ? '<div class="case-doc-section"><h3 data-sheet-key="heading:facts">'+h("service.document.facts",{},language)+'</h3><dl class="case-facts">' +
         facts
           .map(
-            ([k, v], n) => '<div data-sheet-key="fields:'+ html(keys[n]) +'"><dt>' + html(k) + "</dt><dd>" + html(v) + "</dd></div>",
+            ([k, v], n) => '<div data-sheet-key="fields:'+ html(keys[n]) +'"><dt>' + html(k) + "</dt><dd>" + (dateFields.has(keys[n]) ? sheetDate(v) : html(v)) + "</dd></div>",
           )
           .join("") +
         "</dl></div>"
@@ -187,7 +198,7 @@ function sheet(item, state) {
           .map(
             (e) =>
               '<li data-sheet-key="event_ids:' + html(e.id) + '"><small>' +
-              html([date(e.date), recordKindLabel(e.kind,language)].filter(Boolean).join(" · ")) +
+              [sheetDate(date(e.date)), html(recordKindLabel(e.kind,language))].filter(Boolean).join(" · ") +
               "</small><span>" +
               html(e.title) +
               "</span>"+(relations?.byEvent.get(e.id)?.length?
@@ -204,7 +215,7 @@ function sheet(item, state) {
         files
           .map(
             (f) =>
-              '<li class="case-doc-file'+(relations?.has?' case-doc-referenced':'')+'" data-sheet-key="attachment_ids:' + html(f.id) + '">' +
+              '<li class="case-doc-file'+(numbered?' case-doc-referenced':'')+'" data-sheet-key="attachment_ids:' + html(f.id) + '">' +
               icon("clip") +
               "<span>" +
               html(reference(f)) +
@@ -214,7 +225,7 @@ function sheet(item, state) {
         "</ul></div>"
       : "") +
     '<div class="case-paper-foot" data-sheet-key="footer"><span lang="en">Foliorill</span><span>' +
-    h("service.document.date",{date:today()},language) +
+    sheetDateLine(today(), language) +
     "</span></div>"
   );
 }

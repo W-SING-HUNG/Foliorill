@@ -9,7 +9,10 @@ Python 3.12；JavaScript 测试使用 Node.js 24。测试数据只存在临时�
 ```bash
 python -m pip install -r requirements-dev.txt
 python scripts/check.py
+python scripts/build-locales.py --check
 npm ci
+npm run check:motion
+npm run check:shapes
 npm run build:worker
 npm run test:runtime
 node --test tests/*.test.mjs
@@ -21,9 +24,9 @@ Windows PowerShell 若不展开通配符，可改用：
 node --test (Get-ChildItem tests/*.test.mjs).FullName
 ```
 
-GitHub 的[自动检查](.github/workflows/ci.yml)使用只读权限，在普通提交和拉取请求中运行 Python、首次安装/本机启动、Chromium、原生 Worker、Docker Compose 重启与独立恢复实例测试。它不发布站点或镜像。
+GitHub 的[自动检查](.github/workflows/ci.yml)使用只读权限，在普通提交和拉取请求中运行 Python、首次安装/本机启动、Chromium 与 WebKit、原生 Worker、HTTPS 反向代理、Docker Compose 重启与独立恢复实例测试。它不发布站点或镜像。
 
-可选的独立 Chromium 流程见[浏览器验收](docs/browser-checks.md)。SMTP 测试使用回环服务，不发送外部邮件；TLS 用例需要系统带有 OpenSSL 命令。
+Chromium、WebKit 的独立测试步骤见[浏览器验收](docs/browser-checks.md)。SMTP 测试使用回环服务，不发送外部邮件；TLS 用例需要系统带有 OpenSSL 命令。
 
 ## 提交与协作
 
@@ -51,7 +54,7 @@ Use a focused branch and the relevant issue or pull-request template. Run the ch
 python scripts/package_release.py ../foliorill-release
 ```
 
-命令产生源码 ZIP 与对应的 SHA-256 校验文件。追加 `--compact` 可为相同源码生成较小的标准 DEFLATE 压缩包；两种压缩包的校验值不同，请使用对应的 `.sha256`。相同版本、相同源码字节构建出完全相同的 ZIP。使用新的输出目录，既有发行文件不会被覆盖；构建不会推送仓库或发布服务。
+命令产生源码 ZIP 与对应的 SHA-256 校验文件。追加 `--compact` 可为相同源码生成较小的标准 DEFLATE 压缩包；两种压缩包的校验值不同，请使用对应的 `.sha256`。标准包不压缩，便于按相同版本和源码逐字节复现；紧凑包的压缩字节还取决于压缩器实现。请用对应发行包的校验值核对下载。使用新的输出目录，既有发行文件不会被覆盖；构建不会推送仓库或发布服务。
 
 正式发布时，先确认通过检查的完整 Git 提交 ID，再从这一提交构建。版本号、清单与每个文件均取自指定提交；已暂存、未暂存或仅保存在本机的修改不会混入发行包。将下方的 `FULL_COMMIT_ID` 替换成实际提交 ID：
 

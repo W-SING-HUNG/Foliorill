@@ -48,7 +48,7 @@ class RelationshipExports(unittest.TestCase):
     def test_bilingual_selection_intersection_full_owner_index_and_public_boundary(self):
         a,b,c,d=self.d;x,y,z=self.e
         for lang in ("en","zh-CN"):
-            for es,fs in [([y,x],[b,d,a]),([x],[d]),([y],[c]),([],[b]),([x],[])]:
+            for es,fs in [([y,x],[b,d,a]),([x],[d]),([y],[c]),([],[b,a]),([],[b]),([x],[])]:
                 opted=self.packet(es,fs,lang,include_relationships=True);self.assertEqual(opted.status_code,200)
                 verify_packet(opted.content,self.f,es,fs,lang)
                 legacy=self.packet(es,fs,lang);self.assertEqual(legacy.status_code,200)

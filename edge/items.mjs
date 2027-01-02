@@ -1,7 +1,7 @@
 import {problem,rowProblem,apiLanguage,message,exportLanguage} from "./i18n.mjs";
 import currencyCodes from "../web/currencies.json" with {type:"json"};
 import {actionsRoute,ACTION_DETAIL_SQL,ACTION_SUMMARY_SQL} from "./actions.mjs";
-import {canonicalText,historicalText,historicalFilename,originalEnvelope,filenameCharacterAllowed,normalizeFilename,spreadsheetFormulaRisk} from "../web/portable-values.js";
+import {canonicalText,historicalText,historicalFilename,originalEnvelope,ordinaryFilename,spreadsheetFormulaRisk} from "../web/portable-values.js";
 /** Item collection, service history and private original documents for D1 and R2. */
 const itemKeys="name category brand model purchased_on return_until warranty_until merchant notes currency price serial archived_at".split(" ");
 const attrs="id name category brand model purchased_on return_until warranty_until merchant notes currency price serial created_at updated_at archived_at".split(" ");
@@ -237,15 +237,9 @@ function fileName(original,exact=false){
    }catch(e){if(e instanceof Response)throw e;fail(422,"RESTORE_ARCHIVE_NAME_INVALID");}
    return {name,mime:extMime[name.slice(name.lastIndexOf(".")+1)]};
  }
- const raw=String(original||"").replaceAll("\\","/").split("/").pop();
- const name=normalizeFilename([...raw].filter(filenameCharacterAllowed).join("")).replace(/[<>:"|?*]/g,"_").replace(/^[ .]+|[ .]+$/g,""),dot=name.lastIndexOf(".");
- const suffix=name.slice(dot+1).toLowerCase(),base=name.slice(0,dot);
- if(dot<=0||!base.replace(/^[ .]+|[ .]+$/g,"")||!Object.hasOwn(extMime,suffix))fail(415,"ATTACHMENT_FORMAT_INVALID");
- const enc=new TextEncoder(),max=200-enc.encode("."+suffix).length;
- let used=0,short="";
- for(const ch of base){const len=enc.encode(ch).length;if(used+len>max)break;short+=ch;used+=len;}
- if(/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(short))short="_"+short;
- return {name:short+"."+suffix,mime:extMime[suffix]};
+ const name=ordinaryFilename(original);
+ if(!name)fail(415,"ATTACHMENT_FORMAT_INVALID");
+ return {name,mime:extMime[name.slice(name.lastIndexOf(".")+1)]};
 }
 async function attachmentUpload(req,env,uid,iid,relationships=false,actions=false){
   await own(env,uid,iid); await drain(env);
@@ -466,7 +460,14 @@ export async function itemsRoute(req,env,path,user){
         (SELECT count(*) FROM item_events e WHERE e.item_id=i.id) AS event_count,
         (SELECT count(*) FROM item_attachments a WHERE a.item_id=i.id AND a.state='ready') AS attachment_count${actions?ACTION_SUMMARY_SQL:""}
         FROM items i WHERE i.owner_id=? ORDER BY i.updated_at DESC,i.id`,uid));
-      return json({items:records,capabilities:{archive_status:true,restore_empty:true,attachment_idempotency:true,creation_idempotency:true,event_idempotency:true,pass_idempotency:true,serial_lookup:true,material_lookup:true,compact_restore_receipts:true,event_attachment_links:true,restore_identity_receipts:true,item_actions:true,restore_action_identities:true,archive_value_preservation:true}});
+      const body=JSON.stringify({items:records,capabilities:{archive_status:true,restore_empty:true,attachment_idempotency:true,creation_idempotency:true,event_idempotency:true,pass_idempotency:true,serial_lookup:true,material_lookup:true,compact_restore_receipts:true,event_attachment_links:true,restore_identity_receipts:true,item_actions:true,restore_action_identities:true,archive_value_preservation:true}});
+      const tag='"fc1-edge-'+await digestString(uid+"\0"+(actions?"actions":"items")+"\0"+body)+'"';
+      const headers={"Cache-Control":"private, no-store","ETag":tag,"X-Content-Type-Options":"nosniff"};
+      const condition=req.headers.get("If-None-Match")||"";
+      if(condition.trim()==="*"||condition.split(",").some(token=>token.trim().replace(/^W\//,"")===tag))
+        return new Response(null,{status:304,headers});
+      return new Response(body,{headers:{...headers,"Content-Type":"application/json"}});
+
     }
     if(method==="POST"){
       const raw=await jsonBody(req),key=req.headers.get("Idempotency-Key");

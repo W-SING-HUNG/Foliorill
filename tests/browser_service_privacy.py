@@ -69,7 +69,7 @@ def check(browser, base):
         verify_text(html)
         plain=z.read("request.txt").decode()
         verify_text(plain)
-        assert plain==copy, "复制说明与包内文字不一致"
+        assert z.read("request.txt") == copy.encode("utf-8-sig"), "复制说明与包内文字不一致"
         assert 'files/01-Ticket%20%2372.pdf' in html
     page.emulate_media(media="print")
     visible=page.locator("body").inner_text()

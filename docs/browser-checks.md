@@ -8,6 +8,8 @@
 
 后续行动专项（`browser_actions.py`）使用实际服务验证同一物品多个明确行动、独立日期窗口、到期与逾期状态、源记录和完成记录的精确往返、修改与取消、原子完成及重新开启。覆盖正常和放大字号的中英五宽、真实容量和分页、同名原件字节、旧能力无入口、另一会话的变化与成功写入后丢回应。无行动时核对原有工作台首卡位置，坏图和不可信回执保留待核对的当前资料。
 
+售后编辑器的独立加载用例（`browser_service_assets.py`）在三个屏宽下实际进入物品库：查看和打开物品不请求售后编辑器的脚本与样式；进入售后时测试资源加载失败、在原页面重试、表单编辑和离开后迟到的加载。两种浏览器均运行此用例。
+
 这套测试从官网创建一个临时账户，操作实际页面与本地数据库。测试只监听本机随机端口；结束时清理临时数据库，不读取已有账户或文件。
 
 序列号查找用例还会用两件同款、同尾号的合成样本完成从查找、核对购买资料、选择凭证到下载售后资料包的操作，通过逐字节比较检查原件，并核对未选文件和私人记录没有被打包。
@@ -54,6 +56,8 @@ python tests/browser_device_journey.py
 python tests/browser_device_utilities.py
 python tests/browser_tablet.py
 python tests/browser_relationships.py
+python tests/browser_actions.py
+python tests/browser_service_assets.py
 ```
 
 在 Linux 上，如提示缺少浏览器系统库，请参考 [Playwright 安装说明](https://playwright.dev/python/docs/browsers#install-system-dependencies)。已有兼容 Chromium 的环境可设置 `CHROMIUM_EXECUTABLE` 指向其可执行文件。浏览器与 Playwright 不属于网站的运行依赖。
@@ -96,6 +100,8 @@ FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_motion_journey.py
 FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_public_motion.py
 FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_receipt_motion.py
 FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_relationships.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_actions.py
+FOLIORILL_BROWSER_ENGINE=webkit python tests/browser_service_assets.py
 ```
 
 在 Windows PowerShell 中可设置 `$env:FOLIORILL_BROWSER_ENGINE="webkit"` 后运行对应脚本。真实手机、电脑和实体平板的设备及系统输入行为仍应在实际目标设备上核对。

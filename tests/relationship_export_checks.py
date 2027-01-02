@@ -13,6 +13,8 @@ class EventLinks(HTMLParser):
         super().__init__()
         self.rows = []
         self.hrefs = []
+        self.anchors = []
+        self.in_anchor = False
         self.heading = ""
         self.heading_open = False
         self.depth = 0
@@ -28,17 +30,23 @@ class EventLinks(HTMLParser):
         if tag == "a":
             href = unquote(dict(attrs)["href"])
             self.hrefs.append(href)
+            self.anchors.append("")
+            self.in_anchor = True
             if self.history and self.depth:
                 self.rows[-1].append(href)
 
     def handle_data(self, data):
         if self.heading_open:
             self.heading += data
+        if self.in_anchor:
+            self.anchors[-1] += data
 
     def handle_endtag(self, tag):
         if tag == "h2":
             self.heading_open = False
             self.history = any(s in self.heading for s in ("Service records", "Related records", "相关记录", "售后记录"))
+        if tag == "a":
+            self.in_anchor = False
         if tag == "li" and self.history:
             self.depth -= 1
         if tag == "section":
@@ -59,9 +67,20 @@ def verify(raw, spec):
             assert actual == expected_links, (n,actual,expected_links)
         if "all_links" in spec:
             assert parser.hrefs == spec["all_links"], "Unexpected, missing or duplicated link"
+        if "file_labels" in spec:
+            labels = spec["file_labels"]
+            record_links = [path for row in spec["event_links"] for path in row]
+            assert parser.hrefs == record_links + list(expected), "Each chosen original must retain its exact ZIP path"
+            if labels:
+                assert parser.anchors[-len(labels):] == labels, (parser.anchors[-len(labels):], labels)
         if spec["type"] == "service":
             assert set(z.namelist()) == {"index.html", "request.txt", *expected}
-            txt = z.read("request.txt").decode("utf-8")
+            plain_bytes=z.read("request.txt")
+            txt=plain_bytes.decode("utf-8-sig")
+            assert plain_bytes == txt.encode("utf-8-sig") and not txt.startswith("\ufeff")
+            if spec.get("file_labels"):
+                labels=spec["file_labels"]
+                assert txt.splitlines()[-len(labels):] == labels, "Plain and HTML lists must identify the same originals"
             for hidden in spec["hidden"]:
                 assert hidden not in html and hidden not in txt, hidden
             if spec["event_links"] and any(spec["event_links"]):
@@ -105,6 +124,8 @@ def verify_packet(raw, fixture, event_ids, file_ids, lang, *, enabled=True, priv
     labels = {fid:("File" if lang == "en" else "文件")+f" {n:02d} · {names[fid]}" for n,fid in enumerate(file_ids,1)}
     spec={"type":"private" if private else "service", "item":item,"originals":{path:body[fid] for fid,path in files.items()},
           "event_links":[[files[fid] for fid in ids] for ids in selected.values()],"heading":heading}
+    numbered = len(file_ids)>1 or any(selected.values())
+    spec["file_labels"]=[labels[fid] if numbered else names[fid] for fid in file_ids]
     if private:
         seen={fid for ids in selected.values() for fid in ids}
         spec["sidecar"]={"format":"foliorill.item-relationships.v1",
@@ -117,6 +138,7 @@ def verify_packet(raw, fixture, event_ids, file_ids, lang, *, enabled=True, priv
                         *[rec["title"] for rec in events if rec["id"] not in event_ids],
                         *[n for fid,n in names.items() if fid not in file_ids and n not in {names[f] for f in file_ids}]]
         spec["labels"]=list(labels.values())
+
         # Read each disclosed list in its exact record context, even in the text version.
         rows=[]
         for eid, ids in selected.items():

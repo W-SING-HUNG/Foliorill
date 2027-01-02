@@ -4,6 +4,8 @@ import io
 import os
 import zipfile
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import unquote
 from uuid import uuid4
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright, expect
@@ -388,7 +390,8 @@ def real_packet(browser, origin, state, fixture, lang):
         assert requests and requests[-1]['include_relationships'] is True and (requests[-1]['attachment_ids'] == [fids[0], fids[3]]) and (requests[-1]['event_ids'] == [eid])
         with zipfile.ZipFile(download.value.path()) as archive:
             names = archive.namelist()
-            plain = archive.read('request.txt').decode('utf-8')
+            plain_bytes = archive.read('request.txt')
+            plain = plain_bytes.decode('utf-8-sig')
             html = archive.read('index.html').decode('utf-8')
             docs = [n for n in names if n not in ('index.html', 'request.txt')]
             assert len(docs) == 2 and {archive.read(n) for n in docs} == {fixture['bytes'][fids[0]], fixture['bytes'][fids[3]]}
@@ -400,7 +403,7 @@ def real_packet(browser, origin, state, fixture, lang):
         click(page, page.locator('[data-case=copy]'), True)
         manual = page.locator('.case-copy-manual')
         expect(manual).to_be_visible()
-        assert manual.input_value() == plain, (manual.input_value(), plain)
+        assert manual.input_value().encode("utf-8-sig") == plain_bytes, (manual.input_value(), plain)
         page.evaluate('window.print=()=>{window.packetWasPrinted=true}')
         click(page, page.locator('[data-case=print]'), True)
         page.wait_for_function('window.packetWasPrinted===true')
@@ -552,6 +555,63 @@ def capacity(browser, origin, state, fixture, lang):
         print('PASS 500 actual reverse', lang, '4 rows per page, exact oldest record, independent filters/focus, safe delete search', flush=True)
     finally:
         ctx.close()
+
+def unlinked_offline_packet(browser, origin, state, fixture, lang):
+    """Review and reopen two same-name, byte-distinct originals with no records selected."""
+    ctx, page = start_page(browser, origin, state, fixture, lang)
+    first, second = fixture["ids"][:2]
+    ids = [f["id"] for f in fixture["item"]["attachments"] if f["id"] in (first, second)]
+    name = next(f["name"] for f in fixture["item"]["attachments"] if f["id"] == first)
+    expected = [("文件" if lang == "zh-CN" else "File")+f" {n:02d} · {name}" for n in (1, 2)]
+    try:
+        click(page, page.locator(f'a[href="#case/{fixture["item"]["id"]}"]'), True)
+        for aid in (second, first):
+            choice_press(page, page.locator(f'input[name=attachment_ids][value="{aid}"]').locator("xpath=.."), True)
+        click(page, page.locator(".case-small-nav [data-view-to=proof]"), True)
+        assert page.locator("#case-paper .case-doc-file span").all_text_contents() == expected
+        assert not page.locator("#case-paper .case-doc-linked").count()
+        page.evaluate("""Object.defineProperty(navigator,'clipboard',{configurable:true,
+          value:{writeText:async text=>{window.packetText=text}}})""")
+        click(page, page.locator("[data-case=copy]"), True)
+        expect(page.locator("#case-message")).not_to_be_empty()
+        copied = page.evaluate("window.packetText")
+        assert copied.splitlines()[-2:] == expected and not copied.startswith("\ufeff")
+        with page.expect_download() as dl:
+            click(page, page.locator("[data-case=download]"), True)
+        with TemporaryDirectory() as dest, zipfile.ZipFile(dl.value.path()) as archive:
+            members=[f"files/{n:02d}-{name}" for n in (1,2)]
+            assert archive.namelist() == ["index.html", "request.txt", *members]
+            assert archive.read("request.txt") == copied.encode("utf-8-sig")
+            for aid, path in zip(ids, members):
+                assert archive.read(path) == fixture["bytes"][aid]
+            archive.extractall(dest)
+            # No application/API is reachable from this local document.
+            with browser.new_context(viewport={"width":390,"height":844}, has_touch=True, is_mobile=True) as reader:
+                traffic=[]
+                def deny_http(route):
+                    traffic.append(route.request.url)
+                    route.abort()
+                reader.route("http://**/*",deny_http)
+                reader.route("https://**/*",deny_http)
+                local=reader.new_page()
+                local.goto((Path(dest)/"index.html").as_uri())
+                links=local.locator("a")
+                assert links.all_text_contents() == expected
+                for i, path in enumerate(members):
+                    link=links.nth(i)
+                    assert unquote(link.get_attribute("href")) == path
+                    assert (Path(dest)/path).read_bytes() == fixture["bytes"][ids[i]]
+                    link.focus()
+                    assert link.evaluate("""a=>{let b=a.getBoundingClientRect();return b.height>=48&&b.width>=48&&
+                        document.activeElement===a&&document.elementFromPoint(b.right-3,b.y+b.height/2)===a}""")
+                local.goto((Path(dest)/"request.txt").as_uri())
+                assert local.evaluate("document.characterSet.toUpperCase()") == "UTF-8"
+                assert local.locator("body").inner_text().rstrip("\n") == copied.rstrip("\n")
+                assert not traffic, traffic
+        print("PASS independently readable offline packet: exact original bytes, labels, touch links and text",lang,flush=True)
+    finally:
+        ctx.close()
+
 
 def old_server(browser, origin, state, fixture):
     """An older capability response must preserve the former UI and protocol."""
@@ -781,6 +841,7 @@ def run(browser, origin):
                 run_state(browser, origin, state, fixtures[language], language, width, height, scale)
         two_reverse_sources(browser, origin, state, fixtures[language], language)
         real_packet(browser, origin, state, fixtures[language], language)
+        unlinked_offline_packet(browser, origin, state, fixtures[language], language)
         actual_conflicts(browser, origin, state, fixtures[language], language)
     old_server(browser, origin, state, fixtures['zh-CN'])
     # Another owner provides intact originals for exact known/unknown POST

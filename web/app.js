@@ -4,7 +4,6 @@ import { localDay, days, limits, best, attachmentN, scopeItems as scopedItems,
   categoryOptions as scopedCategories, selectItems, deadlineEntries as collectDeadlines,
   summary as inventorySummary, collectionFingerprint, collectionQueryTerms } from "./collection-model.js";
 import { onAccountChange } from "./account-sync.js";
-import { mountServiceSheet, forgetServiceDraft } from "./case-sheet.js";
 import { play, enter, cancelWithin, cancelAll, reduced, stagger } from "./motion-runtime.js";
 import { bindSerialLookup, serialDialog } from "./serial-lookup.js";
 import { mountReceiptReader } from "./receipt-reader.js";
@@ -21,6 +20,32 @@ import {relationshipResponse, normalizedLinks, eventRelationships, fileRelations
   relationshipPicker, mountRelationshipPicker, deleteRelationshipImpact, checkLinkedPdf,
   bindRelationshipPaging, recordPage as relationshipRecordPage} from "./relationship-view.js";
 mountWorkspaceRail("app");
+// Keep the collection usable independently of the service-packet editor.
+// Loading both route resources alongside the item avoids a second round trip
+// on a direct visit. Do not mount the sheet until its styles are available.
+let serviceModule=null, serviceModuleRead=null, serviceStylesRead=null, serviceAttempts=0;
+function serviceRouteAssets(){
+  if(!serviceModuleRead){
+    const attempt=serviceAttempts++;
+    const url=new URL("./case-sheet.js", import.meta.url);
+    // Browsers can retain a rejected module entry for the life of the page.
+    // Give only an explicit retry after failure a fresh module URL.
+    if(attempt)url.searchParams.set("retry",String(attempt));
+    serviceModuleRead=import(url.href).then(module=>(serviceModule=module)).catch(error=>{
+      serviceModuleRead=null;throw error;
+    });
+  }
+  if(!serviceStylesRead){
+    serviceStylesRead=new Promise((resolve,reject)=>{
+      const link=document.createElement("link");
+      link.rel="stylesheet";link.href=new URL("./case-sheet.css",import.meta.url).href;
+      link.onload=()=>resolve();
+      link.onerror=()=>{link.remove();reject(new TypeError("Stylesheet unavailable"));};
+      document.head.append(link);
+    }).catch(error=>{serviceStylesRead=null;throw error;});
+  }
+  return Promise.all([serviceModuleRead,serviceStylesRead]).then(([module])=>module);
+}
 let releaseServiceSheet = null;
 let historyBrowse = null;
 let relationshipVisit=null, relationshipEditor=null;
@@ -68,7 +93,8 @@ const S = {
   viewer: null,
   stale: false,
 };
-let listRevision=0, listRequest=null, refreshAfterDialog=false;
+let listRevision=0, listRequest=null, inventoryStamp=null, refreshAfterDialog=false;
+let privateVisitNeedsConfirmation=false;
 let recordRequest=null, recordRefreshAfterDialog=false, historyControls=null;
 const A={summary:null,summaryError:false,summaryPending:false,summaryRead:null,mode:false,window:"all",offset:0,snapshot:null,busy:false,error:false,
   pageRead:null,visit:null,detail:null,normalPlace:null,postFocus:null};
@@ -546,7 +572,7 @@ const safeError = (err) =>
 function stopOldAccount(message = t("app.the-signed-in-account-has-changed-reopen-this-page")) {
   if (S.stale) return;
   S.stale = true;
-  listRevision++; listRequest=null; refreshAfterDialog=false;
+  listRevision++; listRequest=null; inventoryStamp=null; refreshAfterDialog=false; privateVisitNeedsConfirmation=false;
   retireRecordRead();
   historyControls=null;
   collectionPlace = null;
@@ -566,7 +592,7 @@ function stopOldAccount(message = t("app.the-signed-in-account-has-changed-reope
   document.title = t("app.my-items-foliorill");
   releaseServiceSheet?.();
   releaseServiceSheet = null;
-  forgetServiceDraft();
+  serviceModule?.forgetServiceDraft();
   historyBrowse = null;
   S.route++;
   S.items = [];
@@ -586,7 +612,7 @@ function stopOldAccount(message = t("app.the-signed-in-account-has-changed-reope
 }
 async function api(url, opt = {}) {
   if (S.stale) throw Error(t("app.reopen-your-collection-2"));
-  const { download = false, readOnly = false, signal: externalSignal, ...request } = opt;
+  const { download = false, readOnly = false, inventoryRead = false, signal: externalSignal, ...request } = opt;
   const detail=!download&&detailRequest(url,request.method||"GET"),relationships=detail&&S.eventAttachmentLinks,actions=detail&&S.itemActions;
   if(relationships||actions)url+="?include="+[...(relationships?["relationships"]:[]),...(actions?["actions"]:[])].join(",");
   const o = {
@@ -616,11 +642,13 @@ async function api(url, opt = {}) {
   progress();
   try {
     const res = await fetch(url, { ...o, signal: controller.signal });
+    if(inventoryRead&&res.status===304&&!controller.signal.aborted&&!S.stale)
+      return {unchanged:true,tag:inventoryTag(res)};
     const result=await readApiResponse(res,download,controller.signal,progress);
     if(relationships&&result?.item&&!relationshipResponse(result.item))
       throw Error(t("app.the-record-response-was-incomplete-try-again"));
     if(actions&&result?.item&&!actionDetailResponse(result.item))throw Error(t("actions.invalid"));
-    return result;
+    return inventoryRead?{value:result,tag:inventoryTag(res)}:result;
   } catch(error) {
     if(S.stale) throw Error(t("app.reopen-your-collection-2"));
     if(externalSignal?.aborted)throw new DOMException("Read superseded","AbortError");
@@ -1147,11 +1175,31 @@ const capabilityKeys = {
   serialLookup:"serial_lookup", materialLookup:"material_lookup",archiveAvailable:"archive_status", attachmentIdempotency:"attachment_idempotency",
   creationIdempotency:"creation_idempotency",eventIdempotency:"event_idempotency",passIdempotency:"pass_idempotency",eventAttachmentLinks:"event_attachment_links",itemActions:"item_actions",
 };
-function applyInventory(reply) {
+// Compression middleware may weaken a tag without changing the JSON value.
+function inventoryTag(response){
+  const tag=(response.headers.get("ETag")||"").replace(/^W\//,"");
+  return /^"fc1-(native|edge)-[0-9a-f]{64}"$/.test(tag)?tag:null;
+}
+// Only the version of the complete, in-memory list can be revalidated.
+async function readInventory(ticket,conditional=false){
+  const key=conditional&&inventoryStamp&&ticket.owner&&inventoryStamp.owner===ticket.owner&&inventoryStamp.revision===ticket.revision?inventoryStamp.tag:null;
+  const options={cache:"no-store",readOnly:true,inventoryRead:true};
+  const first=await api("/api/items",key?{...options,headers:{"If-None-Match":key}}:options);
+  if(!first.unchanged||(key&&first.tag===key))return first;
+  // A proxy or older deployment may not return a usable validator. Never
+  // mistake a bare 304 for proof about this account's current snapshot.
+  if(S.stale||ticket.owner!==S.viewer||ticket.route!==S.route||ticket.revision!==listRevision)
+    throw Error(t("app.the-collection-response-was-incomplete-try-again"));
+  const full=await api("/api/items",options);
+  if(full.unchanged)throw Error(t("app.the-collection-response-was-incomplete-try-again"));
+  return full;
+}
+function applyInventory(reply,tag) {
   if(!Array.isArray(reply.items))throw Error(t("app.the-collection-response-was-incomplete-try-again"));
   const changed=collectionFingerprint(S.items)!==collectionFingerprint(reply.items)||
     Object.entries(capabilityKeys).some(([key,cap])=>S[key] !== (reply.capabilities?.[cap]===true));
   listRevision++;
+  inventoryStamp=S.viewer&&tag?{owner:S.viewer,revision:listRevision,tag}:null;
   S.items=reply.items;
   for(const [key,cap] of Object.entries(capabilityKeys)) S[key]=reply.capabilities?.[cap]===true;
   if(!S.archiveAvailable) S.scope="active";
@@ -1160,12 +1208,12 @@ function applyInventory(reply) {
   S.ready=true;
   return changed;
 }
-async function ensureList() {
+async function ensureList({summary=true}={}) {
   const ticket={route:S.route,revision:listRevision,owner:S.viewer};
-  const reply=await api("/api/items",{cache:"no-store",readOnly:true});
+  const reply=await readInventory(ticket);
   if(S.stale||S.route!==ticket.route||listRevision!==ticket.revision||S.viewer!==ticket.owner)return false;
-  applyInventory(reply);
-  if(S.itemActions&&!/^#(?:item|case)\//.test(location.hash))await refreshActionSummary(false);
+  applyInventory(reply.value,reply.tag);
+  if(summary&&S.itemActions&&!/^#(?:item|case)\//.test(location.hash))await refreshActionSummary(false);
   return !S.stale&&S.route===ticket.route&&S.viewer===ticket.owner;
 }
 function isCollectionPage() {
@@ -1254,14 +1302,16 @@ async function refreshCollection() {
   refreshAfterDialog=false;
   const ticket={route:S.route,revision:listRevision,owner:S.viewer};listRequest=ticket;
   try{
-    const reply=await api("/api/items",{cache:"no-store",readOnly:true});
+    const reply=await readInventory(ticket,true);
     if(listRequest!==ticket||ticket.route!==S.route||ticket.owner!==S.viewer||document.hidden||!isCollectionPage()||S.stale)return;
     if(dialog.open||dirty||pending){refreshAfterDialog=true;return;}
     if(ticket.revision!==listRevision)return;
-    const mark=captureCollectionView();
-    if(applyInventory(reply)){
-      home();restoreCollectionView(mark);
-      notify(t("app.collection-updated"));
+    if(!reply.unchanged){
+      const mark=captureCollectionView();
+      if(applyInventory(reply.value,reply.tag)){
+        home();restoreCollectionView(mark);
+        notify(t("app.collection-updated"));
+      }
     }
     if(S.itemActions){
       void refreshActionSummary(true);
@@ -1340,7 +1390,7 @@ function updateActionHome(){
 function updateActionSummaryView(){
   updateActionPart(".fa-summary",actionSummaryMarkup(A.summary,A.summaryError,A.summaryPending),".overview");
 }
-async function refreshActionSummary(render=true){
+async function refreshActionSummary(render=true,confirmation=null){
   if(!S.itemActions||S.stale)return false;
   A.summaryRead?.controller.abort();
   const ticket={route:S.route,owner:S.viewer,day:localDay(),controller:new AbortController()};
@@ -1351,6 +1401,7 @@ async function refreshActionSummary(render=true){
     const next=await fetchActions({today:ticket.day,window:"all",offset:0,limit:3},ticket.controller);
     if(!actionRequestValid(ticket,A.summaryRead))return false;
     A.summary=next;A.summaryError=false;
+    if(confirmation)confirmation.verified=true;
   }catch(error){
     if(A.summaryRead!==ticket||ticket.route!==S.route||ticket.owner!==S.viewer||S.stale||!S.itemActions)return false;
     A.summaryError=true;
@@ -1508,6 +1559,15 @@ async function refreshRecord() {
     if(recordRequest===ticket)recordRequest=null;
   }
 }
+function privateExitPending(hash){
+  clearTimeout(toastTimer);
+  const toast=document.querySelector("#toast");toast.hidden=true;toast.textContent="";
+  document.title=t("app.my-items-foliorill");
+  document.querySelector("#workspace-location-text").textContent=t("app.my-items");
+  const label=/^#(?:item|case)\/[^/?#]+$/.test(hash)?"app.loading-item":"app.openRecords";
+  main.innerHTML='<div class="loading-state" role="status"><span class="busy-dot" aria-hidden="true"></span><span>'+t(label)+'</span></div>';
+  main.focus({preventScroll:true});
+}
 async function route() {
   if (S.stale) return;
   retireRecordRead();
@@ -1523,17 +1583,38 @@ async function route() {
   setDirty(false);
   cleanForm = "";
   main.removeAttribute("aria-busy");
+  const leavingService=Boolean(releaseServiceSheet);
   releaseServiceSheet?.();
   releaseServiceSheet = null;
   if (dialog.open) dialog.close();
   const hash = location.hash,
     match = hash.match(/^#(item|case)\/([^/?#]+)$/);
+  const currentRoute=()=>tick===S.route&&location.hash===hash&&!S.stale;
   try {
     if (!match) {
-      const needsRead=!S.ready;
+      const guardedReturn=privateVisitNeedsConfirmation||Boolean(S.item||A.visit||materialVisit);
+      if(leavingService||guardedReturn&&!main.querySelector(".loading-state")){
+        // The unfinished packet stays in account-scoped memory, not in
+        // its retired controls while the returning list verifies its owner.
+        privateExitPending(hash);
+      }
+      let needsRead=!S.ready;
       if(needsRead&&!await ensureList())return;
-      if (tick === S.route) {
-        const fromRecord = Boolean(S.item);
+      if (currentRoute()) {
+        const fromRecord = Boolean(S.item),confirmation={verified:false};
+        if(guardedReturn&&!needsRead){
+          // Private record and service packet returns must verify the owner
+          // before displaying a cached collection. A valid action summary
+          // is that guarded round trip; an unavailable/failed/unsupported
+          // summary requires a fresh collection read.
+          if(S.itemActions)await refreshActionSummary(false,confirmation);
+          if(!currentRoute())return;
+          if(!confirmation.verified){
+            S.ready=false;needsRead=true;
+            if(!await ensureList({summary:false})||!currentRoute())return;
+          }
+        }
+        privateVisitNeedsConfirmation=false;
         if(A.visit){
           const visit=A.visit,current=S.item;A.visit=null;
           Object.assign(S,visit.collection);A.mode=true;A.window=visit.window;A.offset=visit.offset;
@@ -1543,14 +1624,14 @@ async function route() {
           // previous result may no longer be open. Never show that stale row
           // as current while waiting for a new account-wide read.
           if(!cached)A.snapshot=null;
-          if(!unchanged){A.summary=null;A.summaryError=false;A.summaryPending=true;}
+          if(!unchanged&&!confirmation.verified){A.summary=null;A.summaryError=false;A.summaryPending=true;}
           A.busy=true;A.error=false;home();
           if(cached)restoreCollectionView(visit.place);
           else{const heading=main.querySelector("#action-results h2");heading?.focus({preventScroll:true});heading?.scrollIntoView({block:"nearest",behavior:"instant"});}
           if(!main.contains(document.activeElement)||document.activeElement===main)main.querySelector("#action-results h2")?.focus({preventScroll:true});
           const guard=new AbortController(),stop=()=>guard.abort(),options={capture:true,signal:guard.signal};
           for(const event of ["pointerdown","keydown","wheel","touchstart"])document.addEventListener(event,stop,options);
-          void refreshActionSummary(true);
+          if(!confirmation.verified)void refreshActionSummary(true);
           void readActionPage(A.window,A.offset,{silent:true}).then(ok=>{
             if(tick!==S.route||S.stale){stop();return;}
             if(ok&&!cached&&!guard.signal.aborted&&actionModeActive())restoreCollectionView(visit.place);
@@ -1560,7 +1641,6 @@ async function route() {
           });
           return;
         }
-        if(fromRecord&&S.itemActions&&!needsRead){await refreshActionSummary(false);if(tick!==S.route||S.stale)return;}
         const materialPlace=materialVisit?.place;
         if(materialVisit){Object.assign(S,materialVisit.collection);materialVisit=null;}
         home();
@@ -1582,6 +1662,7 @@ async function route() {
       }
       return;
     }
+    privateVisitNeedsConfirmation=true;
     let id;
     try {
       id = decodeURIComponent(match[2]);
@@ -1604,13 +1685,14 @@ async function route() {
     else
       main.innerHTML =
         ("<div class=\"loading-state\" role=\"status\">"+t("app.loading-item")+"</div>");
-    const [j, p] = await Promise.all([
+    const [j, p, service] = await Promise.all([
       api(path(id)),
       match[1] === "case"
         ? Promise.resolve({ passes: [] })
         : api(path(id) + "/passes"),
+      match[1] === "case" ? serviceRouteAssets() : null,
     ]);
-    if (tick !== S.route) return;
+    if (!currentRoute()) return;
     S.item = j.item;
     checkMaterialEntry(j.item);
     prepareMaterialHistory(j.item);
@@ -1628,7 +1710,7 @@ async function route() {
       document.title = t("app.create-service-packet-foliorill");
       document.querySelector("#workspace-location-text").textContent =
         t("app.service-packet");
-      releaseServiceSheet = mountServiceSheet({
+      releaseServiceSheet = service.mountServiceSheet({
         main,
         item: j.item,
         api,
@@ -1651,7 +1733,7 @@ async function route() {
       document.documentElement.classList.add("record-transitioning");
       let vt=null, committed=false, shared=true, deadline;
       const commit=()=>{
-        if(committed||tick!==S.route||S.stale)return;
+        if(committed||!currentRoute())return;
         detail();
         committed=true;
         window.scrollTo(0,0);
@@ -1710,12 +1792,12 @@ async function route() {
     main.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   } catch (e) {
-    if (tick === S.route) main.removeAttribute("aria-busy");
-    if(tick===S.route&&materialVisit&&e.status===404){
+    if (currentRoute()) main.removeAttribute("aria-busy");
+    if(currentRoute()&&materialVisit&&e.status===404){
       material.invalidateItem(materialVisit.row.item.id);
       main.innerHTML='<section class="fail-state"><h2>'+esc(t("materials.missing"))+'</h2><a class="btn" href="#items">'+esc(t("materials.back"))+'</a></section>';
       main.focus({preventScroll:true});
-    }else if (tick === S.route)
+    }else if (currentRoute())
       main.innerHTML =
         ("<section class=\"fail-state\"><h2>"+t("app.unable-to-open-right-now")+"</h2><p>") +
         esc(safeError(e)) +
@@ -2302,13 +2384,55 @@ function comparableForm(form) {
 // Browsers do not fire beforeunload for Back and Forward between item fragments.
 let routePosition = Number.isSafeInteger(history.state?.folioRoute) ? history.state.folioRoute : 0;
 let activeURL = location.href, restoringRoute = false, requestedMove = null;
+let observedPosition=routePosition, observedHash=location.hash, retiredViewForHistory=false;
+let handledURL=activeURL, handledPosition=routePosition;
+const workspaceOrigin=location.origin,workspacePath=location.pathname;
+const inWorkspaceDocument=()=>location.origin===workspaceOrigin&&location.pathname===workspacePath;
 function rememberPosition(index) {
   history.replaceState({...history.state, folioRoute:index}, "");
 }
 rememberPosition(routePosition);
+function observeRoutePosition(){
+  let index=history.state?.folioRoute;
+  // Native fragment pushes can produce a null (or copied) history state.
+  // Observe each real position, even an intermediate URL whose delayed
+  // hashchange will be superseded by another fragment.
+  if(!Number.isSafeInteger(index)||(index===observedPosition&&location.hash!==observedHash)){
+    index=observedPosition+1;
+    rememberPosition(index);
+  }
+  observedPosition=index;observedHash=location.hash;
+  return index;
+}
+function observeWorkspaceHistory(event){
+  if(!event.isTrusted||!inWorkspaceDocument())return;
+  const index=observeRoutePosition(),destination=location.hash,activeHash=new URL(activeURL).hash;
+  if(destination===activeHash){
+    // Different history entries can refer to the same visible fragment.
+    // They need no new requests, but the dirty-form guard needs the real
+    // current offset. A previously retired editor still needs remounting.
+    if(!restoringRoute&&!retiredViewForHistory){activeURL=location.href;routePosition=index;}
+    return;
+  }
+  const hasEditor=Boolean(releaseServiceSheet);
+  const leavingDetail=Boolean(S.item&&main.querySelector(".detail-hero")&&!/^#(?:item|case)\/[^/?#]+$/.test(destination));
+  if(S.stale||(!hasEditor&&!leavingDetail)||(dialog.open&&(dirty||pending)))return;
+  // popstate may reach a render opportunity before hashchange. Retire
+  // private controls synchronously without starting a route or fetch.
+  // The service module retains its account-scoped draft in memory.
+  retireRecordRead();finishRecordTransition();cancelWithin(main);
+  releaseServiceSheet?.();releaseServiceSheet=null;
+  retiredViewForHistory=true;
+  privateExitPending(destination);
+}
 function navigateWorkspace(event) {
-  if (event.newURL !== location.href) return;
-  if (restoringRoute && location.href===activeURL) {
+  if(!inWorkspaceDocument()||event.newURL!==location.href)return;
+  const index=observeRoutePosition();
+  // Deduplicate the actual delivered entry, including a refused movement
+  // whose activeURL deliberately remains the original dirty-form location.
+  if(location.href===handledURL&&index===handledPosition)return;
+  handledURL=location.href;handledPosition=index;
+  if (restoringRoute && location.href===activeURL&&index===routePosition) {
     restoringRoute=false;
     if (requestedMove && dirty && !pending) {
       dialog.querySelector("#discard-panel")?.remove();
@@ -2316,11 +2440,9 @@ function navigateWorkspace(event) {
     } else requestedMove=null;
     return;
   }
-  let index=history.state?.folioRoute;
-  if (!Number.isSafeInteger(index) || (index===routePosition && location.href!==activeURL)) {
-    index=routePosition+1;
-    rememberPosition(index);
-  }
+  // A paired/obsolete hashchange cannot restart the same destination.
+  // A rapid leave-and-return may instead need to remount the retired view.
+  if(!restoringRoute&&location.href===activeURL&&index===routePosition&&!retiredViewForHistory)return;
   if (dialog.open && (dirty || pending) && location.href!==activeURL) {
     // Restore the existing history entry, rather than replacing its neighbour
     // or pushing duplicates. Keep the form and locally selected files alive.
@@ -2330,7 +2452,7 @@ function navigateWorkspace(event) {
     return;
   }
   restoringRoute=false; requestedMove=null;
-  activeURL=location.href; routePosition=index;
+  activeURL=location.href; routePosition=index; retiredViewForHistory=false;
   route();
 }
 function requestClose(leaving=false) {
@@ -3641,7 +3763,10 @@ document.addEventListener("click", (e) => {
       main.querySelector("#q")?.focus({ preventScroll: true });
       break;
     case "retry":
-      S.ready = false;
+      // A failed private record or optional editor does not invalidate the
+      // loaded list. The common private-return gate verifies its owner
+      // before showing it; a collection retry itself still forces a read.
+      if(!/^#(?:item|case)\/[^/?#]+$/.test(location.hash))S.ready=false;
       if (S.viewer) route();
       else start();
       break;
@@ -3861,6 +3986,7 @@ dialog.addEventListener("click", (e) => {
       requestClose();
   }
 });
+window.addEventListener("popstate", observeWorkspaceHistory);
 window.addEventListener("hashchange", navigateWorkspace);
 guardLocaleChange(()=>!dialog.open&&!dirty&&!pending&&!receiptIntake&&!receiptReader&&S.ready);
 onLocaleChange(()=>{

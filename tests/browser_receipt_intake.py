@@ -304,6 +304,207 @@ def run(browser, origin):
     print("PASS · 三端批量原件、不重复写入、暂停及续传、删除终止、容量、刷新/返回/前进保护、换账号清理")
 
 
+def queued_namesake_match(browser, origin):
+    """Check a known original by content without uploading or discarding its neighbors."""
+    from browser_locale_service import set_text_scale
+    from browser_long_viewers import reachable
+    from browser_relationships import pdf
+    for width, height, scale, lang in ((320,568,200,'en'),(390,844,100,'zh-CN'),(820,1180,100,'en'),(1440,940,100,'zh-CN')):
+        touch=width<1000
+        with browser.new_context(viewport={"width":width,"height":height},has_touch=touch,is_mobile=touch,
+                                 locale='en-US' if lang=='en' else 'zh-CN',
+                                 reduced_motion='reduce' if scale==200 else 'no-preference') as ctx:
+            item=setup(ctx,origin); target=origin+'/api/items/'+item['id']
+            page=ctx.new_page();writes=[];errors=[]
+            page.on('request',lambda r:writes.append(r.url) if r.method=='POST' and '/attachments' in r.url else None)
+            page.on('pageerror',lambda error:errors.append(str(error)))
+            page.goto(origin+'/app?lang='+lang+'#item/'+item['id'])
+            set_text_scale(page,scale)
+            if scale==200:
+                page.evaluate("document.documentElement.style.setProperty('--font','DejaVu Sans, Noto Sans CJK SC, sans-serif')")
+            page.locator('[data-act=upload]:visible').first.click()
+            inputs=page.locator('input[name=file]');rows=page.locator('.intake-row')
+            match=page.locator('.intake-match-pick');feedback=page.locator('.intake-match-feedback')
+            a,b,other=(dict(name='Service invoice.pdf',mimeType='application/pdf',buffer=pdf(mark)) for mark in 'ABC')
+            extra=dict(a,name='Other document.pdf',buffer=pdf('D'))
+            inputs.set_input_files([a]);expect(rows).to_have_count(1);expect(match).not_to_be_visible()
+            inputs.set_input_files([b,extra,a]);expect(rows).to_have_count(3);expect(match).to_be_enabled()
+            labels=rows.locator('button.intake-remove').evaluate_all('bs=>bs.map(b=>b.getAttribute("aria-label"))')
+            assert '#1' in labels[0] and '#2' in labels[1] and len(set(labels))==3 and '#' not in labels[2],labels
+            if scale==200:
+                sizes=rows.first.locator('strong').evaluate("""el=>{const range=document.createRange();range.selectNodeContents(el);
+                    return [el.getBoundingClientRect().width,range.getClientRects().length];}""")
+                assert sizes[0]>=195 and sizes[1]<=2,sizes
+            assert rows.evaluate_all("""rs=>rs.every(r=>r.scrollWidth<=r.clientWidth+1) && document.documentElement.scrollWidth<=innerWidth+1""")
+            def choose(data):
+                hit=reachable(page,match,44)
+                with page.expect_file_chooser() as chooser:
+                    if touch:page.touchscreen.tap(hit['x'],hit['y'])
+                    else:match.focus();page.keyboard.press('Enter')
+                chooser.value.set_files(data)
+            choose([])
+            expect(rows).to_have_count(3);expect(page.locator('.intake-row.is-matched')).to_have_count(0)
+            choose(other);expect(feedback).to_contain_text('No exact match' if lang=='en' else '没有内容一致')
+            expect(page.locator('.intake-row.is-matched')).to_have_count(0)
+            # A failed local disk read cannot select a guessed row or mark it stored.
+            page.evaluate("""()=>{window.originalBlobRead=Blob.prototype.arrayBuffer;Blob.prototype.arrayBuffer=async function(){throw Error('Unreadable file')};}""")
+            choose(b);expect(feedback).to_contain_text('Could not read' if lang=='en' else '无法读取')
+            page.evaluate('()=>{Blob.prototype.arrayBuffer=window.originalBlobRead;delete window.originalBlobRead}')
+            expect(page.locator('.intake-row.is-matched')).to_have_count(0)
+            def columns():
+                return rows.nth(1).evaluate("""r=>['strong','.intake-remove'].map(sel=>{
+                    const b=r.querySelector(sel).getBoundingClientRect();return [b.left,b.width];})""")
+            before=columns()
+            choose(b);expect(feedback).to_contain_text('#2')
+            assert columns()==before,(before,columns())
+            expect(rows.nth(1)).to_be_focused()
+            expect(rows.nth(1).locator('.intake-file-match')).to_be_visible()
+            expect(rows.nth(1)).to_have_attribute('data-state','queued')
+            expect(page.get_by_role('progressbar')).to_have_attribute('aria-valuenow','0')
+            if scale==200:assert rows.nth(1).evaluate('r=>r.getAnimations().length===0')
+            capture(page,f'local-original-match-{width}-{scale}-{lang}.png')
+            assert writes==[] and ctx.request.get(target).json()['item']['attachments']==[]
+            # Remove exactly the other original, retaining both the identified file and the unrelated one.
+            remove=page.get_by_role('button',name=labels[0],exact=True);hit=reachable(page,remove,44)
+            if touch:page.touchscreen.tap(hit['x'],hit['y'])
+            else:remove.focus();page.keyboard.press('Space')
+            expect(rows).to_have_count(2);expect(match).not_to_be_visible()
+            expect(rows.first.locator('.intake-remove')).to_have_attribute('aria-label',labels[1])
+            page.locator('#modal-form button[type=submit]').click();expect(page.locator('#dialog')).not_to_be_visible()
+            record=ctx.request.get(target).json()['item']['attachments'];assert len(record)==len(writes)==2
+            saved={f['name']:ctx.request.get(target+'/attachments/'+f['id']).body() for f in record}
+            assert saved=={b['name']:b['buffer'],extra['name']:extra['buffer']} and not errors,(saved.keys(),errors)
+            if width==390:
+                # Leaving during a slow local read must not expose a match in the next form.
+                page.locator('[data-act=upload]:visible').first.click()
+                # Equal-size PDFs with matching first and last slices still
+                # differ in their middle; a sample is never considered proof.
+                left=dict(a,buffer=a['buffer'][:-6]+b'%'+b'X'*(512*1024)+b'A'+b'X'*(512*1024)+b'\n%%EOF\n')
+                right=dict(b,buffer=left['buffer'].replace(b'XAX',b'XBX',1))
+                assert left['buffer']!=right['buffer'] and len(left['buffer'])==len(right['buffer'])
+                inputs.set_input_files([left,right,left]);expect(rows).to_have_count(2);expect(match).to_be_enabled()
+                choose(right);expect(feedback).to_contain_text('#2');expect(rows.nth(1)).to_be_focused()
+                page.evaluate("""()=>{const read=Blob.prototype.arrayBuffer;window.waitingReads=[];
+                    Blob.prototype.arrayBuffer=function(){const data=this;return new Promise(resolve=>window.waitingReads.push(()=>resolve(read.call(data))))};
+                    window.releaseLocalRead=()=>{Blob.prototype.arrayBuffer=read;for(const resolve of window.waitingReads)resolve();};}""")
+                choose(right);page.wait_for_function('window.waitingReads.length>0')
+                page.keyboard.press('Escape');page.locator('#discard-panel [data-act=discard]').click()
+                expect(page.locator('#dialog')).not_to_be_visible()
+                page.locator('[data-act=upload]:visible').first.click()
+                page.evaluate('window.releaseLocalRead()')
+                expect(rows).to_have_count(0);expect(match).not_to_be_visible()
+                expect(page.locator('.intake-match-feedback')).to_have_text('')
+                expect(page.get_by_role('progressbar')).not_to_be_visible()
+                assert len(writes)==2 and not errors
+            print(f'PASS · exact local selection, saved original bytes, {width}px/{scale}%/{lang}',flush=True)
+
+
+def queued_namesake_projection(browser, origin):
+    """Ordinary upload names can become equal even when local path names differ."""
+    from browser_locale_service import set_text_scale
+    from browser_locale_workspace import select_preference
+    from browser_long_viewers import reachable
+    from browser_relationships import pdf
+    from tempfile import TemporaryDirectory
+    samples=(
+        ('Café service.pdf','Cafe\u0301 service.pdf','Café service.pdf'),
+        ('Service.pdf','Service.pdf ','Service.pdf'),
+        ('Repair.PDF','Repair.pdf','Repair.pdf'),
+        ('a?b.pdf','a_b.pdf','a_b.pdf'),
+        ('a"b.pdf','a%22b.pdf','a%22b.pdf'),
+        ('a\nb.pdf','a%0Ab.pdf','a%0Ab.pdf'),
+        ('CON.pdf','_CON.pdf','_CON.pdf'),
+        ('保'*66+'A.pdf','保'*66+'B.pdf','保'*65+'.pdf'),
+    )
+    with browser.new_context(viewport={"width":390,"height":844},has_touch=True,is_mobile=True,locale='zh-CN',reduced_motion='reduce') as ctx, TemporaryDirectory() as files_root:
+        item=setup(ctx,origin)
+        page=ctx.new_page();writes=[];errors=[]
+        page.on('request',lambda r:writes.append(r.url) if r.method=='POST' and '/attachments' in r.url else None)
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        for idx,(first,second,saved) in enumerate(samples):
+            if idx:
+                item=ctx.request.post(origin+'/api/items',data={'name':f'Family camera {idx}','category':'数码电子'}).json()['item']
+            target=origin+'/api/items/'+item['id'];n=len(writes)
+            lang='en' if idx%2==0 else 'zh-CN'
+            page.goto(origin+'/app?lang='+lang+'#item/'+item['id'])
+            if page.locator('html').get_attribute('lang')!=lang:
+                select_preference(page,'data-locale-select',lang)
+                expect(page.locator('html')).to_have_attribute('lang',lang)
+            set_text_scale(page,200 if idx==len(samples)-1 else 100)
+            page.locator('[data-act=upload]:visible').first.tap()
+            rows=page.locator('.intake-row');picker=page.locator('input[name=file]')
+            a=dict(name=first,buffer=pdf('A'),mimeType='application/pdf')
+            # A valid PDF selected under a filename with a trailing space may
+            # have no browser-supplied MIME information. Name recognition
+            # should not discard that original before checking its contents.
+            b=dict(name=second,buffer=pdf('B'),mimeType='' if idx==1 else 'application/pdf')
+            if idx==1:
+                page.evaluate("""()=>document.querySelector('input[name=file]').addEventListener('change',e=>window.selectedType=e.target.files[1]?.type,true)""")
+            if idx==1:
+                # Use actual file paths: payload-based selection helpers
+                # otherwise fill an empty MIME type with octet-stream.
+                if os.name!='nt':
+                    local_paths=[Path(files_root)/f['name'] for f in (a,b)]
+                    for path,fixture in zip(local_paths,(a,b)):path.write_bytes(fixture['buffer'])
+                    picker.set_input_files(local_paths)
+                else:
+                    # Win32 cannot create a distinct ordinary path ending in
+                    # a space. File objects can still arrive by drag/drop.
+                    page.locator('input[name=file]').evaluate("""(input,files)=>{
+                      const transfer=new DataTransfer();
+                      for(const f of files)transfer.items.add(new File([new Uint8Array(f.bytes)],f.name,{type:f.type}));
+                      input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));}
+                    """,[{'name':f['name'],'bytes':list(f['buffer']),'type':f['mimeType']} for f in (a,b)])
+                assert page.evaluate('window.selectedType')==''
+            else:picker.set_input_files([a,b])
+            expect(rows).to_have_count(2)
+            match=page.locator('.intake-match-pick')
+            expect(match).to_be_enabled()
+            labels=rows.locator('.intake-remove').evaluate_all('bs=>bs.map(b=>b.getAttribute("aria-label"))')
+            assert '#1' in labels[0] and '#2' in labels[1] and labels[0]!=labels[1]
+            assert rows.evaluate_all('rs=>rs.every(r=>r.scrollWidth<=r.clientWidth+1)')
+            def choose(fi):
+                hit=reachable(page,match,44)
+                with page.expect_file_chooser() as cf:page.touchscreen.tap(hit['x'],hit['y'])
+                cf.value.set_files(fi)
+            choose(dict(b,name=saved,buffer=pdf('C')))
+            expect(page.locator('.intake-row.is-matched')).to_have_count(0)
+            expect(page.locator('.intake-match-feedback')).to_contain_text('No exact match' if lang=='en' else '没有内容一致')
+            choose(dict(b,name=saved));expect(rows.nth(1)).to_be_focused()
+            expect(page.locator('.intake-match-feedback')).to_contain_text('#2')
+            assert not ctx.request.get(target).json()['item']['attachments'] and len(writes)==n
+            hit=reachable(page,rows.nth(0).locator('.intake-remove'),44);page.touchscreen.tap(hit['x'],hit['y'])
+            expect(rows).to_have_count(1);expect(rows.first.locator('.intake-remove')).to_have_attribute('aria-label',labels[1])
+            page.locator('#modal-form button[type=submit]').tap();expect(page.locator('#dialog')).not_to_be_visible()
+            docs=ctx.request.get(target).json()['item']['attachments']
+            assert len(docs)==1 and docs[0]['name']==saved and len(writes)==n+1,(first,second,docs)
+            assert ctx.request.get(target+'/attachments/'+docs[0]['id']).body()==b['buffer']
+        # An unchanged, exact-name re-selection is still deduplicated. Two
+        # different local names are never collapsed merely by normalized name
+        # or byte equivalence. A probe matching both marks both, not one.
+        target=origin+'/api/items/'+item['id'];n=len(writes)
+        page.goto(origin+'/app?lang=en#item/'+item['id'])
+        if page.locator('html').get_attribute('lang')!='en':
+            select_preference(page,'data-locale-select','en')
+            expect(page.locator('html')).to_have_attribute('lang','en')
+        set_text_scale(page,100)
+        page.locator('[data-act=upload]:visible').first.tap()
+        a=dict(name='Receipt.PDF',mimeType='application/pdf',buffer=pdf('Z'))
+        b=dict(a,name='Receipt.pdf')
+        picker.set_input_files([a,b,a]);expect(rows).to_have_count(2)
+        choose(b)
+        expect(page.locator('.intake-row.is-matched')).to_have_count(2)
+        expect(page.locator('.intake-match-feedback')).to_have_text('Matches all of these selections: #1, #2.')
+        assert len(writes)==n
+        page.locator('#modal-form button[type=submit]').tap();expect(page.locator('#dialog')).not_to_be_visible()
+        docs=ctx.request.get(target).json()['item']['attachments']
+        same=[f for f in docs if f['name']=='Receipt.pdf']
+        assert len(same)==2 and len({f['id'] for f in same})==2 and len(writes)==n+2
+        assert all(ctx.request.get(target+'/attachments/'+f['id']).body()==a['buffer'] for f in same)
+        assert not errors,errors
+        print('PASS · canonical, multipart-escaped, truncated, no-MIME and multiple exact original matches',flush=True)
+
+
 if __name__=="__main__":
     with isolated_server() as origin,sync_playwright() as pw:
         kind=os.environ.get("FOLIORILL_BROWSER_ENGINE","chromium")
@@ -312,5 +513,5 @@ if __name__=="__main__":
             if os.environ.get("CHROMIUM_EXECUTABLE"):kwargs["executable_path"]=os.environ["CHROMIUM_EXECUTABLE"]
             kwargs["args"]=["--no-sandbox"]
         b=getattr(pw,kind).launch(**kwargs)
-        try:run(b,origin)
+        try:run(b,origin);queued_namesake_match(b,origin);queued_namesake_projection(b,origin)
         finally:b.close()

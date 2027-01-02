@@ -5,8 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        感谢提供反馈。请用虚构物品或脱敏资料复现。安全漏洞请通过仓库 Security 页的私密报告入口提交（启用后）。
-        Thank you for the report. Use synthetic or anonymized records. Report vulnerabilities through the repository's private security reporting entry when enabled.
+        请用虚构物品或脱敏截图说明问题。涉及安全漏洞或私人资料？请改用[私密报告方式](https://github.com/W-SING-HUNG/Foliorill/blob/main/SECURITY.md)。
+
+        Describe the problem with sample items or redacted screenshots. For a security or privacy issue, use the [private reporting guidance](https://github.com/W-SING-HUNG/Foliorill/blob/main/SECURITY.md).
   - type: input
     id: version
     attributes:

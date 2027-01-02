@@ -73,7 +73,7 @@ curl -fsS http://127.0.0.1:8000/api/health
 
 ### 主机反向代理示例：Caddy
 
-如果 Caddy 直接接收用户的 HTTPS 请求（不经过其他代理），可使用随附的 [Caddy 配置示例](../deploy/Caddyfile.example)。它将应用放在回环端口之后，使用 Caddy 的默认可信转发头规则，并对运行时日志过滤请求对象；应用继续执行单次上传大小限制。示例不启用访问日志，也不分发 Caddy 二进制。
+如果 Caddy 直接接收用户的 HTTPS 请求（不经过其他代理），可使用随附的 [Caddy 配置示例](../deploy/Caddyfile.example)。它将应用放在回环端口之后，使用 Caddy 的默认可信转发头规则，并对运行时日志过滤请求对象；应用继续执行单次上传大小限制。示例会按浏览器支持情况压缩公开脚本、样式、界面用 JSON 和 SVG，不压缩账户页、API 回复或原件。它不启用访问日志，也不分发 Caddy 二进制。
 
 先按 [Caddy 官方安装文档](https://caddyserver.com/docs/install) 在主机安装 Caddy，然后核对域名 DNS、TLS 所需端口以及后台服务。将 `FOLIORILL_DOMAIN` 设为自有真实域名，并使代理与应用使用同一 `FOLIORILL_PORT`。样例 `Caddyfile` 为独立完整配置；现有 Caddy 配置请合并站点块及全局日志设置，避免重复配置全局部分。
 
@@ -181,8 +181,8 @@ docker compose -p foliorill-restore -f compose.yaml -f deploy/compose.restore.ex
 
 同一份网页也可部署到 Cloudflare Workers：D1 绑定名为 `DB`，私有 R2 桶绑定名为 `BUCKET`。先创建独立的空库和非公开桶，备份旧资源，使用自己的账号和额度。源码不包含任何资源 ID 或部署令牌。
 
-1. 安装 Node.js 24 和本项目开发依赖：`npm ci`。复制 `deploy/wrangler.example.jsonc` 到项目根目录，命名为 `wrangler.jsonc`，替换库名、实际数据库 ID、桶名和 Worker 名。
-2. 执行 `python scripts/build-locales.py --check`、`npm run check:motion`、`npm run build:worker` 和 `npm run test:runtime`。依次核对随项目分发的本地浏览器动效模块、将同一套网页资源编入 Worker、在本机临时的原生 Workers 运行时中创建独立的 D1/R2 并走完整业务流程。
+1. 在构建电脑上安装 Node.js 24 和 Python 3.12，在源码根目录执行 `npm ci` 安装锁定的 Node 依赖。部署后的 Worker 不需要 Python。复制 `deploy/wrangler.example.jsonc` 到项目根目录，命名为 `wrangler.jsonc`，替换库名、实际数据库 ID、桶名和 Worker 名。
+2. 执行 `python scripts/build-locales.py --check`、`npm run check:motion`、`npm run check:shapes`、`npm run build:worker` 和 `npm run test:runtime`。依次核对语言资源、动效及图形模块、将同一套网页资源编入 Worker、在本机临时的原生 Workers 运行时中创建独立的 D1/R2 并走完整业务流程。
 3. Wrangler 是单独的可选部署工具。以下命令固定使用官方 [4.176.1](https://github.com/cloudflare/workers-sdk/releases/tag/wrangler@4.176.1)，从 npm 官方软件包取得，不修改本站依赖锁文件：
 
    ```bash

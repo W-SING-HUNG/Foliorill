@@ -1,5 +1,6 @@
 """Bilingual public journeys preserve state and keep controls usable on all three devices."""
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import os
 import re
 import zipfile
@@ -66,7 +67,10 @@ def check_query_continuity(browser,origin):
             (share+"?lang=en&ref=example#anchor",".pass-context [data-locale-select]",{"ref":["example"]}),
         ]:
             page.goto(origin+route);expect(page.locator("html")).to_have_attribute("lang","en")
-            if route.startswith("/login"):expect(page.locator("#gate-form")).to_be_visible()
+            recovery=route.startswith("/login")
+            if recovery:
+                expect(page.locator("#gate-form button[type=submit]")).to_have_text("Reset password")
+                expect(page.locator("#recovery-code")).to_be_visible()
             elif route.startswith("/p/"):expect(page.locator("#name")).to_have_text("Example camera")
             else:page.wait_for_function("""()=>document.querySelector('.status-footer [data-locale-choice="zh-CN"]').href.includes('ref=example')""")
             control=page.locator(selector);expect(control).to_be_visible()
@@ -76,9 +80,20 @@ def check_query_continuity(browser,origin):
             url=urlparse(page.url);args=parse_qs(url.query)
             assert args.get("lang")==["zh-CN"] and url.path==urlparse(route).path and url.fragment=="anchor",(route,url)
             assert all(args.get(k)==value for k,value in expected.items()),(route,args)
+            # The language marker changes on the old document before the
+            # account screen loads its localized form. Wait for the visible
+            # control a reader uses, then issue a separate manual refresh.
+            if recovery:
+                expect(page.locator("#gate-form button[type=submit]")).to_have_text("重设密码")
+                expect(page.locator("#recovery-code")).to_be_visible()
             page.reload();expect(page.locator("html")).to_have_attribute("lang","zh-CN")
+            after=urlparse(page.url);assert after.fragment=="anchor" and parse_qs(after.query)==args,(after,args)
+            if recovery:
+                expect(page.locator("#gate-form button[type=submit]")).to_have_text("重设密码")
+                expect(page.locator("#recovery-code")).to_be_visible()
+            elif route.startswith("/p/"):expect(page.locator("#name")).to_have_text("Example camera")
     finally:ctx.close()
-    print("PASS explicit language URLs preserve recovery mode, public share and missing-page route on reload",flush=True)
+    print("PASS explicit language URLs preserve recovery mode, public share and missing-page route on reload; localized recovery form verified before and after refresh",flush=True)
 
 def check(browser,origin,artifacts=None):
     check_query_continuity(browser,origin)
@@ -137,6 +152,17 @@ def check(browser,origin,artifacts=None):
                 assert "Keep this issue / 客户内容" in z.read("request.txt").decode()
                 assert "Personal note / 自定义名称" in z.read("request.txt").decode()
                 assert z.read("files/field35-receipt.png")== (Path(__file__).parents[1]/"web/showcase/field35-receipt.png").read_bytes()
+                with TemporaryDirectory() as dest:
+                    z.extractall(dest)
+                    local=c.new_page()
+                    local.goto((Path(dest)/"index.html").as_uri())
+                    receipt=local.locator("a")
+                    assert receipt.count()==1 and receipt.get_attribute("href")=="files/field35-receipt.png"
+                    assert receipt.bounding_box()["height"]>=48
+                    receipt.tap()
+                    expect(local.locator("img")).to_be_visible()
+                    assert local.locator("img").evaluate("img=>img.naturalWidth>0")
+                    local.close()
         p.goto(origin+"/guide?lang=en");p.locator("#guide-search").fill("3 days")
         expect(p.locator("#search-state")).to_have_text("1 chapter found")
         calendar_answer=p.locator('#dates details:has(> summary[data-l10n="public.guide.does.my.calendar.update.automatically.with.foliorill"])')

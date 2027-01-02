@@ -165,7 +165,7 @@ export function mountSampleKit({getEvents,receiptUrl,alertMsg,download,onChange}
   trigger.addEventListener("click",async()=>{
     const snap=read();trigger.disabled=true;
     try{
-      const entries=[["index.html",simpleDoc(t("public.kit.repairTitle"),"<h2>"+esc(itemName())+"</h2>"+sections(snap,true))],["request.txt",plain(snap)]];
+      const entries=[["index.html",simpleDoc(t("public.kit.repairTitle"),"<h2>"+esc(itemName())+"</h2>"+sections(snap,true))],["request.txt","\uFEFF"+plain(snap)]];
       if(snap.receipt){
         const r=await fetch(receiptUrl,{credentials:"same-origin"});
         if(!r.ok||!r.headers.get("Content-Type")?.startsWith("image/png"))throw new Error("Receipt unavailable");

@@ -122,6 +122,7 @@ with tempfile.TemporaryDirectory(prefix='foliorill-public-chrome-') as data:
      with zipfile.ZipFile(saved.value.path()) as z:
       assert sorted(z.namelist())==['files/field35-receipt.png','index.html','request.txt']
       assert z.read('files/field35-receipt.png')==(root/'web/showcase/field35-receipt.png').read_bytes()
+      assert z.read('request.txt').startswith(b'\xef\xbb\xbf')
       assert 'FIELD-SAMPLE-035' in z.read('request.txt').decode() and '原装腕带放回盒内' not in z.read('request.txt').decode()
     if width==1440:
      # Browsers may deny clipboard in embedded hosts; the selection must still be accurate.

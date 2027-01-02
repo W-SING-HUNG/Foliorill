@@ -53,3 +53,31 @@
 .intake-progress-track {position:relative;overflow:hidden;height:5px;border-radius:9px;background:#dce5d8;}
 .intake-progress-fill {position:absolute;inset:0;background:#397451;transform:scaleX(0);transform-origin:left center;border-radius:inherit;}
 .intake-progress[data-tone=issue] [data-intake-progress-label] {color:#914427;}
+
+/* Keep the document name primary; a number stays with a namesake across edits. */
+.receipt-intake {container:receipt-batch / inline-size;}
+.intake-file-meta {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;min-width:0;}
+.intake-identity,.intake-file-match {font-size:.735rem;line-height:1.45;font-weight:650;overflow-wrap:anywhere;}
+.intake-identity {color:#334d40;font-variant-numeric:tabular-nums;}
+.intake-file-match {color:#245c43;}
+.intake-saved-alias {font-size:.735rem;line-height:1.45;color:#566558;overflow-wrap:anywhere;}
+.intake-row.is-matched {background:#edf5ed;box-shadow:inset 3px 0 #457457;}
+.intake-row:focus-visible {outline:2px solid #326a5f;outline-offset:-2px;}
+.intake-match {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:10px 12px;margin:7px 0;border:1px solid #d1ddd2;border-radius:8px;background:#f4f7f2;}
+.intake-match-copy {display:grid;gap:2px;flex:1 1 180px;min-width:0;}
+.intake-match-copy strong {font-size:.84rem;line-height:1.35;}
+.intake-match-copy small,.intake-match-feedback {font-size:.77rem;line-height:1.45;color:#4b6052;overflow-wrap:anywhere;}
+.intake-match-feedback {flex:1 0 100%;color:#314d3c;}
+.intake-match-feedback:empty {display:none;}
+.intake-match-pick {min-height:44px;min-width:44px;max-width:100%;padding:5px 10px;border:1px solid #718875;border-radius:7px;background:#fffefa;color:#284d37;font:inherit;font-size:.82rem;line-height:1.4;font-weight:650;cursor:pointer;overflow-wrap:anywhere;text-align:start;}
+.intake-match-pick:hover {background:#eaf1e7;}
+.intake-match-pick:focus-visible {outline:2px solid #326a5f;outline-offset:2px;}
+.intake-match-pick:disabled {opacity:.55;cursor:default;}
+@container receipt-batch (max-width:19em) {
+  .intake-row {grid-template-columns:minmax(0,1fr) 44px;grid-template-areas:"file remove" "status remove";align-content:center;column-gap:8px;row-gap:1px;padding-block:8px;}
+  .intake-mark {display:none;}
+  .intake-file {grid-area:file;padding:0;}
+  .intake-status {grid-area:status;white-space:normal;overflow-wrap:anywhere;}
+  .intake-remove {grid-area:remove;}
+  .intake-row.is-matched {box-shadow:inset 0 -2px #457457;}
+}

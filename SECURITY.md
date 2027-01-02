@@ -16,4 +16,4 @@
 
 Once enabled, open the repository security page and choose **Report a vulnerability**. If unavailable, contact the maintainer through a published private contact channel, or open an ordinary issue requesting a private contact route without describing the vulnerability. Include the release, deployment type, reproducible behavior, expected behavior and impact. Use synthetic records and a separate account for reproduction; protect any real credentials, documents, sessions, recovery keys and active links.
 
-See [account security](docs/accounts.md) and [deployment guidance](docs/deployment.md) for operating a deployment securely.
+See [deployment guidance](docs/deployment.en.md) for secure operation and [account recovery](SUPPORT.md#recover-access) for help signing in. Detailed [account and session settings (Chinese)](docs/accounts.md) cover recovery keys, devices and sign-in limits.

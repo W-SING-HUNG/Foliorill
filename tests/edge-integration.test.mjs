@@ -33,6 +33,28 @@ function fixture(){
   }}
   return {client,native,env};
 }
+test("private inventory validation covers empty accounts, summary bytes and unchanged clocks",async()=>{
+  const {client,native}=fixture(),a=client(),b=client(),guest=client(),path="/api/items";
+  try{
+    const enroll=async(c,name)=>(await(await c("POST","/api/auth/register",{name,email:name+"@example.test",password:"Local snapshot verification 2027!"})).json()).user.id;
+    await enroll(a,"Reader");const other=await enroll(b,"Writer");
+    const read=(client,tag,variant=path)=>client("GET",variant,undefined,tag?{"If-None-Match":tag}:{});
+    const initial=await read(a),old=initial.headers.get("ETag");assert.match(old,/^"fc1-edge-[0-9a-f]{64}"$/);
+    const again=await read(a,'"old", W/'+old);assert.equal(again.status,304);assert.equal(await again.text(),"");assert.match(again.headers.get("Cache-Control"),/no-store/);
+    assert.equal((await read(b,old)).status,200);assert.equal((await read(guest,old)).status,401);
+    assert.equal((await read(a,old,path+"?include=actions")).status,200);
+    assert.equal((await a("GET",path,undefined,{"If-None-Match":old,"X-Foliorill-Account-ID":other})).status,409);
+    const item=(await(await a("POST",path,{name:"Camera"})).json()).item;
+    const added=await read(a,old),tag=added.headers.get("ETag");assert.equal(added.status,200);assert.equal((await added.json()).items[0].name,"Camera");
+    const ordinary=await b("POST",path,{name:"Light meter"});assert.equal(ordinary.status,201);assert.equal((await read(a,tag)).status,304);
+    native.prepare("UPDATE items SET category=? WHERE id=?").run("Optics",item.id);
+    const edited=await read(a,tag);assert.equal(edited.status,200);assert.equal((await edited.json()).items[0].category,"Optics");
+    const editTag=edited.headers.get("ETag"),form=new FormData();form.set("file",new Blob(["%PDF-1.4\n% purchase\n%%EOF\n"],{type:"application/pdf"}),"Receipt.pdf");
+    assert.equal((await a("POST",path+"/"+item.id+"/attachments",form)).status,201);
+    const receipt=await read(a,editTag);assert.equal(receipt.status,200);assert.equal((await receipt.json()).items[0].attachment_count,1);
+  }finally{native.close();}
+});
+
 test("private material lookup uses exact owner scope, literal queries, ready originals and pagination",async()=>{
   const {client,native}=fixture(),a=client(),b=client(),anon=client(),path="/api/items/lookup-materials",en={"X-Foliorill-Locale":"en"};
   try{

@@ -50,6 +50,39 @@ class ItemActions(unittest.TestCase):
         r=self.a.post(self.path(item["id"])+"/actions/"+aid+"/"+op+self.include,json=body,headers=heads or self.head(item["updated_at"]));self.assertEqual(r.status_code,200,r.text);return r.json()
     def action(self,item,aid):return next(a for a in item["actions"] if a["id"]==aid)
 
+    def test_collection_revalidation_tracks_private_summary_and_account(self):
+        path="/api/items"+self.include
+        def read(tag=None,client=None,target=path):
+            return (client or self.a).get(target,headers={"If-None-Match":tag} if tag else {})
+        empty=read();tag=empty.headers["etag"]
+        self.assertEqual(read(tag,client=self.b).status_code,200)
+        self.assertEqual(read(tag,client=self.guest).status_code,401)
+        wrong=self.b.get("/api/auth/me").json()["user"]["id"]
+        self.assertEqual(self.a.get(path,headers={"If-None-Match":tag,"X-Foliorill-Account-ID":wrong}).status_code,409)
+        self.assertEqual(read(tag,target="/api/items").status_code,200)
+        def changed(i,**expected):
+            nonlocal tag
+            reply=read(tag);self.assertEqual(reply.status_code,200);self.assertNotEqual(reply.headers["etag"],tag)
+            listing=reply.json()["items"];row=next(x for x in listing if x["id"]==i["id"])
+            for k,v in expected.items():self.assertEqual(row[k],v,k)
+            tag=reply.headers["etag"]
+            check=read('"old", W/'+tag);self.assertEqual((check.status_code,check.content),(304,b""))
+            self.assertEqual(check.headers["etag"],tag);self.assertIn("no-store",check.headers["cache-control"])
+        i=self.item();changed(i,event_count=0,attachment_count=0,open_action_count=0)
+        i=self.record(i);changed(i,event_count=1)
+        i=self.doc(i);changed(i,attachment_count=1)
+        result=self.create(i);i=result["item"];changed(i,open_action_count=1,next_action_due="2027-02-01")
+        i=self.change(i,result["action_id"],"cancel",{"cancelled_on":self.today})["item"]
+        changed(i,open_action_count=0,next_action_due=None)
+        # Imported/legacy updates can reuse a timestamp: the complete projection
+        # still changes, and a different account's activity does not invalidate it.
+        with closing(db.connection()) as conn,conn:
+            conn.execute("UPDATE items SET category=? WHERE id=?",("Lighting",i["id"]))
+        changed(i,category="Lighting")
+        self.item(self.b);self.assertEqual(read(tag).status_code,304)
+        self.assertEqual(self.a.delete(self.path(i["id"]),headers=self.head(i["updated_at"])).status_code,200)
+        last=read(tag);self.assertEqual(last.status_code,200);self.assertEqual(last.json()["items"],[])
+
     def test_action_and_completion_text_canonical_across_runtimes(self):
         item=self.item();iid=item["id"];path=self.path(iid);actions=path+"/actions"
         # All code points in the union of Python strip and ECMAScript trim.

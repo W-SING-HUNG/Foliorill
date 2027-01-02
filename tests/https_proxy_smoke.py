@@ -1,5 +1,6 @@
 """Optional real HTTPS reverse-proxy smoke using the distributed Caddy example."""
 from contextlib import contextmanager
+import gzip
 import http.cookiejar
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
@@ -126,6 +127,39 @@ def request(client, origin, method, path, body=None, content_type=None, want=200
         return value if raw else json.loads(value)
 
 
+def static_transfers(client, url, item_path, receipt_path):
+    def wire(path, encoding, condition=None, byte_range=None):
+        headers={'Accept-Encoding':encoding}
+        if condition: headers['If-None-Match']=condition
+        if byte_range: headers['Range']=byte_range
+        try:
+            reply=client.open(urllib.request.Request(url+path,headers=headers),timeout=15)
+        except urllib.error.HTTPError as exc:
+            reply=exc
+        with reply:
+            return reply.status,reply.headers,reply.read()
+    for path in ('/assets/app.js','/assets/app.css','/assets/locales/messages.js'):
+        status,original,plain=wire(path,'identity')
+        assert status==200 and not original.get('Content-Encoding')
+        status,compressed,packed=wire(path,'gzip')
+        assert status==200 and compressed.get('Content-Encoding')=='gzip', (path,status,compressed)
+        assert gzip.decompress(packed)==plain and len(packed)<len(plain)*.65
+        assert 'accept-encoding' in compressed.get('Vary','').lower()
+        assert compressed['ETag'] and compressed['ETag']!=original['ETag']
+        status,validated,body=wire(path,'gzip',compressed['ETag'])
+        assert status==304 and not body, (path,status)
+        status,_,changed=wire(path,'gzip','"other-version"')
+        assert status==200 and gzip.decompress(changed)==plain
+        status,partial,segment=wire(path,'gzip',byte_range='bytes=8-39')
+        assert status==206 and not partial.get('Content-Encoding') and segment==plain[8:40]
+        assert partial.get('Content-Range')==f'bytes 8-39/{len(plain)}'
+        print(f'Public HTTPS asset: {path} · {len(plain)} to {len(packed)} bytes, same content and conditional reuse.')
+    for path in ('/app','/account','/api/items',item_path,receipt_path):
+        status,headers,body=wire(path,'gzip')
+        assert status==200 and not headers.get('Content-Encoding'),(path,status,headers)
+        if path==receipt_path: assert body==PDF
+
+
 class Echo(BaseHTTPRequestHandler):
     def do_GET(self):
         value = json.dumps({k: self.headers.get(k) for k in ('X-Forwarded-For', 'X-Forwarded-Proto', 'X-Forwarded-Host')}).encode()
@@ -165,6 +199,7 @@ def main():
                 assert request(client, url, 'GET', path+'/attachments/'+detail['attachments'][0]['id'], raw=True) == PDF
                 request(client, url, 'GET', '/app', raw=True)
                 request(client, url, 'GET', '/backup', raw=True)
+                static_transfers(client,url,path,path+'/attachments/'+detail['attachments'][0]['id'])
                 # A declared oversized JSON body is rejected by the application through TLS.
                 request(client, url, 'POST', '/api/items', b'x' * (128*1024+1), 'application/json', want=413, raw=True)
             print('TLS proxy: private CA verified, canonical origin, Secure account cookie, origin rejection, authenticated receipt round-trip.')

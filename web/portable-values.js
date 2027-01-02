@@ -35,6 +35,24 @@ export function normalizePortable(value){
  return result+value.slice(start).normalize("NFC");
 }
 export const normalizeFilename=normalizePortable;
+// The ordinary upload's display name is shared with the Worker. The original
+// File remains untouched; exact archive recovery has its own name contract.
+export function ordinaryFilename(original){
+ const raw=String(original||"").replaceAll("\\","/").split("/").pop();
+ const name=normalizeFilename([...raw].filter(filenameCharacterAllowed).join("")).replace(/[<>:"|?*]/g,"_").replace(/^[ .]+|[ .]+$/g,""),dot=name.lastIndexOf(".");
+ const suffix=name.slice(dot+1).toLowerCase(),base=name.slice(0,dot);
+ if(dot<=0||!base.replace(/^[ .]+|[ .]+$/g,"")||!["jpg","jpeg","png","webp","pdf"].includes(suffix))return null;
+ const enc=new TextEncoder(),max=200-enc.encode("."+suffix).length;
+ let used=0,short="";
+ for(const ch of base){const len=enc.encode(ch).length;if(used+len>max)break;short+=ch;used+=len;}
+ if(/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(short))short="_"+short;
+ return short+"."+suffix;
+}
+// The HTML multipart algorithm escapes filename CR, LF and quote bytes.
+// Both supported upload parsers pass these escapes through as literal text.
+export function stagedFilename(original){
+ return ordinaryFilename(String(original||"").replace(/[\r\n"]/g,ch=>({"\r":"%0D","\n":"%0A",'"':"%22"})[ch]));
+}
 export function historicalFilename(name){
  if(typeof name!=="string"||!name||name!==name.replace(/^[ .]+|[ .]+$/g,"")||new TextEncoder().encode(name).length>200||
   [...name].some(ch=>!filenameCharacterAllowed(ch)||/[<>:"/\\|?*]/.test(ch)))return false;

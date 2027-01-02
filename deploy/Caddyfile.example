@@ -13,6 +13,13 @@
 }
 
 {$FOLIORILL_DOMAIN} {
+	# Compress public presentation files, not account pages, APIs or original documents.
+	@presentation {
+		method GET HEAD
+		not header Range *
+		path_regexp presentation ^/assets/.*\.(css|js|json|svg)$
+	}
+	encode @presentation zstd gzip
 	# Caddy's default reverse proxy ignores untrusted incoming forwarded headers.
 	# The application enforces its request and attachment limits independently.
 	reverse_proxy 127.0.0.1:{$FOLIORILL_PORT:8000}

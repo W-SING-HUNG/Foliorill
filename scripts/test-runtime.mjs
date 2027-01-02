@@ -575,6 +575,16 @@ console.log("Passed bilingual native routes, error isolation, old API compatibil
 await verifyRecordAttachments(client,db,await mf.getR2Bucket('BUCKET'));
 await verifyRelationshipCapacity(client,db,await mf.getR2Bucket('BUCKET'));
 await verifyRelationshipExports(localeOwner,localeOther);
+// Exercise the actual workerd HTTP boundary as well as D1 summary revisions.
+{
+ const path="/api/items?include=actions",empty=await localeOther("GET",path,undefined,200,true),tag=empty.headers.get("ETag");
+ assert.match(tag,/^"fc1-edge-[0-9a-f]{64}"$/);const condition={"If-None-Match":tag};
+ const same=await localeOther("GET",path,undefined,304,true,condition);assert.equal(await same.text(),"");assert.equal(same.headers.get("ETag"),tag);
+ await localeOwner("GET",path,undefined,200,true,condition);await localeGuest("GET",path,undefined,401,true,condition);
+ const before=(await empty.json()).items.length;
+ await localeOther("POST","/api/items",{name:"New camera"},201);
+ const fresh=await localeOther("GET",path,undefined,200,true,condition);assert.equal((await fresh.json()).items.length,before+1);assert.notEqual(fresh.headers.get("ETag"),tag);
+}
 await verifyItemActions(client,db,await mf.getR2Bucket('BUCKET'));
 await verifyActionCapacity(client,db);
 await verifyArchiveValues(client,db,await mf.getR2Bucket('BUCKET'));

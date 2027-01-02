@@ -28,7 +28,8 @@ function report(i,entries,links,lang){
   const t=key=>message("documents.report."+key,lang);
   const m=Object.entries(metaLabels).filter(([k])=>i[k]!==null&&i[k]!==undefined&&i[k]!=="").map(([k])=>"<div><dt>"+esc(t(k))+"</dt><dd>"+esc(i[k])+"</dd></div>").join("");
   const events=i.events.map(e=>"<li><time>"+esc(e.date)+"</time> · "+esc(recordKindLabel(e.kind,lang))+"<b>"+esc(e.title)+"</b><p>"+esc(e.notes)+"</p>"+linkedBlock(links.get(e.id),lang)+"</li>").join("")||"<li>"+esc(t("no_events"))+"</li>";
-  const files=entries.map(f=>"<li>"+documentLink(f,links.size>0)+"</li>").join("")||"<li>"+esc(t("no_documents"))+"</li>";
+  const numbered=links.size>0||entries.length>1;
+  const files=entries.map(f=>"<li>"+documentLink(f,numbered)+"</li>").join("")||"<li>"+esc(t("no_documents"))+"</li>";
   const parts={name:esc(i.name),date:new Date().toISOString().slice(0,10),style:layout.css.join("\n"),metadata:m,events,attachments:files,lang:esc(lang),titleSuffix:esc(t("title_suffix")),brandline:esc(t("brandline")),prepared:esc(t("prepared")),facts:esc(t("facts")),history:esc(t("events")),documents:esc(t("documents"))};
   return layout.document.join("\n").replace(/\{\{(name|date|style|metadata|events|attachments|lang|titleSuffix|brandline|prepared|facts|history|documents)\}\}/g,(_,key)=>parts[key]);
 }

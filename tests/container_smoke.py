@@ -70,7 +70,29 @@ def motion_asset(client):
            "Installed browser motion module differs from its manifest.")
 
 
+def installed_languages(client):
+    """Exercise the generated homepage and the installed server's language resources."""
+    visitor = LocalService(client.origin)
+    for language, detail in (("en", "Sign in to your Foliorill account."),
+                             ("zh-CN", "请登录物续笺账户。")):
+        page = visitor.call("/?lang=" + language, raw=True).decode("utf-8")
+        ensure(f'<html lang="{language}">' in page, "Installed homepage language did not match.")
+        request = urllib.request.Request(visitor.origin + "/api/items",
+                                         headers={"X-Foliorill-Locale": language})
+        try:
+            with visitor.opener.open(request, timeout=12):
+                raise RuntimeError("Anonymous inventory unexpectedly returned a successful response.")
+        except urllib.error.HTTPError as error:
+            with error:
+                ensure(error.code == 401 and error.headers.get("Content-Language") == language,
+                       "Installed sign-in message did not use the requested language.")
+                ensure(json.load(error) == {"detail": detail, "code": "SIGN_IN_REQUIRED"},
+                       "Installed sign-in message did not match.")
+    print("English and Chinese homepages and sign-in messages verified.")
+
+
 def initial(client,state):
+    installed_languages(client)
     motion_asset(client)
     ensure(not state.exists(),"Select a new state file.")
     email=f"container-smoke-{secrets.token_hex(8)}@example.test"
@@ -92,6 +114,7 @@ def initial(client,state):
 
 
 def verify(client,state,keep_state=False):
+    installed_languages(client)
     motion_asset(client)
     values=json.loads(state.read_text())
     client.call("/api/auth/login","POST",{"email":values["email"],"password":values["password"]})

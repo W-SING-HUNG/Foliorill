@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {crc32} from "node:zlib";
-import {canonicalText,canonicalTextValid,historicalText,exactTextRequired,historicalFilename,exactFilenameRequired,normalizeFilename,originalEnvelope,spreadsheetFormulaRisk} from "../web/portable-values.js";
+import {canonicalText,canonicalTextValid,historicalText,exactTextRequired,historicalFilename,exactFilenameRequired,normalizeFilename,ordinaryFilename,stagedFilename,originalEnvelope,spreadsheetFormulaRisk} from "../web/portable-values.js";
 
 test("portable normalization preserves historical scalar boundaries and identifies old target risks",()=>{
   for(const v of ["A\u0897\u0323","Ạ\u0897","x\u0378\u0301","🫩"]){
@@ -39,4 +39,19 @@ test("PNG CRC and envelope agree with independent libz across chunk sizes and of
     const bad=Buffer.from(image);bad[33+a.length+b.length-1]^=1;
     assert.equal(originalEnvelope(bad,"image/png"),null,"wrong CRC "+i);
   }
+});
+
+test("ordinary saved-name projection shares upload rules without changing historical names",()=>{
+  const pairs=[
+    ["Cafe\u0301.PDF","Café.pdf"],[" Service.pdf ...","Service.pdf"],
+    ["a?b.Pdf","a_b.pdf"],["one\\two/CON.PDF","_CON.pdf"],
+    ["保".repeat(66)+"A.pdf","保".repeat(65)+".pdf"],
+    ["A\u0897\u0323.PNG","A\u0897\u0323.png"],
+    ["repair\u202E.pdf","repair.pdf"],
+    ["... .pdf",null],["a.txt",null],[".pdf",null],
+  ];
+  for(const [original,name] of pairs)assert.equal(ordinaryFilename(original),name,original);
+  assert.equal(stagedFilename('a"b.pdf'),'a%22b.pdf');
+  assert.equal(stagedFilename('a\r\nb.pdf'),'a%0D%0Ab.pdf');
+  assert(historicalFilename("Cafe\u0301.pdf"));
 });

@@ -295,6 +295,7 @@
 }
 .case-paper-cap {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -319,6 +320,7 @@
 }
 .case-document-title {
   display: flex;
+  flex-wrap:wrap;
   align-items: center;
   gap: 7px;
   margin: 24px 0 5px;
@@ -341,10 +343,11 @@
 }
 .case-facts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  --fact-gap:16px;
+  grid-template-columns:repeat(auto-fill,minmax(max(min(100%,6rem),calc((100% - var(--fact-gap))/2)),1fr));
   margin: 0;
   padding: 0;
-  gap: 10px 16px;
+  gap: 10px var(--fact-gap);
 }
 .case-facts > div {
   min-width: 0;
@@ -402,11 +405,17 @@
   width: 13px;
   height: 13px;
 }
+.case-civil-date {
+  display: inline-block;
+  white-space: nowrap;
+}
 .case-paper-foot {
   margin-top: 26px;
   padding-top: 10px;
   border-top: 1px dashed #a7b5a7;
   display: flex;
+  flex-wrap: wrap;
+  gap:4px 8px;
   align-items: center;
   justify-content: space-between;
   color: #536457;
@@ -564,7 +573,8 @@
     display: none;
   }
   .case-facts {
-    gap: 8px;
+    --fact-gap:8px;
+    gap:8px var(--fact-gap);
   }
   .case-section {
     padding: 16px;

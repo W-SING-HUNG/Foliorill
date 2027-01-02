@@ -318,7 +318,8 @@ def report_html(item,files,links,lang="zh-CN"):
         return "".join("<div><dt>"+text(key)+"</dt><dd>"+text(value)+"</dd></div>" for key,value in pairs if value is not None and value!="")
     metadata=dl((t(key),item.get(key)) for key in META)
     events="".join("<li><time>"+text(e.get("date"))+"</time> · "+text(record_kind_label(e.get("kind"),lang))+"<b>"+text(e.get("title"))+"</b><p>"+text(e.get("notes"))+"</p>"+linked_block(links.get(e["id"]),lang)+"</li>" for e in item.get("events",[])) or "<li>"+text(t("no_events"))+"</li>"
-    attachments="".join("<li>"+document_link(f,bool(links))+"</li>" for f in files) or "<li>"+text(t("no_documents"))+"</li>"
+    numbered=bool(links) or len(files)>1
+    attachments="".join("<li>"+document_link(f,numbered)+"</li>" for f in files) or "<li>"+text(t("no_documents"))+"</li>"
     parts = {"name":text(item["name"]),"date":text(now().date()),"style":"\n".join(_REPORT["css"]),
              "metadata":metadata,"events":events,"attachments":attachments,"lang":text(lang),"titleSuffix":text(t("title_suffix")),"brandline":text(t("brandline")),"prepared":text(t("prepared")),"facts":text(t("facts")),"history":text(t("events")),"documents":text(t("documents"))}
     return _REPORT_FIELDS.sub(lambda m: parts[m.group(1)], _REPORT_HTML)
